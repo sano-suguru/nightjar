@@ -1,0 +1,74 @@
+name: Release
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/actions/setup/action.yml
+      - .github/workflows/release.yml
+      - desktop/**
+      - tests/desktop.smoke.mjs
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/check.yml
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm desktop:build
+      - run: pnpm test:desktop --packaged
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      manifest: ${{ steps.verify.outputs.manifest }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm desktop:build
+      - run: pnpm test:desktop --packaged
+      - id: verify
+        working-directory: desktop/out/release
+        run: |
+          sha256sum --check SHA256SUMS
+          for file in *.zip; do unzip -tq "$file"; done
+          echo "manifest=$(sha256sum SHA256SUMS)" >> "$GITHUB_OUTPUT"
+
+  draft:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [check, windows, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: test "$GITHUB_REF_NAME" = "v$(node -p 'require("./desktop/app/package.json").version')"
+      - run: pnpm desktop:build
+      - working-directory: desktop/out/release
+        env:
+          MANIFEST: ${{ needs.linux.outputs.manifest }}
+        run: |
+          test "$(sha256sum SHA256SUMS)" = "$MANIFEST"
+          sha256sum --check SHA256SUMS
+      - working-directory: desktop/out/release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes SHA256SUMS *.zip

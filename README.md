@@ -30,9 +30,11 @@ Windows のセーブ先は `%APPDATA%\Nightjar\save\profile.json` です。
 
 ### Windows と Linux 向けの配布
 
-`unzip` と、[Electron 公式リリース](https://github.com/electron/electron/releases)のうち `desktop/package.json` と同じバージョンの x64 版 ZIP を用意します。Windows 版を `desktop/e-win32-x64.zip`、Linux 版を `desktop/e-linux-x64.zip` に置き、`pnpm desktop:build` を実行します。
+`pnpm desktop:build` で Electron を取得し、`desktop/out/release/` に Web・Windows x64・Linux x64 の製品版と体験版の ZIP と `SHA256SUMS` を生成します。Windows 版は未署名です。
 
-`desktop/out/` に各 OS の製品版と体験版が生成されます。体験版では4つの任務を遊べます。製品版は体験版のセーブを引き継ぎます。
+体験版は4つの任務を遊べます。製品版は初回起動時に体験版のセーブを引き継ぎます。Windows または Linux で `pnpm test:desktop --packaged` を実行すると、配布用 ZIP を展開し、一時フォルダで引き継ぎを検査します。
+
+GitHub Actions の `Release` を手動実行すると、両 OS で配布物を検証できます。`desktop/app/package.json` のバージョンに `v` を付けたタグをプッシュすると、検証後に GitHub Release の下書きができます。公開は手動です。
 
 ### Steam 実績の連携（任意）
 
