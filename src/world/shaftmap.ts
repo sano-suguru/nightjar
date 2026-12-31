@@ -1,6 +1,9 @@
 // 大竪坑の地形。橋・街・壁の位置はすべて手で決め、乱数は肌の凹凸だけに使う
 import { itemAt } from "../core/collections";
 import type { UV, Renderer } from "../render/gl";
+import type { signs } from "./signs";
+
+declare const SIGN_PATHS: Record<keyof typeof signs, string[]>;
 
 type ShaftRenderer = Pick<Renderer, "box" | "glyph" | "l" | "s" | "far" | "mid">;
 export interface Rect {
@@ -146,45 +149,45 @@ export function atlas() {
   const g = cv.getContext("2d");
   if (!g) throw new Error("標識の描画を開始できません");
   g.fillStyle = "#fff";
-  g.textAlign = "center";
-  g.textBaseline = "middle";
   let x = 0,
     y = 0;
-  const put = (s: string, font: string, px = 112) => {
-    const n = s.length,
-      w = 128 * n,
+  const put = (name: keyof typeof signs, px = 112) => {
+    const letters = SIGN_PATHS[name].map((outline) => new Path2D(outline)),
+      w = 128 * letters.length,
       h = 128;
-    if (x + w > 1024) {
+    if (x + w > cv.width) {
       x = 0;
-      y += 128;
+      y += h;
     }
-    g.font = `900 ${px}px ${font}`;
-    for (let i = 0; i < n; i++) g.fillText(s.charAt(i), x + 64 + i * 128, y + 68);
+    const scale = px / 1000;
+    for (const [i, letter] of letters.entries()) {
+      g.setTransform(scale, 0, 0, scale, x + 64 + i * 128, y + 64);
+      g.fill(letter);
+    }
+    g.resetTransform();
     const rect: UV = [(x + 2) / 1024, (y + 2) / 1024, (x + w - 2) / 1024, (y + h - 2) / 1024];
     x += w;
     return rect;
   };
-  const SN = '"Noto Serif TC","Songti TC","Noto Serif CJK TC","Yu Mincho",serif',
-    GO = '"Noto Sans TC","PingFang TC","Noto Sans CJK TC","Hiragino Sans",sans-serif';
-  const number821 = put("八二一", SN, 122);
-  const stop = put("止步", GO);
-  const fix = put("修理", GO);
+  const number821 = put("number821", 122);
+  const stop = put("stop");
+  const fix = put("fix");
   x = 0;
   y += 128;
-  const ban = put("禁止通行", GO);
-  const inn = put("旅社", SN);
+  const ban = put("ban");
+  const inn = put("inn");
   x = 0;
   y += 128;
-  const tea = put("茶", SN, 120);
-  const med = put("藥", SN, 120);
-  const noodle = put("麵", SN, 120);
-  const down = put("下", GO);
-  const water = put("水", GO);
-  const north = put("北", SN);
+  const tea = put("tea", 120);
+  const med = put("med", 120);
+  const noodle = put("noodle", 120);
+  const down = put("down");
+  const water = put("water");
+  const north = put("north");
   x = 0;
   y += 128;
-  const layer = put("第八二一層", GO);
-  const guild = put("組合", SN, 118);
+  const layer = put("layer");
+  const guild = put("guild", 118);
   x = 0;
   y += 128;
   g.fillRect(x + 8, y + 8, 112, 112);
@@ -201,14 +204,14 @@ export function atlas() {
   g.stroke();
   const ring: UV = [x / 1024, y / 1024, (x + 128) / 1024, (y + 128) / 1024];
   x += 128;
-  const ctrl = put("管制", GO);
-  const rec = put("記録", SN);
-  const meal = put("食", SN, 120);
+  const ctrl = put("ctrl");
+  const rec = put("rec");
+  const meal = put("meal", 120);
   x = 0;
   y += 128;
-  const dock = put("第三塢", GO);
-  const out = put("出撃", GO);
-  const seven = put("七", SN, 122);
+  const dock = put("dock");
+  const out = put("out");
+  const seven = put("seven", 122);
   return {
     cv,
     uv: {
