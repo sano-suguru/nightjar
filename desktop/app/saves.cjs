@@ -17,10 +17,11 @@ function replace(file, text) {
   fs.renameSync(tmp, file);
 }
 
+const pair = (name) => ({ current: read(name), backup: read(name + ".bak") });
+
 function saveFiles(data, demo) {
   const profile = (name) => path.join(data, name, "save", "profile.json");
   const file = profile(demo ? "NightjarDemo" : "Nightjar");
-  const pair = (name) => ({ current: read(name), backup: read(name + ".bak") });
   return {
     load: () => (demo ? pair(file) : { ...pair(file), demo: pair(profile("NightjarDemo")) }),
     save(text, backup) {

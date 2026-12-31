@@ -248,7 +248,7 @@ interface KeysProps {
 export function KeySettings({ bind, change, back }: KeysProps) {
   const [waiting, setWaiting] = useState<Control | null>(null);
   useLayoutEffect(() => {
-    if (!waiting) return;
+    if (!waiting) return undefined;
     const handle = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopImmediatePropagation();

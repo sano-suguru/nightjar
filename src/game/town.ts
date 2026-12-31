@@ -86,6 +86,9 @@ const FLOORS: Floor[] = [
   [320, 280, 376, 330],
   [486, 280, 604, 330],
 ];
+const onFloor = (a: number, c: number) =>
+  FLOORS.some((f) => a >= f[0] && a <= f[2] && c >= f[1] && c <= f[3]);
+const townCell = (a: number, m: number) => cl((a / CELL) | 0, 0, m - 1);
 export class Town {
   scar = new Scar(W, H);
   W = W;
@@ -758,9 +761,8 @@ export class Town {
       }
   }
   private free(x: number, y: number, r: number) {
-    const on = (a: number, c: number) =>
-      FLOORS.some((f) => a >= f[0] && a <= f[2] && c >= f[1] && c <= f[3]);
-    if (!(on(x - r, y) && on(x + r, y) && on(x, y - r) && on(x, y + r))) return false;
+    if (!(onFloor(x - r, y) && onFloor(x + r, y) && onFloor(x, y - r) && onFloor(x, y + r)))
+      return false;
     for (const s of this.solid)
       if (x > s[0] - r && x < s[2] + r && y > s[1] - r && y < s[3] + r) return false;
     return true;
@@ -773,8 +775,7 @@ export class Town {
     }
     const q = new Int32Array(NX * NY),
       from = new Int32Array(NX * NY).fill(-1),
-      c = (a: number, m: number) => cl((a / CELL) | 0, 0, m - 1),
-      S = c(this.y, NY) * NX + c(this.x, NX);
+      S = townCell(this.y, NY) * NX + townCell(this.x, NX);
     let h = 0,
       t = 0,
       best = S,
@@ -936,9 +937,9 @@ export class Town {
     }
     const v = Math.hypot(this.vx, this.vy);
     if (v > 4) {
-      let d = (Math.atan2(this.vy, this.vx) - this.a) % 6.2832;
-      if (d > 3.1416) d -= 6.2832;
-      if (d < -3.1416) d += 6.2832;
+      let d = (Math.atan2(this.vy, this.vx) - this.a) % (2 * Math.PI);
+      if (d > Math.PI) d -= 2 * Math.PI;
+      if (d < -Math.PI) d += 2 * Math.PI;
       this.a += d * Math.min(1, dt * 12);
       this.ph += v * dt * 0.32;
       this.stepD += v * dt;
@@ -1272,7 +1273,7 @@ export class Town {
       if (L) R.addLight(MX + s * 46, 800, 20, 60, 0.8 * (0.5 + 0.5 * Math.sin(t * 11)), 0.1, 0.05);
     }
     if (this.flags.includes("spare") && this.done.includes("m5")) {
-      const o: Loadout = {
+      const loadout: Loadout = {
         body: "kagami",
         legs: "saka",
         right: "mg",
@@ -1302,7 +1303,7 @@ export class Town {
           dip: 2,
           wear: 0.7,
         },
-        spec(o),
+        spec(loadout),
       );
     }
     let my = MY,

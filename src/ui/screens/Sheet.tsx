@@ -13,7 +13,7 @@ export function Sheet({ variant = "", children, footer }: Props) {
   const [more, setMore] = useState(false);
   useLayoutEffect(() => {
     const box = scroll.current;
-    if (!box) return;
+    if (!box) return undefined;
     const measure = () => setMore(box.scrollHeight - box.clientHeight - box.scrollTop > 6);
     const observer = new ResizeObserver(measure);
     observer.observe(box);

@@ -83,14 +83,14 @@ export const ACH: { id: string; name: string; text: string; ok(c: AchCtx): boole
     id: "NJ_GHOST",
     name: "生きているほうへ",
     text: "一度も見つからずに、下の階の4人を見つける",
-    ok: (c) => c.run?.id === "q1" && !!c.run.win && !!c.run.clean,
+    ok: (c) => c.run?.id === "q1" && c.run.win && !!c.run.clean,
   },
   { id: "NJ_SEED", name: "おはよう", text: "種を4袋、持ち帰る", ok: (c) => c.done.includes("q2") },
   {
     id: "NJ_WALK",
     name: "歩く速さで",
     text: "24人を、一人もはぐれさせずに連れていく",
-    ok: (c) => c.run?.id === "q3" && !!c.run.win && !!c.run.clean,
+    ok: (c) => c.run?.id === "q3" && c.run.win && !!c.run.clean,
   },
   { id: "NJ_CALL", name: "定時連絡", text: "第五塔へ行く", ok: (c) => c.done.includes("s5") },
   {

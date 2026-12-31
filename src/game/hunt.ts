@@ -1,3 +1,4 @@
+import { nearest } from "../core/geometry";
 import { itemAt } from "../core/collections";
 // 最終任務。奈落を泳ぐハクゲイと、頭・背・腹の中・尾の順にやり合い、最後に「休め」と送る
 import type { Renderer } from "../render/gl";
@@ -34,6 +35,7 @@ const LANES: [boolean, number][] = [
   [true, 1500],
 ];
 const HIT = 158;
+const mapCell = (v: number, m: number) => cl((v / 40) | 0, 0, m - 1);
 export class Hunt {
   st: State = "under";
   t = 0;
@@ -103,13 +105,7 @@ export class Hunt {
   }
   /** 噛ませに行く熱槽 */ lure() {
     if (this.st !== "seek" || this.t > (this.bites ? 2.5 : 4)) return null;
-    const p = this.g.p;
-    return (
-      this.g.w.tanks
-        .filter((q) => q.hp > 0 && Math.hypot(q.x - p.x, q.y - p.y) < 900)
-        .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0] ||
-      null
-    );
+    return nearest(this.g.p, this.g.w.tanks, (tank) => tank.hp > 0, 900);
   }
   inRing() {
     return this.st === "still" && Math.hypot(this.g.p.x - this.tx[0], this.g.p.y - this.tx[1]) < 62;
@@ -166,7 +162,6 @@ export class Hunt {
       p = this.g.p;
     if (!this.walk || this.walk.length !== w.N * w.M) this.walk = w.field();
     w.flow(p.x, p.y, this.walk);
-    const c = (v: number, m: number) => cl((v / 40) | 0, 0, m - 1);
     for (const [a, b] of [
       [0, 0],
       [40, 0],
@@ -174,7 +169,7 @@ export class Hunt {
       [0, 40],
       [0, -40],
     ] as const)
-      if (itemAt(this.walk, c(y + b, w.M) * w.N + c(x + a, w.N)) >= 0) return true;
+      if (itemAt(this.walk, mapCell(y + b, w.M) * w.N + mapCell(x + a, w.N)) >= 0) return true;
     return false;
   }
   private bridge() {
@@ -347,7 +342,7 @@ export class Hunt {
       m.z -= dt * (60 + t * 160);
       return;
     }
-    const b = g.boss!;
+    const b = g.activeBoss;
     b.x = m.x;
     b.y = m.y;
     if (t < 0.3) {
@@ -554,7 +549,7 @@ export class Hunt {
       this.breach(this.strip(this.dir * a, this.dir * b, H), itemAt(this.cut, this.k), quiet);
     if (quiet && b > 340 && !p.dead && !g.hop && this.inHead(p)) {
       let to: [number, number] = [1200, 2270];
-      for (const [o, q] of [
+      for (const [offset, q] of [
         [150, 240],
         [150, -240],
         [60, 300],
@@ -562,7 +557,7 @@ export class Hunt {
         [-60, 360],
         [-60, -360],
       ] as const) {
-        const [x, y] = this.along(this.dir * o, q);
+        const [x, y] = this.along(this.dir * offset, q);
         if (g.w.free(x, y, 24)) {
           to = [x, y];
           break;
@@ -1117,7 +1112,7 @@ export class Hunt {
     const g = this.g,
       p = g.p,
       q = this.tail,
-      b = g.boss!;
+      b = g.activeBoss;
     q.t += dt;
     g.shake = Math.max(g.shake, 0.8);
     if (g.foes().length < 1 && q.ph === 0 && q.t > 0 && Math.random() < dt * 0.3)
@@ -1717,12 +1712,7 @@ export class Hunt {
         [660, 250],
         [690, 90],
       ];
-    const L = [
-      ...P,
-      ...P.slice()
-        .reverse()
-        .map(([f, w]) => [f, -w] as [number, number]),
-    ];
+    const L = [...P, ...P.toReversed().map(([f, w]) => [f, -w] as [number, number])];
     for (let i = 0; i < L.length - 1; i++) {
       const [f0, w0] = itemAt(L, i),
         [f1, w1] = itemAt(L, i + 1),

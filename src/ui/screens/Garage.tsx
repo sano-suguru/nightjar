@@ -198,7 +198,7 @@ export function Garage({
             load
           />
         </div>
-        <div class="tabs" role="group" aria-label={tr("部位")}>
+        <fieldset class="tabs" aria-label={tr("部位")}>
           {SLOTS.map((s) => (
             <button
               key={s.id}
@@ -213,7 +213,7 @@ export function Garage({
               {tr(s.name)}
             </button>
           ))}
-        </div>
+        </fieldset>
         <div key={slot} class="parts">
           {list.map((p) => {
             const owned = save.own.includes(p.id),

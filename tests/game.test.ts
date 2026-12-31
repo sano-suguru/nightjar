@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MISSIONS, RANGE, START, type Mission, type Loadout } from "../src/content/data";
 import { Game } from "../src/game/game";
 import { Sound } from "../src/platform/audio";
@@ -67,7 +67,7 @@ describe("任務", () => {
 
 describe("被弾と修理", () => {
   it("最初の任務では初回用の軽減がかかる", () => {
-    const m = MISSIONS.find((m) => m.id === "m1");
+    const m = MISSIONS.find((candidate) => candidate.id === "m1");
     if (!m) throw Error("m1");
     const g = game(m);
     g.hurt(g.p, 100, 10, 0, 0, null);
@@ -133,6 +133,12 @@ describe("武装と炉", () => {
     fire: [false, false, false],
     tgt: null,
   };
+  it("扇撃筒で散弾の発射音が鳴る", () => {
+    const g = game(RANGE, [], { back: "fan" });
+    const play = vi.spyOn(g.snd, "play");
+    g.fire(g.p, 2, 0, null);
+    expect(play).toHaveBeenCalledWith("sg", expect.any(Number));
+  });
   it("小銃の発射間隔と残弾を守り、補給で弾が戻る", () => {
     const g = game();
     const p = g.p;

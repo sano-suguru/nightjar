@@ -469,7 +469,7 @@ export function foe(
         const a = i * 1.571 + 0.785;
         k.b(Math.cos(a) * 10, Math.sin(a) * 10, 6, 3, 3, 74, HULL, 0, 0, 0, 0);
       }
-      for (const z of [24, 46, 66]) k.b(0, 0, z, 18, 18, 2, HULL2);
+      for (const height of [24, 46, 66]) k.b(0, 0, height, 18, 18, 2, HULL2);
       k.b(0, 0, 80, 22, 22, 8, HULL, 0.2);
       k.turn(t * 2.4);
       k.b(0, 0, 88, 9, 9, 10, RED, 0, 0.4 + g);
@@ -943,8 +943,8 @@ export function person(
         b(0.5, q * 1.8, B + 1.4, 0.4, 0.9, 0.3, [0.6, 0.5, 0.36]);
       }
       b(-0.1, 0, B - 0.3, 2.1, 2.7, 2.6, [0.66, 0.6, 0.46], 0.3);
-      for (const z of [0.3, 1.2])
-        b(-0.1, 0, B - 0.3 + z, 2.15, 2.75, 0.28, [0.42, 0.18, 0.13], 0.05);
+      for (const height of [0.3, 1.2])
+        b(-0.1, 0, B - 0.3 + height, 2.15, 2.75, 0.28, [0.42, 0.18, 0.13], 0.05);
       break;
     case "umbrella":
       b(0, 0, 0.3, 1.7, 2.0, base + 1, co, -0.1);
