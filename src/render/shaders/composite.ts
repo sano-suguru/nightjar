@@ -1,0 +1,158 @@
+import { HEAD, CAMERA_HEIGHT, DEPTH_A, DEPTH_B } from "./common";
+
+export const screenVertex = `#version 300 es
+out vec2 uv;
+void main() {
+  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  uv = p;
+  gl_Position = vec4(p * 2. - 1., 0., 1.);
+}
+`;
+export const blurFragment = `#version 300 es
+precision highp float;
+in vec2 uv;
+out vec4 o;
+uniform sampler2D uTex;
+uniform vec2 uD;
+void main() {
+  vec3 c = texture(uTex, uv).rgb * .227;
+  c += (texture(uTex, uv + uD * 1.38).rgb + texture(uTex, uv - uD * 1.38).rgb) * .316;
+  c += (texture(uTex, uv + uD * 3.23).rgb + texture(uTex, uv - uD * 3.23).rgb) * .0703;
+  o = vec4(c, 1.);
+}
+`;
+export const compositeFragment =
+  HEAD +
+  `
+in vec2 uv;
+out vec4 o;
+uniform sampler2D uCol, uEm, uDep, uLight, uBloom, uBloom2, uNoise;
+uniform float uT, uHurt, uDim, uSpeed, uStorm, uSnow, uHaze;
+uniform vec3 uAmb;
+uniform vec4 uBeam[3];
+uniform vec2 uRes;
+float hs(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float flakes(vec2 p, float s, float sp, float r) {
+  p = p / s;
+  p += vec2(uT * sp * (.35 + uStorm * 1.4), -uT * sp);
+  vec2 i = floor(p), f = fract(p) - .5;
+  float h = hs(i);
+  vec2 q = vec2(hs(i + 7.) - .5, hs(i + 13.) - .5) * .7;
+  return step(1. - .30 - .32 * uStorm, h) *
+         smoothstep(r, r * .3, length((f - q) * vec2(1., 1. - uStorm * .35)));
+}
+vec3 fogc(float z) {
+  return (uAmb * .85 + .32) *
+         mix(vec3(.15, .156, .165), vec3(.72, .74, .76), pow(smoothstep(0., 5600., -z), .72));
+}
+void main() {
+  vec2 px = 1. / uRes;
+  float dz = texture(uDep, uv).r;
+  float w = ${DEPTH_A} / (dz * 2. - 1. - ${DEPTH_B});
+  float z = ${CAMERA_HEIGHT}. * (1. - w);
+  vec2 q = (uv * 2. - 1.) / uS * vec2(1., -1.);
+  vec3 W = vec3(uCam + q * w + vec2(0., z * uTilt), z);
+  vec4 a4 = texture(uCol, uv);
+  vec3 a = a4.rgb;
+  float me = 1. - smoothstep(.62, .93, a4.a);
+  vec2 cc = uv - .5;
+  vec2 ab = cc * (dot(cc, cc) * .006 + uSpeed * .0022);
+  vec3 em = vec3(texture(uEm, uv + ab).r, texture(uEm, uv).g, texture(uEm, uv - ab).b);
+  vec3 l = texture(uLight, uv).rgb * 2.;
+  l /= 1. + l * .9;
+  l *= exp(min(z, 0.) / 300.) * (1. - .35 * me);
+  vec3 bl = texture(uBloom, uv).rgb + texture(uBloom2, uv).rgb * 1.5;
+  bl /= 1. + bl * .8;
+  bl *= 1. - .7 * me;
+  em *= 1. - .35 * me;
+  vec3 amb = uAmb * mix(1., .62, smoothstep(0., 900., -z));
+  float bs = 0.;
+  for (int i = 0; i < 3; i++) {
+    vec4 b = uBeam[i];
+    if (b.w <= 0.)
+      continue;
+    bs += b.w * (1. - smoothstep(b.z * .72, b.z, length(W.xy - b.xy))) * step(-7000., z);
+  }
+  vec3 x = a * (1. + .35 * me) * (amb + l + vec3(1., .99, .97) * bs * .46);
+  // 墨の線: 平面では0になる奥行きの2階差分
+  float u = 2. / (uS.y * uRes.y), dl = texture(uDep, uv - vec2(px.x, 0.)).r,
+        dr = texture(uDep, uv + vec2(px.x, 0.)).r, du = texture(uDep, uv + vec2(0., px.y)).r,
+        dn = texture(uDep, uv - vec2(0., px.y)).r;
+  float lap = abs(dl + dr - 2. * dz) + abs(du + dn - 2. * dz), th = .00022 * u * w;
+  float ink = smoothstep(th, th * 4., lap) * exp(min(z, 0.) / 2600.);
+  x *= 1. - .62 * ink;
+  x += em * exp(min(z, 0.) / 5200.);
+  // 奥行きの霞と、層ごとに流れる靄
+  float f = 1. - exp(-max(0., -z - 60.) * (1. + uHaze * 1.6) / 2100.);
+  x = mix(x,
+          fogc(z * (1. + uHaze * 1.3)) * mix(vec3(1.), vec3(1.16, 1.06, .95), uHaze) +
+              em * uHaze * exp(z / 2600.) * .9,
+          f);
+  for (int i = 0; i < 4; i++) {
+    float zi = i == 0 ? -230. : i == 1 ? -760. : i == 2 ? -1700. : -3400.;
+    if (z > zi)
+      continue;
+    float wi = 1. - zi / ${CAMERA_HEIGHT}.;
+    vec2 p = uCam + q * wi + vec2(0., zi * uTilt);
+    float s = 700. + float(i) * 900.;
+    float m = texture(uNoise, p / s + vec2(uT * .006, float(i) * .37)).g * .62 +
+              texture(uNoise, p / s * 2.7 - vec2(uT * .009, 0.)).r * .38;
+    m = smoothstep(.46, .86, m) * (.30 + .07 * float(i));
+    x = mix(x, fogc(zi * 1.7) * 1.25 + vec3(.022, .024, .027), m);
+  }
+  // 光の柱(視線と円柱の交わりの長さ)
+  vec2 p0 = uCam + vec2(0., ${CAMERA_HEIGHT}. * uTilt), dd = q - vec2(0., ${CAMERA_HEIGHT}. * uTilt);
+  float A = dot(dd, dd) + 1e-3;
+  for (int i = 0; i < 3; i++) {
+    vec4 b = uBeam[i];
+    if (b.w <= 0.)
+      continue;
+    vec2 r = p0 - b.xy;
+    float B = dot(r, dd), C = dot(r, r) - b.z * b.z, h = B * B - A * C;
+    if (h <= 0.)
+      continue;
+    h = sqrt(h);
+    float w0 = max((-B - h) / A, .3), w1 = min((-B + h) / A, min(w, 8.));
+    if (w1 <= w0)
+      continue;
+    float L = (w1 - w0) * ${CAMERA_HEIGHT}., mc = dot(r, r) - B * B / A,
+          ed = 1. - clamp(mc / (b.z * b.z), 0., 1.);
+    float wm = (w0 + w1) * .5;
+    vec2 pm = p0 + dd * wm - b.xy;
+    float st = .62 + .55 * texture(uNoise, vec2(atan(pm.y, pm.x) * .32, uT * .004)).r;
+    x += vec3(.90, .92, .94) * b.w * (1. - exp(-L / 1000.)) * ed * st * .95;
+  }
+  x += bl * .8;
+  if (z > -3. && z < 3.) {
+    vec2 p = W.xy;
+    float wet = .10 + .6 * smoothstep(.50, .86, texture(uNoise, (p * .21 + 40.) / 256.).r);
+    vec3 rf = texture(uBloom, uv + vec2((texture(uNoise, p / 60.).r - .5) * .012, .030)).rgb +
+              texture(uEm, uv + vec2((texture(uNoise, p / 40.).g - .5) * .010, .022)).rgb * .8;
+    x += rf * wet * .9;
+  }
+  float nb = min(
+      min(texture(uCol, uv + vec2(px.x * 1.5, 0.)).a, texture(uCol, uv - vec2(px.x * 1.5, 0.)).a),
+      min(texture(uCol, uv + vec2(0., px.y * 1.5)).a, texture(uCol, uv - vec2(0., px.y * 1.5)).a));
+  x = mix(x, vec3(.02, .03, .04), (1. - smoothstep(.62, .93, nb)) * (1. - me) * .85);
+  if (z > -60.) {
+    vec2 fw = uCam + q;
+    float fg = texture(uNoise, (fw * .55 + vec2(uT * 26., -uT * 9.)) / 900.).g * .6 +
+               texture(uNoise, (fw + vec2(uT * 60., -uT * 18.)) / 520.).r * .4;
+    fg = smoothstep(.38, .9, fg) * (.08 + .36 * uStorm);
+    x = mix(x, uAmb * .86, fg * uSnow);
+  }
+  vec2 sf = vec2(uv.x * uRes.x / uRes.y, uv.y), cm = vec2(uCam.x, -uCam.y) * .0011;
+  x += (flakes(sf + cm, .05, 1.6, .10) * .45 + flakes(sf + cm * 1.25 + 3., .085, 1.5, .075) * .65 +
+        flakes(sf + cm * 1.7 + 9., .17, 1.4, .06) * .8) *
+       (uAmb * .62 + l * .25) * uSnow;
+  x *= 1. - dot(cc, cc) * .95;
+  x += vec3(.55, .03, .02) * uHurt * .42 * smoothstep(.34, .7, dot(cc, cc) * 1.6);
+  x = max(x, 0.);
+  x = min(x, 1. - exp(-x * 2.1) * .60);
+  x = mix(x, x * x * (3. - 2. * x), .45);
+  x += (hs(uv * 913. + fract(uT)) - .5) * .04;
+  o = vec4(x * (1. - uDim), 1.);
+}
+`;
