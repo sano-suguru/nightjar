@@ -16,7 +16,7 @@ export class Sound {
       this.nz = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.nz.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const loop = (f: number, q: number, type: BiquadFilterType) => { const s = c.createBufferSource(); s.buffer = this.nz; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(this.busS); s.start(); return [g, b] as const; };
       const [w, wf] = loop(420, 1.4, 'bandpass'); this.wind = w; w.gain.value = .07; const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = .11; lg.gain.value = 190; l.connect(lg).connect(wf.frequency); l.start();
-      this.thr = loop(240, .8, 'lowpass')[0]; this.mus = c.createGain(); this.mus.gain.value = .5; this.mus.connect(this.busM); this.next = c.currentTime + .1; this.fetchAll();
+      this.thr = loop(240, .8, 'lowpass')[0]; this.mus = c.createGain(); this.mus.gain.value = .5; this.mus.connect(this.busM); this.next = c.currentTime + .1; this.fetchAll().catch(error => console.error('音声の読み込みに失敗しました', error));
     } catch { this.ctx = null; }
   }
   private async get(name: string) { if (this.buf[name]) return this.buf[name]; const r = await fetch(`snd/${name}.mp3`); if (!r.ok) throw new Error(name); const b = await this.ctx!.decodeAudioData(await r.arrayBuffer()); return this.buf[name] = b; }

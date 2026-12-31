@@ -19,12 +19,12 @@ const TEXT: [number, number, string][] = [
 ];
 export const FILM_LEN = 37.5;
 export class Film {
-  t = 0; private cue = 0; private text = ''; px = 0; py = 0; private cut = -1;
+  t = 0; private cue = 0; private text = ''; px = 0; py = 0;
   constructor(private el: HTMLElement, private snd: Sound, private sp: Spec) { el.innerHTML = ''; }
   render(r: Renderer, w: World, uv: Record<string, number[]>, T: number, dt: number): boolean {
     const t = this.t += dt, cues: [number, () => void][] = [[.2, () => this.snd.ambience('wind')], [6.2, () => this.snd.play('quake', .8)], [18.6, () => this.snd.play('slab', .9)], [19.8, () => this.snd.play('slab', .75)], [21.0, () => this.snd.play('slab', .6)], [22.2, () => this.snd.play('slab', .5)], [23.2, () => this.snd.play('big', .35)], [31.4, () => this.snd.play('charge', .8)], [32.2, () => this.snd.play('hydro')], [33.8, () => this.snd.play('clamp', .8)], [34.8, () => this.snd.play('step', 3)]]; while (this.cue < cues.length && t > cues[this.cue][0]) cues[this.cue++][1]();
     const tx = TEXT.find(q => t > q[0] && t < q[1]), s = tx ? tr(tx[2]) : ''; if (s !== this.text) { this.text = s; if (s) { this.el.innerHTML = `<p>${s.split('<br>').map(l => l.split('|').map(w => `<span>${w}</span>`).join('')).join('<br>')}</p>`; } else this.el.firstElementChild?.classList.add('off'); }
-    const W = r.w, H = r.h, base = Math.sqrt(W * H), scene = t < 5.6 ? 0 : t < 12.6 ? 1 : t < 27.6 ? 2 : 3, first = scene !== this.cut; this.cut = scene; void first;
+    const W = r.w, H = r.h, base = Math.sqrt(W * H), scene = t < 5.6 ? 0 : t < 12.6 ? 1 : t < 27.6 ? 2 : 3;
     r.offX = r.offY = r.speed = r.hurt = 0; r.cuts = []; r.snow = 1; r.beams = w.beams; const fade = (a: number, b: number, d = .7) => Math.max(1 - cl((t - a) / d), cl((t - b + d) / d)); const o = shifted(r); let cx = OX, cy = OY, z = 1, tl = 1;
     if (scene === 0) { const k = t / 5.6; cx = OX + mix(220, -60, ez(k)); cy = OY + mix(-5200, -4300, k); z = base / mix(2300, 1500, ez(k)); tl = mix(.35, .9, ez(k)); r.amb = [.80, .82, .86]; r.storm = .12; r.dim = fade(0, 5.6, 1); }
     else if (scene === 1) { const k = (t - 5.6) / 7; cx = OX + mix(-200, 60, k); cy = OY - 5150; z = base / mix(1500, 1900, ez(k)); tl = .72; r.amb = [.74, .77, .82]; r.storm = .35; r.dim = fade(5.6, 12.6); builder(o, -2300 + k * 3000, -5000, -330, -.07, T, 1); }

@@ -9,7 +9,7 @@ const ease = (k: number) => k * k * (3 - 2 * k), ad = (a: number, b: number) => 
 export type State = 'under' | 'seek' | 'snap' | 'warn' | 'rise' | 'up' | 'belly' | 'tail' | 'still' | 'end';
 /** 浮いてくる道 [縦か, 位置] */
 const LANES: [boolean, number][] = [[true, 900], [false, 900], [true, 1500]];
-const HIT = 158, LIFT = 2.5;
+const HIT = 158;
 export class Hunt {
   st: State = 'under'; t = 0; n = 0; k = 0; dir = 1; c = -4600; z = -760; out = 0; front = -1300; roll = 0; private rt = 7; private rs = 1;
   /** 1頭 2背 3腹 4尾 5静か。負けたら、この場面の始めから */ stage = 1; static from = 1;
@@ -37,7 +37,7 @@ export class Hunt {
   private near(): number { const p = this.g.p, d = LANES.map(([v, q]) => Math.abs((v ? p.x : p.y) - q)); const f = d.map(v => v < 262 ? 1500 + v : v); return f.indexOf(Math.min(...f)); }
   // ================= 進行 =================
   step(dt: number) {
-    const g = this.g, p = g.p; this.t += dt; const S = this.st;
+    const g = this.g; this.t += dt; const S = this.st;
     if (S === 'under') { // 街の下を、長いあいだ通りすぎる
       const D = 11; if (this.n) { this.resume(); return; } g.objText = '下を何かが通る。過ぎるのを待つ'; this.c = -4600 + this.t / D * 9200; this.z = -470 - Math.sin(this.t / D * 3.14) * 160; if (this.t < dt * 1.5) g.snd.play('quake', .8); g.shake = Math.max(g.shake, 1.2); if (this.t > D) { this.n = 1; g.cut(); g.say(T, '戻ってくる。今度は、上を向いてる。'); this.feed(6); this.go('seek'); }
     } else if (S === 'seek') this.seek(dt); else if (S === 'snap') this.snap(dt); else if (S === 'warn') {
@@ -102,7 +102,7 @@ export class Hunt {
     for (const s of this.parts) { if (!s.gill) continue; const c = (this.t + s.ph) % 5.6, o = c < 3.8 ? 1 : 0; s.open += (o - s.open) * Math.min(1, dt * 9); s.u.st = s.open > .5 ? 1 : 0; if (!s.u.dead && s.open > .5 && Math.random() < dt * 16) g.part(7, s.u.x, s.u.y, 12, { vx: 20, vy: -8, vz: 90, len: 12, wid: 12, grow: 40, max: 1.1, r: .8, g: .78, b: .75, a: .4 }); }
     if (left) g.objText = `背の砲 残り${guns}門 排熱口 残り${gl}つ`; if (on && gl) g.once('gilltip', () => { g.tip = 'gill'; });
     this.jt -= dt; if (this.jt < 0 && on && left) { this.jt = 2.4; const [o, q] = this.local(p.x, p.y), v = V ? p.vy : p.vx; for (let i = 0; i < 1 + gl; i++) { const [x, y] = this.along(o + (i ? (Math.random() - .5) * 420 : v * .5), i ? (Math.random() - .5) * 300 : q); if (g.w.onDeck(x, y)) this.jets.push({ x, y, t: 1.05 + i * .12 }); } }
-    if (!left) { if (!this.rent) { const [o] = this.local(p.x, p.y), c = (BAY[0] + BAY[1]) / 2, [x, y] = this.along(c, 0); void o; this.rent = { x, y, o: c }; g.exit = { x, y }; g.cut(); g.say(T, '背骨の継ぎ目が外れた。……肋骨のあいだから、入れる。'); g.snd.play('gate'); for (let i = 0; i < 5; i++) g.late.push([i * .2, x + (Math.random() - .5) * 90, y + (Math.random() - .5) * 60, 40]); this.jets = []; } g.objText = '肋骨のあいだから、中へ入る'; if (Math.hypot(p.x - this.rent.x, p.y - this.rent.y) < 46 && !g.hop) { g.exit = null; this.mark(3); this.swallow(); } return; }
+    if (!left) { if (!this.rent) { const c = (BAY[0] + BAY[1]) / 2, [x, y] = this.along(c, 0); this.rent = { x, y, o: c }; g.exit = { x, y }; g.cut(); g.say(T, '背骨の継ぎ目が外れた。……肋骨のあいだから、入れる。'); g.snd.play('gate'); for (let i = 0; i < 5; i++) g.late.push([i * .2, x + (Math.random() - .5) * 90, y + (Math.random() - .5) * 60, 40]); this.jets = []; } g.objText = '肋骨のあいだから、中へ入る'; if (Math.hypot(p.x - this.rent.x, p.y - this.rent.y) < 46 && !g.hop) { g.exit = null; this.mark(3); this.swallow(); } return; }
     if (this.t > LONG - 3.2) { g.objText = '潜る。街へ跳ぶ'; g.shake = Math.max(g.shake, 2.5); if (this.t - dt <= LONG - 3.2) { g.cut(); g.mid(2); g.snd.play('alert'); } } if (this.t > LONG) { this.dropBack(); this.jets = []; for (const s of this.parts) s.u.drop = 400; if (on) this.hop(...this.nearSafe(p.x, p.y)); g.resupply(); g.wait(2.2, () => { this.k = this.near(); this.go('warn'); }); this.go('end'); this.pause = true; }
   }
   private pause = false;
@@ -183,8 +183,8 @@ export class Hunt {
       const m = this.maw; bite(r, m.x, m.y, m.z, m.a, m.gape, g.boss ? g.boss.flash * .5 : 0, !this.jaw, t); if (S === 'seek') { const L = this.bites ? 2.5 : 4, k = cl(this.t / L, 0, 1), lock = this.t > L, b = lock ? .6 + .4 * Math.sin(t * 26) : .35 + .3 * k; for (let i = 0; i < 40; i++) { const q = i / 40 * TAU; r.addSpr(5, m.x + Math.cos(q) * HIT, m.y + Math.sin(q) * HIT, 2, 13, lock ? 3.6 : 1.8, q + 1.571, 1, lock ? .12 : .55, lock ? .06 : .25, b); } if (lock) for (let i = 0; i < 40; i++) { const q = i / 40 * TAU, u = HIT * (1.75 - .75 * cl((this.t - L) / 1.25, 0, 1)); r.addSpr(5, m.x + Math.cos(q) * u, m.y + Math.sin(q) * u, 2, u * .08, 4, q + 1.571, 1, .9, .8, .85); } r.addLight(m.x, m.y, 8, 260, .75 * b, .20 * b, .06 * b); for (let i = 0; i < 9; i++) { const q = i * 2.4 + m.x * .01, u = 30 + (i * 37 % 110); r.addSpr(5, m.x + Math.cos(q) * u, m.y + Math.sin(q) * u, 1.5, 16 + i * 2, 1.4 + k * 1.6, q * 3, 1, .5, .2, .5 * k); } } return;
     }
     if (S === 'warn') { const k = .5 + .5 * Math.sin(t * 14); for (const q of [-SIDE, SIDE]) for (let i = -6; i <= 6; i++) { const [x, y] = this.along(i * 200, q); r.addSpr(5, x, y, 3, 104, 3.4, V ? 1.571 : 0, 1, .16, .08, .5 + .5 * k); if (i % 2) r.addLight(x, y, 8, 120, .6 * k, .08 * k, .04 * k); } for (let i = 0; i < 9; i++) { const o = ((i / 9 + t * .7) % 1 - .5) * 2400 * this.dir, [x, y] = this.along(o, 0); r.addSpr(2, x, y, 3, 60, 14, a, 1, .2, .1, .6); } return; }
-    if (S === 'tail' || (S === 'end' && this.pause && this.stage === 5)) { const q = this.tail; if (S === 'tail' && q.ph >= 1) { fluke(r, q.x, q.y, -46, q.a, q.p, q.ph === 1 ? 60 : q.ph === 2 ? -130 : 0, false, g.boss ? g.boss.flash * .16 : 0, t); if (q.ph === 1 || q.ph === 2) this.outline(r, q.t, t); } else if (S === 'end') fluke(r, q.x, q.y, -46 - this.t * this.t * 60, q.a, -this.t * .16, 0, true); return; }
-    if (this.pause) return; const [cx, cy] = this.along(this.c, 0), quiet = this.stage === 5; const z = (f: number) => S === 'rise' ? -620 * (1 - cl((this.front + 1500 - (HALF - f) * .32) / 700, 0, 1)) : S === 'end' ? this.z * (1 - f / HALF * .3) : 0;
+    if (S === 'tail' || (S === 'end' && this.pause && this.stage === 5)) { const q = this.tail; if (S === 'tail' && q.ph >= 1) { fluke(r, q.x, q.y, -46, q.a, q.p, q.ph === 1 ? 60 : q.ph === 2 ? -130 : 0, false, g.boss ? g.boss.flash * .16 : 0); if (q.ph === 1 || q.ph === 2) this.outline(r, q.t, t); } else if (S === 'end') fluke(r, q.x, q.y, -46 - this.t * this.t * 60, q.a, -this.t * .16, 0, true); return; }
+    if (this.pause) return; const [cx, cy] = this.along(this.c, 0); const z = (f: number) => S === 'rise' ? -620 * (1 - cl((this.front + 1500 - (HALF - f) * .32) / 700, 0, 1)) : S === 'end' ? this.z * (1 - f / HALF * .3) : 0;
     body(r, cx, cy, a, z, t, this.out, true, this.roll * (V ? 1 : -1)); if (S === 'rise') return; const tilt = (x: number, y: number) => { const [, q] = this.local(x, y); return q * -this.roll; };
     for (const q of this.ribs) block(r, q.b.x, q.b.y, a, q.k, q.l, q.w, q.b.h, t); for (const s of this.parts) { const u = s.u; if (s.gill) gill(r, u.x, u.y, a, s.open, t + s.ph, u.flash * .6, u.dead); else { gun(r, u.x, u.y, a, u.aim, u.rec[0], u.flash * .7, u.dead); if (u.dead && Math.random() < .1) g.part(7, u.x, u.y, 10, { vz: 40, vx: 14, len: 9, wid: 9, grow: 20, max: 1.2, r: .12, g: .12, b: .13, a: .5 }); } }
     if (this.rt < 1.5 && S === 'up') { const k = this.rt > 0 ? .5 + .5 * Math.sin(t * 18) : 1, [po] = this.local(g.p.x, g.p.y); for (let i = -6; i <= 6; i++) { const [x, y] = this.along(po + i * 60, this.rs * (SIDE - 14)); r.addSpr(5, x, y, 4 + tilt(x, y), 26, 3.4, a, 1, .16, .08, k); const [xs, ys] = this.along(po + i * 60, -this.rs * (SIDE - 18)); r.addSpr(5, xs, ys, 4 + tilt(xs, ys), 26, 6, a, .92, .95, 1, .55 + .4 * k); const [x2, y2] = this.along(po + i * 60, this.rs * (40 + ((t * 1.6 + i * .37) % 1) * 130)); r.addSpr(5, x2, y2, 4 + tilt(x2, y2), 9, 1.6, a + 1.571, 1, .4, .2, .7); } }
@@ -202,4 +202,4 @@ export class Hunt {
     if (y > 0) for (let i = 0; i < 24; i++) { const x = 874 + i * 28.5, sh = this.shade(x, y); if (sh) continue; const h = 20 + Math.random() * 20; r.addSpr(6, x, y + Math.random() * 20, h, 46, 46, i + t * 3, .18 + Math.random() * .2, 1, .5, 1, (i * .137 + (t * 5 | 0) * .31) % 1); r.addSpr(6, x, y + 40, h * .6, 40, 40, i, .5, .9, .7, .8, i * .21 % 1); if (i % 3 === 0) r.addLight(x, y, 30, 190, 1.3, .46, .14); }
   }
 }
-void ease; void HALF;
+

@@ -76,7 +76,7 @@ export function spec(lo: Loadout): Spec {
 export type MType = 'sweep' | 'convoy' | 'defend' | 'collect' | 'duel' | 'boss' | 'last' | 'raid' | 'cross' | 'range' | 'lift' | 'sneak' | 'cold' | 'march' | 'quiet';
 type Line = [string, string];
 export interface Mission { id: string; title: string; place: string; client: string; pay: number; type: MType; seed: number; need: string[]; goal: string; brief: string[]; map: 'city' | 'plant' | 'tower' | 'nine' | 'shaft' | 'deep' | 'mill' | 'lift'; danger: number; time: string; par: number; open: Line[]; mid: Line[]; after: string[] }
-const T = 'ツグミ', K = '組合の男', C = '公社の担当者', O = '食堂のトキ', M = '記録番コヨミ', B = 'シルベの放送';
+const T = 'ツグミ', K = '組合の男', C = '公社の担当者', O = '食堂のトキ', B = 'シルベの放送';
 export const MISSIONS: Mission[] = [
   { id: 'm1', title: '配管区の無人機を片づけろ', place: '第三配管区', client: '灰拾い組合', pay: 52000, type: 'sweep', seed: 11, need: [], map: 'city', danger: 1, time: '明け方', par: 110,
     goal: '区画内の無人機をすべて破壊する',

@@ -72,7 +72,7 @@ export function mech(r: Renderer, p: Pose, sp: Spec) {
 }
 const RED: C = [1, .16, .09], HULL: C = [.36, .35, .355], HULL2: C = [.56, .53, .50];
 export function foe(r: Renderer, kind: string, x: number, y: number, z: number, leg: number, aim: number, ph: number, flash: number, rec: number, t: number, ex: number) {
-  let k = new Kit(r, x, y, z, leg, flash); if (kind.startsWith('n_')) { if (foe2(r, kind.slice(2), x, y, z, leg, aim, ph, flash, rec, t, ex)) return; kind = kind.slice(2); }
+  let k = new Kit(r, x, y, z, leg, flash); if (kind.startsWith('n_')) { if (foe2(r, kind.slice(2), x, y, z, leg, aim, ph, flash, rec, ex)) return; kind = kind.slice(2); }
   switch (kind) {
     case 'drone': k.k = 1.15; k.turn(aim); k.b(0, 0, 0, 13, 8, 5, HULL, .3); k.b(6, 0, 1, 2, 4, 2, RED, 0, 1); for (const a of [-1, 1]) for (const b of [-1, 1]) { k.b(a * 6, b * 7, 2, 9, 2, 1.6, HULL2, 0, 0, a * b * .8); k.b(a * 9, b * 10, 3, 9, 1, .6, [.5, .5, .52], 0, 0, t * 40 + a); k.b(a * 9, b * 10, 3, 9, 1, .6, [.5, .5, .52], 0, 0, t * 40 + a + 1.57); } k.b(5, 0, -2, 8, 1.6, 1.6, DARK); break;
     case 'walker': case 'shield': { const s = Math.sin(ph) * 6; for (const q of [-1, 1]) { k.b(s * q + 1, q * 7, 0, 12, 6, 3, HULL); k.b(s * q, q * 7, 3, 5, 5, 10, DARK); } k = new Kit(r, x, y, z, aim, flash); k.b(0, 0, 13, 15, 18, 9, HULL, .15); k.b(-2, 0, 22, 9, 10, 4, HULL2, .3); k.b(7.4, 0, 17, 1.6, 8, 1.8, RED, 0, 1); k.b(10 - rec * 4, 11, 14, 20, 3.4, 4, DARK); if (wear < .5) k.b(-6, -7, 20, 5, 4, 5, HULL2); if (kind === 'shield') { k.b(13, -3, 5, 4, 30, 24, HULL2, .05); k.b(15.4, -3, 15, .8, 18, 2.5, RED, 0, .5); } else if (wear < .5) k.b(3, -11, 13, 9, 4, 7, HULL2); break; }
@@ -89,7 +89,7 @@ export function foe(r: Renderer, kind: string, x: number, y: number, z: number, 
   }
 }
 /** 影の形で役割が分かる敵。細い十字・縦長・壁・低く長い・三脚・円い台 */
-function foe2(r: Renderer, kind: string, x: number, y: number, z: number, leg: number, aim: number, ph: number, flash: number, rec: number, t: number, ex: number): boolean {
+function foe2(r: Renderer, kind: string, x: number, y: number, z: number, leg: number, aim: number, ph: number, flash: number, rec: number, ex: number): boolean {
   const H: C = [.25, .245, .25], M: C = [.40, .385, .37], k = new Kit(r, x, y, z, leg, flash, 1.12), sw = Math.sin(ph) * 7;
   switch (kind) {
     case 'drone': k.turn(aim); k.b(-3, 0, 0, 38, 4.4, 4, H, .3); for (const s of [-1, 1]) { k.b(-1, s * 13, 1.4, 5, 24, 1.8, M, 0, 0, s * .12); k.b(-3, s * 25, 0, 9, 2.4, 4, H, .3); } k.b(-21, 0, 3, 5, 13, 1.4, M); k.b(9, 0, -4, 8, 7, 5, DARK, .2); k.b(13.4, 0, -3.4, 1.4, 5, 3.6, [1, .5, .36], 0, 1.1); return true;

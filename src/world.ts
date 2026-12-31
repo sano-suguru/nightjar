@@ -87,7 +87,7 @@ export class World {
   private belly(R: Rng) {
     const q = (x0: number, y0: number, x1: number, y1: number) => ({ x0, y0, x1, y1 }); this.alcove = [[755, 1760], [1645, 1210], [755, 660]]; this.decks = [{ ...q(0, 0, 2400, 2400), own: true }]; this.start = [1330, 2190]; this.run = 1; this.belts = [{ ...q(1166, 260, 1234, 2300), vx: 0, vy: -1, z: 0 }];
     const wall = (x0: number, y0: number, x1: number, y1: number) => this.b.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, d: y1 - y0, h: 200, hp: 1e9, max: 1e9, ruin: false, seed: R(), tone: .2, sink: 0, dead: false, prop: 8 });
-    wall(0, 0, 2400, 270); wall(0, 2300, 2400, 2400); for (const s of [0, 1]) { let y = 270; for (const [ax, ay] of this.alcove.filter(a => (a[0] > 1200 ? 1 : 0) === s).sort((a, b) => a[1] - b[1])) { wall(s ? 1540 : 0, y, s ? 2400 : 860, ay - 85); wall(s ? 1720 : 0, ay - 85, s ? 2400 : 680, ay + 85); y = ay + 85; void ax; } wall(s ? 1540 : 0, y, s ? 2400 : 860, 2300); }
+    wall(0, 0, 2400, 270); wall(0, 2300, 2400, 2400); for (const s of [0, 1]) { let y = 270; for (const [, ay] of this.alcove.filter(a => (a[0] > 1200 ? 1 : 0) === s).sort((a, b) => a[1] - b[1])) { wall(s ? 1540 : 0, y, s ? 2400 : 860, ay - 85); wall(s ? 1720 : 0, ay - 85, s ? 2400 : 680, ay + 85); y = ay + 85; } wall(s ? 1540 : 0, y, s ? 2400 : 860, 2300); }
     // 塔の番号がついた熱槽。七がいちばん多く、五だけが空
     const seq = [7, 1, 7, 3, 2, 7, 4, 7, 5, 6, 7, 1, 7, 2, 7, 3, 7, 4, 7, 6, 5, 7, 7, 1, 7, 2, 7, 7, 3, 7]; let k = 0; for (const [y, xs] of [[2030, [930, 1060, 1440]], [1890, [1330, 1470]], [1610, [930, 1090, 1310]], [1480, [1450]], [1340, [940, 1070]], [1100, [1000, 1320]], [960, [930, 1450]], [820, [1090, 1330, 1460]], [560, [1010, 1400]], [440, [930, 1310, 1470]]] as [number, number[]][]) for (const x of xs) { const n = seq[k++ % seq.length]; this.vats.push({ x, y, n, on: n !== 5 }); this.b.push({ x, y, w: 84, d: 62, h: 54, hp: 1e9, max: 1e9, ruin: false, seed: R(), tone: .3, sink: 0, dead: false, prop: 8 }); }
   }
@@ -116,11 +116,11 @@ export class World {
   }
   /** 昇降機。壁のほうが下がっていく */
   rise = 0;
-  private liftway(r: Renderer, t: number) {
+  private liftway(r: Renderer) {
     const H = 150, o = this.rise % H, f0 = Math.floor(this.rise / H); for (let k = -9; k <= 1; k++) { const z = k * H - o + H, f = f0 + k + 1, dim = Math.max(.2, 1 + Math.min(0, z) / 1500), h = Math.abs(Math.sin(f * 91.7) * 4375) % 1; for (let e = 0; e < 4; e++) { if (e === 1 && z > -20) continue; const ns = e < 2, sg = e % 2 ? 1 : -1, d = 400 + 26, x = ns ? 1200 : 1200 + sg * d, y = ns ? 1200 + sg * d : 1200; if (e > 1 && z > 90) continue; r.box(r.mid, x, y, z, ns ? 860 : 34, ns ? 34 : 860, 26, 0, 0, .36 * dim, .36 * dim, .37 * dim, 1, 0, h); r.box(r.mid, ns ? x : x + sg * 40, ns ? y + sg * 40 : y, z - H + 26, ns ? 900 : 30, ns ? 30 : 900, H, 0, 0, .23 * dim, .23 * dim, .24 * dim, 1, 0, h * .5);
       for (let i = 0; i < 9; i++) { const q = Math.abs(Math.sin(f * 12.9 + i * 78.2 + e * 37) * 43758) % 1; if (q < .3) continue; const u = -330 + i * 82; const X = ns ? x + u : x + sg * 24, Y = ns ? y + sg * 24 : y + u; r.box(r.mid, X, Y, z - 74, ns ? 26 : 3, ns ? 3 : 26, 34, 0, 0, .07, .075, .085, 3, 0, q); if (q > .95) { r.box(r.mid, X, Y, z - 70, ns ? 22 : 3.6, ns ? 3.6 : 22, 26, 0, 0, 1, .74, .46, 3, .5, q); } } } }
     for (const s of [-1, 1]) for (const q of [-1, 1]) { const x = 1200 + s * 356, y = 1200 + q * 356; r.box(r.mid, x, y, -1500, 22, 22, q > 0 ? 1480 : 1700, 0, 0, .30, .30, .31, 1, 0, .4); r.addBox(x - s * 24, y - q * 24, 0, 26, 26, 16, 0, .1, .42, .38, .27, 0); }
-    for (const s of [-1, 1]) r.addLight(1200 + s * 250, 1200 - s * 120, 60, 330, .30, .32, .36); r.addLight(1200, 1200, 70, 420, .28, .29, .32); void t;
+    for (const s of [-1, 1]) r.addLight(1200 + s * 250, 1200 - s * 120, 60, 330, .30, .32, .36); r.addLight(1200, 1200, 70, 420, .28, .29, .32);
   }
   /** 建物のうち、もう削れてなくなった割合 */
   worn(b: Building) { let n = 0, o = 0; for (let y = b.y - b.d / 2 + 4; y < b.y + b.d / 2; y += 8) for (let x = b.x - b.w / 2 + 4; x < b.x + b.w / 2; x += 8) { n++; if (this.scar.open(x, y)) o++; } return n ? o / n : 0; }
@@ -196,7 +196,7 @@ export class World {
   }
   render(r: Renderer, t: number, dt: number) {
     for (const c of this.chunks) { c.vz -= 520 * dt; c.z += c.vz * dt; c.yaw += c.sp * dt; if (r.vis(c.x, c.y, 80, c.z)) r.box(r.mid, c.x, c.y, c.z - 16, c.w, c.d, 22, c.yaw, .08, .40, .41, .43, 3, 0, c.s); } this.chunks = this.chunks.filter(c => c.z > -5000);
-    if (this.kind === 'belly') this.ventral(r, t); else if (this.kind === 'mill') this.indoor(r, t); else if (this.kind === 'lift') this.liftway(r, t); else if (this.kind !== 'shaft') { this.train(r, t); if (r.zoom / Math.sqrt(r.w * r.h) < .0025) this.above(r, t); this.away(r, t); if (this.kind === 'nine' || this.kind === 'tower' || this.kind === 'city') passing(r, t, this.seed); } for (const q of this.debris) if (r.vis(q.x, q.y, 24)) r.addBox(q.x, q.y, 0, q.w, q.d, q.h, q.yaw, .16, q.t, q.t, q.t * 1.03, 3, 0, q.s);
+    if (this.kind === 'belly') this.ventral(r, t); else if (this.kind === 'mill') this.indoor(r, t); else if (this.kind === 'lift') this.liftway(r); else if (this.kind !== 'shaft') { this.train(r, t); if (r.zoom / Math.sqrt(r.w * r.h) < .0025) this.above(r, t); this.away(r, t); if (this.kind === 'nine' || this.kind === 'tower' || this.kind === 'city') passing(r, t, this.seed); } for (const q of this.debris) if (r.vis(q.x, q.y, 24)) r.addBox(q.x, q.y, 0, q.w, q.d, q.h, q.yaw, .16, q.t, q.t, q.t * 1.03, 3, 0, q.s);
     for (const d of this.decks) { if (d.own) continue; const w = d.x1 - d.x0, h = d.y1 - d.y0, x = d.x0 + w / 2, y = d.y0 + h / 2; if (r.vis(x, y, Math.max(w, h) * .75)) r.box(r.deck, x, y, -40, w, h, 40, 0, 0, .43, .44, .46, 2, 0, this.kind === 'shaft' ? .9 : .2); }
     for (const [x, y, w, d] of this.curb) if (r.vis(x, y, Math.max(w, d) * .6)) r.box(r.act, x, y, 0, w, d, 5, 0, 0, .40, .40, .41, 3, 0, .5);
     for (const b of this.b) {
