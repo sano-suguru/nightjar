@@ -1,5 +1,6 @@
-import { ENDINGS, type Mission } from "../../content/data";
-import type { Result } from "../../game/game";
+import { type Mission } from "../../content/missions";
+import { ENDINGS } from "../../content/story";
+import type { Result } from "../../game/entities";
 import { tr } from "../../i18n/i18n";
 import { Sheet, credits } from "./Sheet";
 

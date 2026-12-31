@@ -54,7 +54,6 @@ export class Display {
     r.far.n = 0;
     level.far(r);
     r.hurt = r.speed = 0;
-    r.zoom = 0;
     r.veil = true;
     return true;
   }

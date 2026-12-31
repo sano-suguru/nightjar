@@ -1,6 +1,7 @@
 // 機体の造形。すべて箱の組み合わせで描く(前方 = +fx, 右 = +fy)
+import type { Spec } from "../content/equipment";
 import type { Renderer } from "./gl";
-import type { Spec } from "../content/data";
+
 export interface Pose {
   crest?: string;
   /** 自機の肩の翼 */ wing?: boolean;

@@ -1,5 +1,5 @@
 import { ACH } from "../../content/ach";
-import { ENDINGS, TAIL, RECORDS } from "../../content/data";
+import { ENDINGS, TAIL, RECORDS } from "../../content/story";
 import { tr } from "../../i18n/i18n";
 import { SCENE_NAME, type SceneId } from "../scenes";
 import { Sheet } from "./Sheet";

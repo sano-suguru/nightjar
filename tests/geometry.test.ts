@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+
 import { nearest } from "../src/core/geometry";
 
 it("同じ距離の候補は先頭を優先し、条件外と範囲の境界は除く", () => {

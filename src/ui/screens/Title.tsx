@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+
 import { tr, type Lang } from "../../i18n/i18n";
 import { Languages } from "./Settings";
 

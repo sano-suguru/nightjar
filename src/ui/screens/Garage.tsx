@@ -1,5 +1,7 @@
 import { useState } from "preact/hooks";
-import { ALIAS, LISTS, PAINT, SLOTS, TRAIT, spec, type Spec, type Slot } from "../../content/data";
+
+import { LISTS, PAINT, SLOTS, TRAIT, spec, type Spec, type Slot } from "../../content/equipment";
+import { ALIAS } from "../../content/names";
 import { tr } from "../../i18n/i18n";
 import type { Save } from "../../save/profile";
 import { credits } from "./Sheet";

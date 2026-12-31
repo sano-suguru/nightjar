@@ -1,8 +1,7 @@
 import { itemAt } from "../core/collections";
-// ハクゲイ。奈落を泳ぐ、街より長い設備。役割の違う区画の連なりが、離れて見ると鯨になる
+import { clamp, TAU } from "../core/geometry";
 import type { Renderer, Batch } from "./gl";
-const cl = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v),
-  TAU = Math.PI * 2;
+
 type C = [number, number, number];
 type V3 = [number, number, number];
 const pw = (v: number, e: number) => Math.sign(v) * Math.abs(v) ** e;
@@ -459,7 +458,7 @@ export function body(
       D = Math.min(SIDE * 2, w * 0.74),
       rib = i === 6;
     o.k =
-      cl(((N - i) / N - out) * N, 0, 1) * (out >= 1 ? 0 : 1) * (0.9 + 0.1 * Math.sin(t * 2 - i));
+      clamp(((N - i) / N - out) * N, 0, 1) * (out >= 1 ? 0 : 1) * (0.9 + 0.1 * Math.sin(t * 2 - i));
     hull(o, d, k, rib);
     if (i < N - 1) joint(o, Math.min(w, itemAt(WS, i + 1)), d);
     if (i === 0) {

@@ -1,9 +1,9 @@
+import { weaponSlots } from "../content/equipment";
 import { nearest } from "../core/geometry";
-import { weaponSlots } from "../content/data";
-// 戦闘中の計器。2Dキャンバスに描く
+import type { Game } from "../game/game";
 import { tr, lang, face } from "../i18n/i18n";
 import type { Renderer } from "../render/gl";
-import type { Game } from "../game/game";
+
 const NUM = '"Saira Condensed","Zen Kaku Gothic New",sans-serif',
   JP0 = '"Zen Kaku Gothic New","Hiragino Sans",sans-serif';
 let JP = JP0;

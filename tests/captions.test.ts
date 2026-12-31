@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+
 import { playCues } from "../src/ui/captions";
 
 it("演出の時刻が飛んでも通過した合図だけを順番に一度ずつ再生する", () => {

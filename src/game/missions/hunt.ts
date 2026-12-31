@@ -1,22 +1,31 @@
-import { nearest } from "../core/geometry";
-import { itemAt } from "../core/collections";
-// 最終任務。奈落を泳ぐハクゲイと、頭・背・腹の中・尾の順にやり合い、最後に「休め」と送る
-import type { Renderer } from "../render/gl";
-import type { Game, Unit } from "./game";
-import { World, type Building } from "../world/world";
-import type { Rect } from "../world/shaftmap";
-import { body, bite, fluke, gun, gill, block, HALF, SIDE, BAY, TOP, POST } from "../render/whale";
-const cl = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v),
-  TAU = Math.PI * 2,
-  T = "ツグミ",
+import { itemAt } from "../../core/collections";
+import { nearest, TAU, clamp, angleDelta } from "../../core/geometry";
+import type { Renderer } from "../../render/gl";
+import {
+  body,
+  bite,
+  fluke,
+  gun,
+  gill,
+  block,
+  HALF,
+  SIDE,
+  BAY,
+  TOP,
+  POST,
+} from "../../render/whale";
+import type { Rect } from "../../world/shaftmap";
+import { World, type Building } from "../../world/world";
+import { damageUnit } from "../combat/damage";
+import { damageBuilding, debris, hitTank } from "../combat/terrain";
+import { dust, explosion, flashLight, particle, shockRing, volumeAt } from "../effects";
+import type { Unit } from "../entities";
+import type { Game } from "../game";
+import { spawnEnemy, spawnNearby } from "../units";
+
+const T = "ツグミ",
   K = "組合の男";
-const ease = (k: number) => k * k * (3 - 2 * k),
-  ad = (a: number, b: number) => {
-    let d = (b - a) % TAU;
-    if (d > Math.PI) d -= TAU;
-    if (d < -Math.PI) d += TAU;
-    return d;
-  };
+const ease = (k: number) => k * k * (3 - 2 * k);
 export type State =
   | "under"
   | "seek"
@@ -35,7 +44,7 @@ const LANES: [boolean, number][] = [
   [true, 1500],
 ];
 const HIT = 158;
-const mapCell = (v: number, m: number) => cl((v / 40) | 0, 0, m - 1);
+const mapCell = (v: number, m: number) => clamp((v / 40) | 0, 0, m - 1);
 export class Hunt {
   st: State = "under";
   t = 0;
@@ -93,9 +102,9 @@ export class Hunt {
       this.n = 1;
       this.stage = Hunt.from;
     } else {
-      g.at("drone", 1000, 1650, 90);
-      g.at("drone", 1400, 1650, 90);
-      g.at("walker", 1200, 1500, 60);
+      spawnNearby(g, "drone", 1000, 1650, 90);
+      spawnNearby(g, "drone", 1400, 1650, 90);
+      spawnNearby(g, "walker", 1200, 1500, 60);
     }
   }
   private go(s: State) {
@@ -144,7 +153,7 @@ export class Hunt {
   nearSafe(x: number, y: number): [number, number] {
     if (this.deck && this.st === "up") {
       const [o] = this.local(x, y);
-      return this.along(cl(o, -1080, 1080), 0);
+      return this.along(clamp(o, -1080, 1080), 0);
     }
     for (let r = 30; r < 1200; r += 30)
       for (let i = 0; i < 20; i++) {
@@ -177,7 +186,7 @@ export class Hunt {
       p = g.p;
     if (this.onBack(p) || g.hop || g.fall || p.dead) return;
     const [o] = this.local(p.x, p.y),
-      [x, y] = this.along(cl(o, -1050, this.st === "still" ? 200 : 1050), 0);
+      [x, y] = this.along(clamp(o, -1050, this.st === "still" ? 200 : 1050), 0);
     if (this.reach(x, y)) return;
     g.once("leap", () => g.say(T, "道が切れてる。背中まで、跳んで。"));
     this.hop(x, y);
@@ -194,7 +203,6 @@ export class Hunt {
     const f = d.map((v) => (v < 262 ? 1500 + v : v));
     return f.indexOf(Math.min(...f));
   }
-  // ================= 進行 =================
   step(dt: number) {
     const g = this.g;
     this.t += dt;
@@ -225,7 +233,7 @@ export class Hunt {
       g.shake = Math.max(g.shake, 2.4);
       if (Math.random() < dt * 40) {
         const [x, y] = this.along((Math.random() - 0.5) * 2400, (Math.random() - 0.5) * 390);
-        g.dust(x, y, 1, 22, 0.6);
+        dust(g, x, y, 1, 22, 0.6);
         if (Math.random() < 0.3)
           g.w.scar.line(x, y, Math.random() - 0.5, Math.random() - 0.5, 90, 4, 200, 1);
       }
@@ -263,15 +271,15 @@ export class Hunt {
     for (let i = 0, k = 0; i < 90 && k < n; i++) {
       const a = Math.random() * TAU,
         d = 170 + Math.random() * 520,
-        x = cl(p.x + Math.cos(a) * d, 90, 2310),
-        y = cl(p.y + Math.sin(a) * d, 90, 2310);
+        x = clamp(p.x + Math.cos(a) * d, 90, 2310),
+        y = clamp(p.y + Math.sin(a) * d, 90, 2310);
       if (
         g.w.free(x, y, 24) &&
         this.reach(x, y) &&
         !g.w.tanks.some((q) => q.hp > 0 && Math.hypot(q.x - x, q.y - y) < 230)
       ) {
         g.w.tanks.push({ x, y, hp: 60, t: -1 });
-        g.dust(x, y, 6, 18);
+        dust(g, x, y, 6, 18);
         g.snd.play("slab", 0.5);
         k++;
       }
@@ -283,8 +291,8 @@ export class Hunt {
       m = this.maw;
     if (this.t < dt * 1.5) {
       const a = Math.random() * TAU;
-      m.x = cl(p.x + Math.cos(a) * 420, 200, 2200);
-      m.y = cl(p.y + Math.sin(a) * 420, 200, 2200);
+      m.x = clamp(p.x + Math.cos(a) * 420, 200, 2200);
+      m.y = clamp(p.y + Math.sin(a) * 420, 200, 2200);
       m.a = (Math.random() - 0.5) * 0.7;
       if (!g.w.tanks.some((q) => q.hp > 0 && Math.hypot(q.x - p.x, q.y - p.y) < 400)) {
         this.feed(3);
@@ -292,7 +300,7 @@ export class Hunt {
       }
     }
     if (!g.boss) {
-      g.boss = g.spawn("whale", m.x, m.y, {
+      g.boss = spawnEnemy(g, "whale", m.x, m.y, {
         awake: true,
         drop: 400,
         name: "ハクゲイの顎",
@@ -311,10 +319,10 @@ export class Hunt {
       m.x += ((p.x - m.x) / d) * v * dt;
       m.y += ((p.y - m.y) / d) * v * dt;
     }
-    m.x = cl(m.x, 175, 2225);
-    m.y = cl(m.y, 175, 2225);
-    m.z = -900 + 420 * cl(this.t / (L + 1), 0, 1);
-    m.gape = cl((this.t - L) * 1.4, 0.15, 1);
+    m.x = clamp(m.x, 175, 2225);
+    m.y = clamp(m.y, 175, 2225);
+    m.z = -900 + 420 * clamp(this.t / (L + 1), 0, 1);
+    m.gape = clamp((this.t - L) * 1.4, 0.15, 1);
     g.shake = Math.max(g.shake, lock ? 3 : 1);
     if (lock && this.t - dt <= L) {
       g.snd.play("alert");
@@ -322,7 +330,7 @@ export class Hunt {
     }
     if (lock && Math.random() < dt * 30) {
       const a = Math.random() * TAU;
-      g.dust(m.x + Math.cos(a) * HIT, m.y + Math.sin(a) * HIT, 1, 16, 0.6);
+      dust(g, m.x + Math.cos(a) * HIT, m.y + Math.sin(a) * HIT, 1, 16, 0.6);
     }
     if (this.t > L + 1.25) {
       m.fed = false;
@@ -351,7 +359,7 @@ export class Hunt {
       if (t + dt >= 0.16 && t < 0.16) this.chew();
     }
     const shut = 1.5 + S,
-      close = cl((t - shut) / 0.22, 0, 1);
+      close = clamp((t - shut) / 0.22, 0, 1);
     b.drop = t > 0.2 && t < shut + 0.5 ? 0 : 400;
     g.objText = m.fed ? "口が壊れた。喉を撃つ" : "開いた喉を撃つ";
     if (t > 0.3 && t < shut) {
@@ -379,7 +387,7 @@ export class Hunt {
     ) {
       this.burnt = g.t + 1.2;
       g.cause = "ハクゲイの顎";
-      g.hurt(p, 520, 200, m.x, m.y, null);
+      damageUnit(g, p, 520, 200, m.x, m.y, null);
       const a = Math.atan2(p.y - m.y, p.x - m.x) || 0;
       this.hop(...this.nearSafe(m.x + Math.cos(a) * 250, m.y + Math.sin(a) * 250));
     }
@@ -459,8 +467,8 @@ export class Hunt {
     }
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * TAU;
-      g.dust(m.x + Math.cos(a) * R, m.y + Math.sin(a) * R, 2, 40, 0.8);
-      g.chips(m.x + Math.cos(a) * R, m.y + Math.sin(a) * R, 10, 3, 260);
+      dust(g, m.x + Math.cos(a) * R, m.y + Math.sin(a) * R, 2, 40, 0.8);
+      debris(g, m.x + Math.cos(a) * R, m.y + Math.sin(a) * R, 10, 3, 260);
     }
     for (const b of w.b) {
       if (b.dead) continue;
@@ -471,7 +479,7 @@ export class Hunt {
       if (b.prop === 0 && b.h > 58 && !b.ruin && b.hp < 1e7 && d > R * 0.5) {
         g.hv = [b.x - m.x, b.y - m.y];
         b.hp = 0;
-        g.hitB(b, 1);
+        damageBuilding(g, b, 1);
       } else {
         b.dead = true;
         b.sink = 1;
@@ -492,14 +500,14 @@ export class Hunt {
         u.kind !== "drone" &&
         Math.hypot(u.x - m.x, u.y - m.y) < R
       ) {
-        g.boom(u.x, u.y, 20, 40);
+        explosion(g, u.x, u.y, 20, 40);
         u.dead = true;
         g.kills++;
       }
     if (!p.dead && !g.hop && Math.hypot(p.x - m.x, p.y - m.y) < R + 4) {
       g.cause = "ハクゲイの顎";
       this.burnt = g.t + 1.4;
-      g.hurt(p, 640, 300, m.x, m.y, null);
+      damageUnit(g, p, 640, 300, m.x, m.y, null);
       const a = Math.atan2(p.y - m.y, p.x - m.x);
       this.hop(...this.nearSafe(m.x + Math.cos(a) * 260, m.y + Math.sin(a) * 260));
     }
@@ -511,7 +519,7 @@ export class Hunt {
         g.say(T, "噛んだ! 口の中で割れてる。今のうちに、喉を。");
       });
       g.wait(0.22, () => {
-        g.boom(m.x, m.y, 40, 110, "tank");
+        explosion(g, m.x, m.y, 40, 110, "tank");
         g.stop = 0.07;
         for (let i = 0; i < 6; i++)
           g.late.push([
@@ -520,15 +528,15 @@ export class Hunt {
             m.y + (Math.random() - 0.5) * 160,
             44,
           ]);
-        if (g.boss) g.hurt(g.boss, 3300, 0, m.x, m.y, null);
+        if (g.boss) damageUnit(g, g.boss, 3300, 0, m.x, m.y, null);
       });
     }
   }
   // ---- 背: 道を割って浮く
   private strip(a: number, b: number, h: number): Rect {
     const [v, p] = this.lane(),
-      lo = cl(1200 + Math.min(a, b), 0, 2400),
-      hi = cl(1200 + Math.max(a, b), 0, 2400);
+      lo = clamp(1200 + Math.min(a, b), 0, 2400),
+      hi = clamp(1200 + Math.max(a, b), 0, 2400);
     return v ? { x0: p - h, x1: p + h, y0: lo, y1: hi } : { x0: lo, x1: hi, y0: p - h, y1: p + h };
   }
   private rise(dt: number) {
@@ -605,7 +613,7 @@ export class Hunt {
     this.roll = 0;
     if (!this.parts.length)
       this.parts = POST.map(([o, q, gl], i) => ({
-        u: g.spawn(gl ? "gill" : "wturret", 0, 0, { awake: true, t: 1.2 + i * 0.3 }),
+        u: spawnEnemy(g, gl ? "gill" : "wturret", 0, 0, { awake: true, t: 1.2 + i * 0.3 }),
         o,
         q,
         gill: gl,
@@ -656,7 +664,7 @@ export class Hunt {
         g.wait(1.6, () => {
           const q = this.parts.find((s) => !s.u.dead && !s.gill);
           if (q) {
-            g.hurt(q.u, 1e5, 0, q.u.x, q.u.y, null);
+            damageUnit(g, q.u, 1e5, 0, q.u.x, q.u.y, null);
             g.snd.play("snipe", 0.8);
           }
         });
@@ -687,7 +695,7 @@ export class Hunt {
       g.tip = "roll";
     }
     if (this.rt < 0) {
-      r = Math.sin(cl(-this.rt / D, 0, 1) * Math.PI) ** 0.6;
+      r = Math.sin(clamp(-this.rt / D, 0, 1) * Math.PI) ** 0.6;
       if (on && !g.hop && p.dashT <= 0) {
         const a = 250 * r * this.rs * dt;
         const x = p.x + (V ? a : 0),
@@ -709,7 +717,7 @@ export class Hunt {
       s.open += (o - s.open) * Math.min(1, dt * 9);
       s.u.st = s.open > 0.5 ? 1 : 0;
       if (!s.u.dead && s.open > 0.5 && Math.random() < dt * 16)
-        g.part(7, s.u.x, s.u.y, 12, {
+        particle(g, 7, s.u.x, s.u.y, 12, {
           vx: 20,
           vy: -8,
           vz: 90,
@@ -821,11 +829,11 @@ export class Hunt {
         if (u === p) {
           if (!g.fall && !quiet) {
             g.cause = "ハクゲイの浮上";
-            g.hurt(p, 520, 300, cx, cy, null);
+            damageUnit(g, p, 520, 300, cx, cy, null);
             g.shake = 16;
           }
         } else if (u.kind !== "drone") {
-          g.boom(u.x, u.y, 20, 40);
+          explosion(g, u.x, u.y, 20, 40);
           u.dead = true;
           g.kills++;
         }
@@ -834,8 +842,8 @@ export class Hunt {
     for (let i = 0; i < n; i++) {
       const x = r.x0 + Math.random() * (r.x1 - r.x0),
         y = r.y0 + Math.random() * (r.y1 - r.y0);
-      g.dust(x, y, 2, 44, 0.8);
-      g.chips(x, y, 10, 3, 260);
+      dust(g, x, y, 2, 44, 0.8);
+      debris(g, x, y, 10, 3, 260);
     }
     if (again) return;
     g.w.cutDeck(r);
@@ -867,7 +875,7 @@ export class Hunt {
         if (b.prop === 0 && b.h > 58 && !b.ruin && b.hp < 1e7) {
           g.hv = V ? [b.x - cx, 0] : [0, b.y - cy];
           b.hp = 0;
-          g.hitB(b, 1);
+          damageBuilding(g, b, 1);
         } else {
           b.dead = true;
           b.sink = 1;
@@ -886,10 +894,11 @@ export class Hunt {
     for (const j of this.jets) {
       j.t -= dt;
       if (j.t > 0) continue;
-      g.snd.play("ms", g.vol(j.x, j.y));
-      g.flash(j.x, j.y, 20, 150, 1, 0.6, 0.4, 0.25);
+      g.snd.play("ms", volumeAt(g, j.x, j.y));
+      flashLight(g, j.x, j.y, 20, 150, 1, 0.6, 0.4, 0.25);
       for (let i = 0; i < 9; i++)
-        g.part(
+        particle(
+          g,
           i % 3 ? 7 : 6,
           j.x + (Math.random() - 0.5) * 26,
           j.y + (Math.random() - 0.5) * 26,
@@ -913,7 +922,7 @@ export class Hunt {
         this.burnt = g.t + 1.6;
         g.tip = "jet";
         g.cause = "ハクゲイの熱風";
-        g.hurt(p, 260, 90, j.x, j.y, null);
+        damageUnit(g, p, 260, 90, j.x, j.y, null);
       }
     }
     this.jets = this.jets.filter((j) => j.t > 0);
@@ -947,8 +956,8 @@ export class Hunt {
     g.cut();
     g.tip = "valve";
     g.valves = w.alcove.map(([x, y]) => ({ x, y, p: 0, done: false }));
-    g.at("drone", 1000, 1900, 40, { awake: true });
-    g.at("drone", 1400, 1860, 40, { awake: true });
+    spawnNearby(g, "drone", 1000, 1900, 40, { awake: true });
+    spawnNearby(g, "drone", 1400, 1860, 40, { awake: true });
     g.snd.play("fell", 0.6);
     g.say(T, "……熱槽だ。ぜんぶ、塔の番号がついてる。");
     g.say(T, "一、二、三。……いちばん多いのは、七。うちの塔だね。");
@@ -962,7 +971,7 @@ export class Hunt {
       if (!p.z) {
         g.shake = 7;
         g.snd.play("slab", 0.7);
-        g.dust(p.x, p.y, 10, 20);
+        dust(g, p.x, p.y, 10, 20);
       }
     }
     const left = g.valves.filter((v) => !v.done).length;
@@ -977,7 +986,7 @@ export class Hunt {
             v.done = true;
             this.shut++;
             g.snd.play("clamp", 1.2);
-            g.ring(v.x, v.y, 80, 0.9, 0.92, 0.95);
+            shockRing(g, v.x, v.y, 80, 0.9, 0.92, 0.95);
             g.shake = 7;
             w.run = 1 - this.shut * 0.3;
             if (this.shut === 1) {
@@ -989,7 +998,7 @@ export class Hunt {
                 ["drone", 1400, 1240],
                 ["walker", 1300, 1420],
               ] as const)
-                g.at(k, x, y, 40, { awake: true });
+                spawnNearby(g, k, x, y, 40, { awake: true });
             } else if (this.shut === 2) {
               g.cut();
               g.say(T, "五番の箱だけ、空っぽ。……まあ、いいか。先に進もう。");
@@ -999,7 +1008,7 @@ export class Hunt {
                 ["walker", 1060, 900],
                 ["drone", 1200, 700],
               ] as const)
-                g.at(k, x, y, 40, { awake: true });
+                spawnNearby(g, k, x, y, 40, { awake: true });
             }
           }
         } else v.p = Math.max(0, v.p - dt * 0.4);
@@ -1016,7 +1025,7 @@ export class Hunt {
       }
       if (this.wave > 0) {
         this.wave -= 440 * dt;
-        g.shake = Math.max(g.shake, 2.4 * cl(1 - Math.abs(this.wave - p.y) / 700, 0, 1));
+        g.shake = Math.max(g.shake, 2.4 * clamp(1 - Math.abs(this.wave - p.y) / 700, 0, 1));
         if (
           !p.dead &&
           Math.abs(p.y - this.wave) < 20 &&
@@ -1028,7 +1037,7 @@ export class Hunt {
         ) {
           this.burnt = g.t + 1.5;
           g.cause = "ハクゲイの熱波";
-          g.hurt(p, 420, 160, p.x, p.y + 30, null);
+          damageUnit(g, p, 420, 160, p.x, p.y + 30, null);
           p.vy -= 240;
         }
         if (this.wave < 240) this.wave = -1;
@@ -1081,11 +1090,11 @@ export class Hunt {
     p.vx = p.vy = 0;
     g.safe = [x, y];
     g.refar = true;
-    g.dust(x, y, 14, 26);
+    dust(g, x, y, 14, 26);
     g.shake = 12;
     g.cut();
     g.say(T, "出た! 尾が来るよ。影の形を見て、横へ。");
-    g.boss = g.spawn("whale", x, y, {
+    g.boss = spawnEnemy(g, "whale", x, y, {
       awake: true,
       drop: 400,
       name: "ハクゲイの尾",
@@ -1117,9 +1126,16 @@ export class Hunt {
     g.shake = Math.max(g.shake, 0.8);
     if (g.foes().length < 1 && q.ph === 0 && q.t > 0 && Math.random() < dt * 0.3)
       for (let i = 0; i < 2; i++)
-        g.at("drone", p.x + (Math.random() - 0.5) * 500, p.y + (Math.random() - 0.5) * 500, 200, {
-          awake: true,
-        });
+        spawnNearby(
+          g,
+          "drone",
+          p.x + (Math.random() - 0.5) * 500,
+          p.y + (Math.random() - 0.5) * 500,
+          200,
+          {
+            awake: true,
+          },
+        );
     if (b.dead || b.hp <= 0) {
       g.u = g.u.filter((u) => u !== b);
       g.boss = null;
@@ -1173,10 +1189,10 @@ export class Hunt {
       // 立ち上がり、狙いを決めて、落ちる
       const up = q.twice ? 1.0 : 1.7,
         fix = up - 0.55;
-      q.p = 0.1 + 0.92 * ease(cl(q.t / up, 0, 1));
+      q.p = 0.1 + 0.92 * ease(clamp(q.t / up, 0, 1));
       if (q.t < fix) {
         const a = Math.atan2(p.y - q.y, p.x - q.x);
-        q.a += cl(ad(q.a, a), -dt * 1.3, dt * 1.3);
+        q.a += clamp(angleDelta(q.a, a), -dt * 1.3, dt * 1.3);
       }
       if (q.t > fix && q.t - dt <= fix) g.snd.play("alert", 0.7);
       g.objText = "尾の影から離れる";
@@ -1209,7 +1225,7 @@ export class Hunt {
         q.t = skip ? 0.5 : 0;
       }
     } else {
-      q.p = 0.12 - 0.8 * ease(cl(q.t / 1.1, 0, 1));
+      q.p = 0.12 - 0.8 * ease(clamp(q.t / 1.1, 0, 1));
       b.drop = 400;
       if (q.t > 1.1) {
         q.ph = 0;
@@ -1252,7 +1268,7 @@ export class Hunt {
     for (let i = 0; i < 46; i++) {
       const [x, y] = at(420 + Math.random() * 270, (Math.random() - 0.5) * 800),
         a = Math.random() * TAU;
-      g.part(7, x, y, 4, {
+      particle(g, 7, x, y, 4, {
         vx: Math.cos(a) * 220,
         vy: Math.sin(a) * 220,
         vz: 40,
@@ -1267,11 +1283,11 @@ export class Hunt {
         b: 0.83,
         a: 0.6,
       });
-      if (i % 4 === 0) g.chips(x, y, 10, 4, 240);
+      if (i % 4 === 0) debris(g, x, y, 10, 4, 240);
     }
     if (!p.dead && !g.hop && p.dashT <= 0 && this.under(p.x, p.y, 2)) {
       g.cause = "ハクゲイの尾";
-      g.hurt(p, 1250, 900, q.x, q.y, null);
+      damageUnit(g, p, 1250, 900, q.x, q.y, null);
       const [fx, fy] = [p.x - q.x, p.y - q.y],
         w = -fx * s + fy * c,
         k = Math.sign(w) || 1;
@@ -1280,7 +1296,7 @@ export class Hunt {
       p.dashT = 0.2;
     }
     for (const u of g.foes())
-      if (u.kind !== "drone" && this.under(u.x, u.y)) g.hurt(u, 2000, 0, q.x, q.y, null);
+      if (u.kind !== "drone" && this.under(u.x, u.y)) damageUnit(g, u, 2000, 0, q.x, q.y, null);
     for (const b of g.w.b)
       if (!b.dead && b.prop !== 8 && b.prop !== 9 && b.hp < 1e7 && this.under(b.x, b.y, 20)) {
         if (b.prop) g.crush(b);
@@ -1288,7 +1304,8 @@ export class Hunt {
           b.dead = true;
           g.w.navDirty = true;
           for (let i = 0; i < 6; i++)
-            g.dust(
+            dust(
+              g,
               b.x + (Math.random() - 0.5) * b.w,
               b.y + (Math.random() - 0.5) * b.d,
               1,
@@ -1300,7 +1317,7 @@ export class Hunt {
               o.dead = true;
         }
       }
-    for (const k of g.w.tanks) if (this.under(k.x, k.y)) g.tank(k, 99);
+    for (const k of g.w.tanks) if (this.under(k.x, k.y)) hitTank(k, 99);
   }
   // ---- 静かに浮いて、待っている
   private calm() {
@@ -1399,7 +1416,6 @@ export class Hunt {
       g.end(true, "ハクゲイは、三十年ぶりに休んだ");
     }
   }
-  // ================= 見せ方 =================
   /** 寄り引き・傾き・縦のずれ・見る場所 */
   cam(): { z: number; tl: number; ly: number; at?: [number, number] } {
     const s = this.st;
@@ -1412,7 +1428,7 @@ export class Hunt {
     if (s === "tail") return { z: 0.7, tl: 0.5, ly: 0 };
     if (s === "still") return { z: 0.66, tl: 0.55, ly: 0 };
     if (this.pause) return { z: 0.74, tl: 0.6, ly: 0 };
-    const k = cl(this.t / 6.4, 0, 1);
+    const k = clamp(this.t / 6.4, 0, 1);
     return { z: 0.52, tl: 0.6, ly: 0, at: this.along(this.dir * (-1000 + k * 1700), 0) };
   }
   mood(): [number, number, number, number, number] | null {
@@ -1500,7 +1516,7 @@ export class Hunt {
       bite(r, m.x, m.y, m.z, m.a, m.gape, g.boss ? g.boss.flash * 0.5 : 0, !this.jaw, t);
       if (S === "seek") {
         const L = this.bites ? 2.5 : 4,
-          k = cl(this.t / L, 0, 1),
+          k = clamp(this.t / L, 0, 1),
           lock = this.t > L,
           b = lock ? 0.6 + 0.4 * Math.sin(t * 26) : 0.35 + 0.3 * k;
         for (let i = 0; i < 40; i++) {
@@ -1522,7 +1538,7 @@ export class Hunt {
         if (lock)
           for (let i = 0; i < 40; i++) {
             const q = (i / 40) * TAU,
-              u = HIT * (1.75 - 0.75 * cl((this.t - L) / 1.25, 0, 1));
+              u = HIT * (1.75 - 0.75 * clamp((this.t - L) / 1.25, 0, 1));
             r.addSpr(
               5,
               m.x + Math.cos(q) * u,
@@ -1596,7 +1612,7 @@ export class Hunt {
     const [cx, cy] = this.along(this.c, 0);
     const z = (f: number) =>
       S === "rise"
-        ? -620 * (1 - cl((this.front + 1500 - (HALF - f) * 0.32) / 700, 0, 1))
+        ? -620 * (1 - clamp((this.front + 1500 - (HALF - f) * 0.32) / 700, 0, 1))
         : S === "end"
           ? this.z * (1 - (f / HALF) * 0.3)
           : 0;
@@ -1613,7 +1629,7 @@ export class Hunt {
       else {
         gun(r, u.x, u.y, a, u.aim, u.rec[0], u.flash * 0.7, u.dead);
         if (u.dead && Math.random() < 0.1)
-          g.part(7, u.x, u.y, 10, {
+          particle(g, 7, u.x, u.y, 10, {
             vz: 40,
             vx: 14,
             len: 9,

@@ -1,6 +1,9 @@
 import * as v from "valibot";
+
 import { ACH } from "../content/ach";
-import { COND, LISTS, MISSIONS, PAINT, RECORDS, SLOTS, START } from "../content/data";
+import { LISTS, PAINT, SLOTS, START } from "../content/equipment";
+import { COND, MISSIONS } from "../content/missions";
+import { RECORDS } from "../content/story";
 import { DEFAULT_KEYS, canBind } from "../platform/keys";
 
 const choices = [

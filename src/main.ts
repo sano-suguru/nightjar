@@ -1,44 +1,43 @@
-import { nearest } from "./core/geometry";
-import { element } from "./ui/elements";
-import { itemAt } from "./core/collections";
-// 画面の切り替え、保存、毎フレームの進行
-import { tr, lang, missing, face } from "./i18n/i18n";
 import { h, render as mount } from "preact";
+
+import { earnedAchievements, type AchCtx } from "./content/ach";
+import { PAINT, spec, type Slot } from "./content/equipment";
+import { FOLK, SPOT_NAME, type Say } from "./content/folk";
+import { OP, MISSIONS, RANGE, type Mission } from "./content/missions";
+import { ALIAS } from "./content/names";
+import { RECORDS } from "./content/story";
+import { itemAt } from "./core/collections";
+import { nearest } from "./core/geometry";
+import { purchase } from "./game/equipment/purchase";
+import { Game } from "./game/game";
+import { Hunt } from "./game/missions/hunt";
+import { TRIAL, contract, hasEnding } from "./game/missions/progress";
+import { Town, MX, MY, type Spot } from "./game/town";
+import { tr, lang, missing, face } from "./i18n/i18n";
+import { Sound } from "./platform/audio";
+import { desk } from "./platform/desktop";
+import { Input } from "./platform/input";
 import { DEFAULT_KEYS, keyName, directions, type Control } from "./platform/keys";
+import { renderBattle, trackPlayer } from "./render/battle";
+import { Display } from "./render/display";
+import type { Renderer } from "./render/gl";
+import { mech } from "./render/models";
 import { fresh, withChoice, type Settings } from "./save/profile";
 import { openSave, webStorage } from "./save/storage";
-import { desk } from "./platform/desktop";
-import { Menu, KeySettings, Help, Pause } from "./ui/screens/Settings";
-import { Title } from "./ui/screens/Title";
-import type { Renderer } from "./render/gl";
-import { Display } from "./render/display";
-import { touchControls } from "./ui/touch";
-import { Game } from "./game/game";
-import { Hunt } from "./game/hunt";
-import { Results, type Report } from "./ui/screens/Results";
-import { Records, Ending, Trial, ConfirmLap } from "./ui/screens/Records";
+import { element } from "./ui/elements";
+import { Film } from "./ui/film";
+import { Hud, scaled } from "./ui/hud";
+import { selectLanguage } from "./ui/language";
+import { Scene, type SceneId } from "./ui/scenes";
 import { Board, Brief } from "./ui/screens/Contracts";
 import { Garage, Hatch } from "./ui/screens/Garage";
-import { Hud, scaled } from "./ui/hud";
-import { Input } from "./platform/input";
-import { Sound } from "./platform/audio";
-import { mech } from "./render/models";
-import { ALIAS, OP, PAINT, MISSIONS, RANGE, RECORDS, spec } from "./content/data";
+import { Records, Ending, Trial, ConfirmLap } from "./ui/screens/Records";
+import { Results, type Report } from "./ui/screens/Results";
+import { Menu, KeySettings, Help, Pause } from "./ui/screens/Settings";
+import { Title } from "./ui/screens/Title";
+import { touchControls } from "./ui/touch";
 import { type AtlasUV, builder, paint, shifted, OX, OY } from "./world/shaftmap";
-import { Town, MX, MY } from "./game/town";
-import type { Spot } from "./game/town";
-import { Film } from "./ui/film";
-import { earnedAchievements } from "./content/ach";
-import type { AchCtx } from "./content/ach";
-import { Scene } from "./ui/scenes";
-import type { SceneId } from "./ui/scenes";
-import { FOLK, SPOT_NAME } from "./content/folk";
-import type { Say } from "./content/folk";
-import type { Mission, Slot } from "./content/data";
 
-import { TRIAL, contract, hasEnding } from "./game/missions/progress";
-import { purchase } from "./game/equipment/purchase";
-import { selectLanguage } from "./ui/language";
 type Screen =
   | "title"
   | "film"
@@ -1619,11 +1618,11 @@ function frame(now: number) {
   T += raw;
   display.fit(hud, inp.touch);
   const changed = display.load(level(display));
+  if (changed && screen !== "play") R.zoom = 0;
   R.begin();
   if (game && screen === "play") {
     const g = game;
     if (changed) {
-      g.uv = signs.uv;
       R.camX = g.p.x;
       R.camY = g.p.y;
     }
@@ -1659,15 +1658,20 @@ function frame(now: number) {
       acc += raw;
       let n = 0;
       while (acc >= 1 / 60 && n++ < 4) {
+        const previous = g.w;
         g.step(1 / 60, R);
+        if (g.w !== previous) {
+          display.load(g.w);
+          [R.camX, R.camY] = g.w.start;
+        }
         dt += 1 / 60;
         acc -= 1 / 60;
       }
       if (n >= 4) acc = 0;
-      g.camera(R, raw);
+      trackPlayer(g, R, raw);
     }
     R.dim = g.p.dead ? Math.min(0.45, (2.8 - g.ended) * 0.2) : 0;
-    g.render(R, dt);
+    renderBattle(g, R, dt, signs.uv);
     R.draw(T, dt, g.p.x, g.p.y);
     hud.draw(g, R, inp.touch, raw);
     if (inp.touch) touch.update(g);

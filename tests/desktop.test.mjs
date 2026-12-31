@@ -1,7 +1,9 @@
-import { it, expect } from "vitest";
 import { mkdtempDisposableSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+import { it, expect } from "vitest";
+
 import { saveFiles } from "../desktop/app/saves.cjs";
 import { fresh } from "../src/save/profile";
 import { openSave } from "../src/save/storage";

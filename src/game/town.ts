@@ -1,18 +1,16 @@
+import { type Loadout, type Slot, spec } from "../content/equipment";
+import { FOLK, LOSS, type Talk } from "../content/folk";
 import { itemAt } from "../core/collections";
-import type { AtlasUV } from "../world/shaftmap";
-// 地下街と第三塢。機体を降りたヨダカが歩く場所
-import type { Renderer } from "../render/gl";
+import { clamp, ease } from "../core/geometry";
 import type { Sound } from "../platform/audio";
 import type { Input } from "../platform/input";
-import type { Loadout, Slot } from "../content/data";
-import { spec } from "../content/data";
-import { mech, person } from "../render/models";
-import type { Body2 } from "../render/models";
-import { Scar } from "../world/scar";
-import { rng, World } from "../world/world";
+import type { Renderer } from "../render/gl";
+import { mech, person, type Body2 } from "../render/models";
 import { body } from "../render/whale";
-import { FOLK, LOSS } from "../content/folk";
-import type { Talk } from "../content/folk";
+import { Scar } from "../world/scar";
+import type { AtlasUV } from "../world/shaftmap";
+import { rng, World } from "../world/world";
+
 type C = [number, number, number];
 interface Box {
   x: number;
@@ -54,11 +52,6 @@ const W = 1000,
   NY = H / CELL;
 export const MX = 275,
   MY = 640;
-const cl = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v),
-  ease = (v: number) => {
-    v = cl(v, 0, 1);
-    return v * v * (3 - 2 * v);
-  };
 const G = (t: number): C => [t, t * 1.005, t * 1.03],
   WARM: C = [1, 0.66, 0.34],
   RED: C = [1, 0.22, 0.1],
@@ -88,7 +81,7 @@ const FLOORS: Floor[] = [
 ];
 const onFloor = (a: number, c: number) =>
   FLOORS.some((f) => a >= f[0] && a <= f[2] && c >= f[1] && c <= f[3]);
-const townCell = (a: number, m: number) => cl((a / CELL) | 0, 0, m - 1);
+const townCell = (a: number, m: number) => clamp((a / CELL) | 0, 0, m - 1);
 export class Town {
   scar = new Scar(W, H);
   W = W;
@@ -1200,7 +1193,7 @@ export class Town {
         d = Math.max(4, Math.hypot(dx, dy)),
         l = 26,
         base = Math.atan2(dy, dx),
-        b = Math.acos(cl(d / 2 / l, 0, 1)) * (i ? -1 : 1),
+        b = Math.acos(clamp(d / 2 / l, 0, 1)) * (i ? -1 : 1),
         ex = bx + Math.cos(base + b) * l,
         ey = by + Math.sin(base + b) * l,
         A: C = [0.52, 0.47, 0.36],
@@ -1314,7 +1307,7 @@ export class Town {
     this.bow *= Math.exp(-dt * 7);
     const s = spec(lo);
     if (L) {
-      const w = cl(L - 1.5, 0, 9);
+      const w = clamp(L - 1.5, 0, 9);
       my = MY + Math.min(w, 1.7) * 62 + Math.max(0, w - 1.7) ** 2 * 420;
       ph = Math.min(w, 1.75) * 5.4;
       boost = ease((w - 1.55) * 3);
@@ -1445,7 +1438,7 @@ export class Town {
         hood: [0.36, 0.36, 0.37],
         scarf: [0.72, 0.13, 0.08],
         gear: "pilot",
-        wind: cl(Math.hypot(this.vx, this.vy) / 70, 0, 1),
+        wind: clamp(Math.hypot(this.vx, this.vy) / 70, 0, 1),
       });
     if (!has("m4") || n > 7) {
       P(116, 287, look(116, 287, -1.57), 0, {
