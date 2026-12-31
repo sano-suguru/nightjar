@@ -13,7 +13,7 @@ pnpm dev
 
 WebGL2 対応ブラウザで [http://localhost:3000/](http://localhost:3000/) を開きます。Vite がファイルの変更を反映します。型チェックは別途実行してください。
 
-変更を送る前に `pnpm check` と `pnpm test` を実行します。初回は `pnpm exec playwright install chromium` でテスト用ブラウザを用意してください。ゲームのロジックだけなら `pnpm test:unit` で確認できます。
+変更を送る前に `pnpm check` と `pnpm test` を実行します。初回は `pnpm exec playwright install --only-shell chromium` でテスト用ブラウザを用意してください。ゲームのロジックだけなら `pnpm test:unit` で確認できます。
 
 コミット前の検査は Lefthook が行います。インストールスクリプトを無効にしている環境では `pnpm exec lefthook install` で有効にできます。
 

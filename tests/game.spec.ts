@@ -2,14 +2,13 @@ import { test, expect, type Page } from "@playwright/test";
 
 import { fresh } from "../src/save/profile";
 
-async function pauseBackground(page: Page) {
+test.beforeEach(async ({ page }) => {
   const now = Date.now();
   await page.clock.install({ time: now });
   await page.clock.pauseAt(now + 1000);
-}
+});
 
 async function continueGame(page: Page, key: "nightjar" | "nightjar-demo" = "nightjar") {
-  await pauseBackground(page);
   const profile = fresh("ja", false);
   profile.set.mute = true;
   profile.done.push("m1");
@@ -30,7 +29,6 @@ async function continueGame(page: Page, key: "nightjar" | "nightjar-demo" = "nig
 }
 
 test("初回起動から戦闘を開始し、一時停止して再開できる", async ({ page, baseURL }) => {
-  await pauseBackground(page);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("request", (request) => {
@@ -60,7 +58,6 @@ test("初回起動から戦闘を開始し、一時停止して再開できる",
 test.describe("タッチ操作", () => {
   test.use({ hasTouch: true, isMobile: true });
   test("戦闘中の弾数表示とタップでの一時停止", async ({ page }) => {
-    await pauseBackground(page);
     await page.goto("/");
     await page.getByRole("button", { name: "はじめる" }).tap();
     await page.getByRole("button", { name: "飛ばす" }).tap();
@@ -74,8 +71,6 @@ test.describe("タッチ操作", () => {
 });
 
 test("言語設定を保存し、再読み込み後も使える", async ({ page }) => {
-  // 言語設定は DOM と保存データを検証する。背景の WebGL 描画は進めない。
-  await pauseBackground(page);
   await page.goto("/");
   await page.getByRole("button", { name: "English" }).press("Enter");
   await expect(page.getByRole("button", { name: "Begin" })).toBeVisible();
@@ -88,7 +83,6 @@ test("言語設定を保存し、再読み込み後も使える", async ({ page 
 test("設定を操作してもフォーカスが残り、再起動時も音量・消音・軽量描画が保存される", async ({
   page,
 }) => {
-  await pauseBackground(page);
   await page.goto("/");
   const help = page.getByRole("button", { name: "操作", exact: true });
   await help.press("Enter");
