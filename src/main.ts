@@ -1,27 +1,27 @@
 // 画面の切り替え、保存、毎フレームの進行
-import { tr, setLang, lang, missing, face } from './i18n.js';
-import type { Lang } from './i18n.js';
-import { Renderer } from './gl.js';
-import { World } from './world.js';
-import { Game } from './game.js';
-import { Hunt } from './hunt.js';
-import type { Result } from './game.js';
-import { Hud, scaled } from './hud.js';
-import { Input } from './input.js';
-import { Sound } from './audio.js';
-import { mech } from './models.js';
-import { ALIAS, COND, OP, PAINT, TAIL, TRAIT, BODIES, ENDINGS, GENS, LEGS, LISTS, MISSIONS, RANGE, RECORDS, SLOTS, START, spec } from './data.js';
-import { atlas, builder, paint, shifted, OX, OY } from './shaftmap.js';
-import { Town, MX, MY } from './town.js';
-import type { Spot } from './town.js';
-import { Film } from './film.js';
-import { ACH } from './ach.js';
-import type { AchCtx } from './ach.js';
-import { Scene, SCENE_NAME } from './scenes.js';
-import type { SceneId } from './scenes.js';
-import { FOLK, SPOT_NAME } from './folk.js';
-import type { Say } from './folk.js';
-import type { Loadout, Mission, Slot, Weapon } from './data.js';
+import { tr, setLang, lang, missing, face } from './i18n/i18n';
+import type { Lang } from './i18n/i18n';
+import { Renderer } from './render/gl';
+import { World } from './world/world';
+import { Game } from './game/game';
+import { Hunt } from './game/hunt';
+import type { Result } from './game/game';
+import { Hud, scaled } from './ui/hud';
+import { Input } from './platform/input';
+import { Sound } from './platform/audio';
+import { mech } from './render/models';
+import { ALIAS, COND, OP, PAINT, TAIL, TRAIT, BODIES, ENDINGS, GENS, LEGS, LISTS, MISSIONS, RANGE, RECORDS, SLOTS, START, spec } from './content/data';
+import { atlas, builder, paint, shifted, OX, OY } from './world/shaftmap';
+import { Town, MX, MY } from './game/town';
+import type { Spot } from './game/town';
+import { Film } from './ui/film';
+import { ACH } from './content/ach';
+import type { AchCtx } from './content/ach';
+import { Scene, SCENE_NAME } from './ui/scenes';
+import type { SceneId } from './ui/scenes';
+import { FOLK, SPOT_NAME } from './content/folk';
+import type { Say } from './content/folk';
+import type { Loadout, Mission, Slot, Weapon } from './content/data';
 
 interface Save { money: number; own: string[]; lo: Loadout; done: string[]; tut: number; rank: Record<string, string>; read: number; heard: string[]; wear: number; lost: number; flag: string[]; cond: string[]; best: Record<string, number>; paint: string; ach: string[]; /** 前の冬までに果たした任務 */ past: string[]; lap: number; set: { auto: boolean; calm: boolean; easy: boolean; mute: boolean; bgm: number; sfx: number; vibe: boolean; lite: boolean; keys: Record<string, string>; lang: Lang } }
 type Screen = 'title' | 'film' | 'town' | 'launch' | 'menu' | 'hatch' | 'keys' | 'base' | 'brief' | 'garage' | 'play' | 'result' | 'trial' | 'ending' | 'help' | 'records';
@@ -167,7 +167,9 @@ const ACT: Record<string, (id: string) => void> = {
   paint: id => { save.paint = id; store(); town.paint = coat(); snd.play('hydro'); render(); }, sortie: () => { Hunt.from = 1; show('launch'); town.launch = .001; town.gate = 0; }, retry: () => { snd.pause(false); document.body.classList.remove('paused'); const s = spec(save.lo); if (s.weight > s.load) { show('brief'); return; } sortie(); }, resume: () => pause(false), abort: () => { pause(false); const r = mission.type === 'range'; leave(); if (r) { back = 'town'; show('garage'); } else show('town'); }, 
 };
 ui.addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]'); if (!b) return; snd.unlock(); snd.play('ui'); ACT[b.dataset.act!]?.(b.dataset.id || ''); });
-ui.addEventListener('change', e => { const i = e.target as HTMLInputElement, cd = i.dataset.cond; if (cd) { save.cond = save.cond.filter(c => c !== cd); if (i.checked) save.cond.push(cd); store(); $('#pay').textContent = $('#pay2').textContent = yen(payOf(mission)); return; } const k = i.dataset.set as keyof Save['set'] | undefined; if (!k) return; (save.set[k as 'auto'] as boolean) = i.checked; applySet(); store(); if (k === 'mute') snd.mute(i.checked); if (game) { game.autoFire = save.set.auto; game.calm = save.set.calm; } });
+ui.addEventListener('change', e => { const i = e.target as HTMLInputElement, cd = i.dataset.cond; if (cd) { save.cond = save.cond.filter(c => c !== cd); if (i.checked) save.cond.push(cd); store(); $('#pay').textContent = $('#pay2').textContent = yen(payOf(mission)); return; } const k = i.dataset.set;
+ if (k !== 'auto' && k !== 'calm' && k !== 'easy' && k !== 'lite' && k !== 'vibe' && k !== 'mute') return;
+ save.set[k] = i.checked; applySet(); store(); if (k === 'mute') snd.mute(i.checked); if (game) { game.autoFire = save.set.auto; game.calm = save.set.calm; } });
 // 割り当て待ちの間は、押されたキーをそのまま受け取る。使用中のキーとは入れ替える
 addEventListener('keydown', e => { if (!waitKey || screen !== 'keys') return; e.preventDefault(); e.stopImmediatePropagation(); if (e.code !== 'Escape' && !['KeyP', 'KeyM', 'Enter', 'F5', 'F11', 'F12'].includes(e.code)) { const k = { ...inp.bind }, o = Object.keys(k).find(a => k[a] === e.code); if (o) k[o] = k[waitKey]; k[waitKey] = e.code; save.set.keys = k; applySet(); store(); snd.play('ok'); } waitKey = ''; render(); }, true);
 ui.addEventListener('input', e => { const i = e.target as HTMLInputElement, k = i.dataset.vol as 'bgm' | 'sfx' | undefined; if (!k) return; save.set[k] = +i.value; (i.nextElementSibling as HTMLElement).textContent = i.value; applySet(); store(); if (k === 'sfx') snd.play('rifle'); });

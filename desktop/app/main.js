@@ -12,7 +12,7 @@ ipcMain.on('load', e => { e.returnValue = null; for (const f of [file, file + '.
 let steam = null; try { const id = Number(fs.readFileSync(path.join(__dirname, 'steam_appid.txt'), 'utf8').trim()); if (id > 0) steam = require('steamworks.js').init(id); } catch { steam = null; }
 ipcMain.on('achieve', (_e, id) => { try { if (/^NJ_[A-Z]{1,16}$/.test(id)) steam?.achievement.activate(id); } catch (e) { console.error('実績を送れません', e.message); } });
 ipcMain.on('quit', () => app.quit());
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   protocol.handle('game', q => { const p = path.normalize(path.join(root, decodeURIComponent(new URL(q.url).pathname))); if (!p.startsWith(root + path.sep)) return new Response('', { status: 404 }); return net.fetch(pathToFileURL(p).toString()); });
   { const s = session.defaultSession; s.setSpellCheckerEnabled(false); s.setSpellCheckerLanguages([]); }
   Menu.setApplicationMenu(null); let v = { full: true }; try { v = { ...v, ...JSON.parse(fs.readFileSync(view, 'utf8')) }; } catch { /* 初回 */ }
@@ -21,6 +21,7 @@ app.whenReady().then(() => {
   ipcMain.on('full', () => { const f = !w.isFullScreen(); w.setFullScreen(f); keep(f); }); ipcMain.on('isfull', e => { e.returnValue = w.isFullScreen(); });
   w.webContents.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && (i.key === 'F11' || (i.alt && i.key === 'Enter'))) { e.preventDefault(); const f = !w.isFullScreen(); w.setFullScreen(f); keep(f); } });
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); w.webContents.on('will-navigate', e => e.preventDefault()); w.webContents.on('page-title-updated', e => e.preventDefault());
-  w.loadURL('game://app/index.html'); app.on('second-instance', () => { if (w.isMinimized()) w.restore(); w.focus(); });
-});
+  app.on('second-instance', () => { if (w.isMinimized()) w.restore(); w.focus(); });
+ await w.loadURL('game://app/index.html');
+}).catch(error => { console.error('ゲームの起動に失敗しました',error); app.exit(1); });
 app.on('window-all-closed', () => app.quit());
