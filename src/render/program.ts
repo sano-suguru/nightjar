@@ -1,3 +1,17 @@
+import { boxVertex, boxFragment, shadowVertex, shadowFragment } from "./shaders/box";
+import { screenVertex, blurFragment, compositeFragment } from "./shaders/composite";
+import {
+  glyphVertex,
+  glyphFragment,
+  spriteVertex,
+  spriteFragment,
+  lightVertex,
+  lightFragment,
+  decalVertex,
+  decalFragment,
+} from "./shaders/effects";
+import { hullVertex, hullFragment, hullShadowVertex } from "./shaders/hull";
+
 const empty = {
   uAmb: null,
   uAtl: null,
@@ -50,46 +64,71 @@ function known(name: string): name is UniformName {
   return Object.hasOwn(empty, name);
 }
 
-export function program(
-  gl: WebGL2RenderingContext,
-  name: string,
-  vertex: string,
-  fragment: string,
-) {
-  const p = gl.createProgram();
-  try {
-    for (const [stage, source] of [
-      [gl.VERTEX_SHADER, vertex],
-      [gl.FRAGMENT_SHADER, fragment],
-    ] as const) {
-      const shader = gl.createShader(stage);
-      if (!shader) throw new Error(`${name}: シェーダーを作成できません`);
-      try {
-        gl.shaderSource(shader, source);
-        gl.compileShader(shader);
-        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
-          throw new Error(`${name}: ${gl.getShaderInfoLog(shader)}`);
-        gl.attachShader(p, shader);
-      } finally {
-        gl.deleteShader(shader);
-      }
+function uniforms(gl: WebGL2RenderingContext, name: string, p: WebGLProgram, u: Uniforms) {
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    const log = [gl.getProgramInfoLog(p)];
+    for (const shader of gl.getAttachedShaders(p) ?? []) {
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) log.push(gl.getShaderInfoLog(shader));
     }
+    throw new Error(`${name}: ${log.filter(Boolean).join("\\n")}`);
+  }
+  const count: unknown = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  if (typeof count !== "number") throw new Error(`${name}: uniform の数を取得できません`);
+  for (let i = 0; i < count; i++) {
+    const info = gl.getActiveUniform(p, i);
+    if (!info) throw new Error(`${name}: uniform ${i} を取得できません`);
+    const key = info.name.replace("[0]", "");
+    if (!known(key)) throw new Error(`${name}: 未定義の uniform ${key}`);
+    u[key] = gl.getUniformLocation(p, info.name);
+  }
+}
+
+export function createPrograms(gl: WebGL2RenderingContext) {
+  const programs: WebGLProgram[] = [];
+  const vertices = new Map<string, WebGLShader>();
+  const fragments = new Map<string, WebGLShader>();
+  const compile = (stage: number, source: string) => {
+    const cache = stage === gl.VERTEX_SHADER ? vertices : fragments;
+    const cached = cache.get(source);
+    if (cached) return cached;
+    const shader = gl.createShader(stage);
+    if (!shader) throw new Error("シェーダーを作成できません");
+    cache.set(source, shader);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    return shader;
+  };
+  const link = (vertex: string, fragment: string) => {
+    const p = gl.createProgram();
+    programs.push(p);
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, vertex));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fragment));
     gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS))
-      throw new Error(`${name}: ${gl.getProgramInfoLog(p)}`);
     const u: Uniforms = { ...empty };
-    const count: unknown = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-    if (typeof count !== "number") throw new Error(`${name}: uniform の数を取得できません`);
-    for (let i = 0; i < count; i++) {
-      const info = gl.getActiveUniform(p, i);
-      if (!info) throw new Error(`${name}: uniform ${i} を取得できません`);
-      const key = info.name.replace("[0]", "");
-      if (!known(key)) throw new Error(`${name}: 未定義の uniform ${key}`);
-      u[key] = gl.getUniformLocation(p, info.name);
-    }
     return { p, u };
+  };
+
+  try {
+    const pipeline = {
+      box: link(boxVertex, boxFragment),
+      shd: link(shadowVertex, shadowFragment),
+      hull: link(hullVertex, hullFragment),
+      hsh: link(hullShadowVertex, shadowFragment),
+      gly: link(glyphVertex, glyphFragment),
+      spr: link(spriteVertex, spriteFragment),
+      lit: link(lightVertex, lightFragment),
+      dec: link(decalVertex, decalFragment),
+      blur: link(screenVertex, blurFragment),
+      comp: link(screenVertex, compositeFragment),
+    };
+    // LINK_STATUS の照会で処理を待つため、全プログラムを送ってから確認する。
+    for (const [name, { p, u }] of Object.entries(pipeline)) uniforms(gl, name, p, u);
+    return pipeline;
   } catch (error) {
-    gl.deleteProgram(p);
+    for (const p of programs) gl.deleteProgram(p);
     throw error;
+  } finally {
+    for (const shader of vertices.values()) gl.deleteShader(shader);
+    for (const shader of fragments.values()) gl.deleteShader(shader);
   }
 }
