@@ -2,8 +2,16 @@
 
 TypeScript + WebGL2 の見下ろし型メカシューティング。外部ライブラリは使っていません。
 
-    npx -p typescript tsc -p .      # src/ を js/ に変換
-    npx http-server .               # 表示されたアドレスをブラウザで開く
+## ブラウザ版の開発
+
+Node.js、npm、Python 3 を使います。リポジトリのルートで次のコマンドを実行します。
+
+    npm ci           # 初回または依存関係の変更時
+    npm run check    # 型チェック
+    npm run build    # src/ を js/ に変換
+    npm run dev      # http://127.0.0.1:3000/ で起動
+
+ビルド済みの `js/` をそのまま使う場合は `npm run dev` だけで起動できます。開発サーバーに自動ビルド機能はありません。TypeScript の変更後は再ビルドしてブラウザを再読み込みしてください。
 
 | ファイル | 役割 |
 |---|---|

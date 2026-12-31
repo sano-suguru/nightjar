@@ -1,0 +1,12 @@
+{
+  "name": "nightjar",
+  "private": true,
+  "scripts": {
+    "check": "tsc -p . --noEmit",
+    "build": "tsc -p . --noEmitOnError",
+    "dev": "python3 -m http.server 3000 --bind 127.0.0.1"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
