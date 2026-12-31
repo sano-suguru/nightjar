@@ -1,4 +1,11 @@
-import { boxVertex, boxFragment, shadowVertex, shadowFragment } from "./shaders/box";
+import {
+  boxVertex,
+  boxFragment,
+  wallFragment,
+  wallDepth,
+  shadowVertex,
+  shadowFragment,
+} from "./shaders/box";
 import { screenVertex, blurFragment, compositeFragment } from "./shaders/composite";
 import {
   glyphVertex,
@@ -111,6 +118,8 @@ export function createPrograms(gl: WebGL2RenderingContext) {
   try {
     const pipeline = {
       box: link(boxVertex, boxFragment),
+      wall: link(boxVertex, wallFragment),
+      depth: link(boxVertex, wallDepth),
       shd: link(shadowVertex, shadowFragment),
       hull: link(hullVertex, hullFragment),
       hsh: link(hullShadowVertex, shadowFragment),

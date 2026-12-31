@@ -70,12 +70,12 @@ export function start(app: Session) {
     prev = now;
     if (R.gl.isContextLost()) return;
 
-    if (app.paused && !app.needsFrame) {
+    if (!app.paused) time += raw;
+    if (!R.readyForFrame(app.screen === "title") || (app.paused && !app.needsFrame)) {
       snd.tick();
       return;
     }
     app.needsFrame = false;
-    if (!app.paused) time += raw;
     display.fit(hud, inp.touch);
     const changed = display.load(level(display));
     if (changed && app.screen !== "play") R.zoom = 0;
@@ -200,5 +200,5 @@ export function start(app: Session) {
   app.town.repair(app.save.wear);
   app.show("title");
   if (app.saves.notice) app.notices.save(app.saves.notice);
-  requestAnimationFrame(startDrawing);
+  requestAnimationFrame(() => requestAnimationFrame(startDrawing));
 }

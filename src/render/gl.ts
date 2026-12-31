@@ -342,6 +342,7 @@ export class Renderer {
   private shT: WebGLTexture | null = null;
   private shF: WebGLFramebuffer | null = null;
   private shN = 0;
+  private titleFrame: WebGLSync | null = null;
   private shV: Vec3 = [0, 0, 1];
   private shadeMap() {
     const gl = this.gl,
@@ -666,7 +667,17 @@ export class Renderer {
     if (box) gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, b.n);
     else gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b.n);
   }
-  draw(t: number, dt: number, px: number, py: number) {
+
+  readyForFrame(title: boolean) {
+    const { gl, titleFrame } = this;
+    if (!titleFrame) return true;
+    if (title && gl.clientWaitSync(titleFrame, 0, 0) === gl.TIMEOUT_EXPIRED) return false;
+    gl.deleteSync(titleFrame);
+    this.titleFrame = null;
+    return true;
+  }
+
+  draw(t: number, dt: number, px: number, py: number, title = false) {
     const gl = this.gl;
     if (!this.main || !this.bl || gl.isContextLost()) return;
     this.cutTimes.fill(-1);
@@ -768,18 +779,20 @@ export class Renderer {
       sp = this.toScreen(px, py, 16),
       P: [number, number, number, number] = [sp[0] * k, this.cv.height - sp[1] * k, 0, py + 6];
     this.pv = [P[0], P[1], 230 * this.zoom * k];
-    const boxes = () => {
-      const u = this.use("box");
+    const veilRadius = (this.veil ? 104 : 0.01) * this.zoom * k;
+    const boxes = (program: "box" | "wall" = "box") => {
+      const u = this.use(program);
       gl.uniform2f(u.uRo, 0, 0);
       this.shadeIn(u);
       this.bind(u.uNoise, 0, this.noise);
+      if (program === "wall") return;
       this.bind(u.uScar, 2, this.scarT);
       this.bind(u.uMask, 3, this.mask);
       this.bind(u.uDecal, 4, this.decal.color);
       gl.uniform2f(u.uWorld, this.W, this.H);
       gl.uniform1f(u.uT, t);
       gl.uniform2f(u.uOpen, this.open[0], this.open[1]);
-      gl.uniform4f(u.uP, P[0], P[1], (this.veil ? 104 : 0.01) * this.zoom * k, P[3]);
+      gl.uniform4f(u.uP, P[0], P[1], veilRadius, P[3]);
     };
     const glyphs = (b: Batch) => {
       if (!b.n) return;
@@ -796,7 +809,18 @@ export class Renderer {
     boxes();
     this.forts(this.P.box.u);
     this.go(this.deck, true);
-    this.go(this.far, true);
+    if (title) {
+      const depth = this.use("depth");
+      gl.uniform4f(depth.uP, P[0], P[1], veilRadius, P[3]);
+      gl.colorMask(false, false, false, false);
+      this.go(this.far, true);
+      gl.colorMask(true, true, true, true);
+      gl.depthFunc(gl.EQUAL);
+      boxes("wall");
+      this.go(this.far, true);
+      gl.depthFunc(gl.LEQUAL);
+      boxes();
+    } else this.go(this.far, true);
     this.go(this.mid, true);
     this.drawHulls("hull", t);
     glyphs(this.g0);
@@ -860,5 +884,6 @@ export class Renderer {
     gl.uniform4fv(u.uBeam, this.beamData);
     this.full();
     gl.depthMask(true);
+    if (title) this.titleFrame = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
   }
 }
