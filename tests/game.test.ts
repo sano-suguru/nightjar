@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MISSIONS, RANGE, START, type Mission, type Loadout } from "../src/content/data";
 import { Game } from "../src/game/game";
 import { Sound } from "../src/platform/audio";
-import { Input } from "../src/platform/input";
+import { DEFAULT_KEYS } from "../src/platform/keys";
 import { World, type Building } from "../src/world/world";
 
 beforeEach(() => {
@@ -22,7 +22,7 @@ function game(mission: Mission = RANGE, conditions: string[] = [], parts: Partia
     { ...START, ...parts },
     new Sound(),
     {
-      bind: Input.DEF,
+      bind: DEFAULT_KEYS,
       touch: false,
       pad: false,
       read() {},

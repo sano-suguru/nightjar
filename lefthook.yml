@@ -2,8 +2,8 @@ pre-commit:
   parallel: true
   jobs:
     - name: format
-      glob: "*.{js,mjs,cjs,ts,css,html,json,md,yml,yaml}"
+      glob: "*.{js,mjs,cjs,ts,tsx,css,html,json,md,yml,yaml}"
       run: pnpm exec oxfmt --check {staged_files}
     - name: lint
-      glob: "*.{js,mjs,cjs,ts}"
+      glob: "*.{js,mjs,cjs,ts,tsx}"
       run: pnpm exec oxlint {staged_files}

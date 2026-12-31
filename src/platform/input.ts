@@ -1,10 +1,10 @@
-// キーボード・マウス・タッチを同じ形にまとめる
+import { DEFAULT_KEYS, KEYS } from "./keys";
 export class Input {
   mx = 0;
   my = 0;
   touch = matchMedia("(pointer:coarse)").matches;
   keys = new Set<string>();
-  mouse = [0, 0];
+  mouse: [number, number] = [0, 0];
   btn = [false, false, false];
   hold = { r: false, l: false, b: false, dash: false };
   pressDash = false;
@@ -22,22 +22,10 @@ export class Input {
     l: 0,
     b: 0,
   };
-  /** 操作と、割り当てたキー */
-  static DEF: Record<string, string> = {
-    up: "KeyW",
-    left: "KeyA",
-    down: "KeyS",
-    right: "KeyD",
-    dash: "Space",
-    back: "KeyE",
-    melee: "KeyF",
-    fix: "KeyR",
-  };
-  bind: Record<string, string> = { ...Input.DEF };
-  /** 押されたキーを、もとの割り当ての名前に直す */
+  bind = { ...DEFAULT_KEYS };
   private tr(code: string) {
-    for (const a in this.bind) if (this.bind[a] === code) return Input.DEF[a];
-    for (const a in Input.DEF) if (Input.DEF[a] === code && this.bind[a] !== code) return "";
+    for (const [action] of KEYS) if (this.bind[action] === code) return DEFAULT_KEYS[action];
+    for (const [action] of KEYS) if (DEFAULT_KEYS[action] === code) return "";
     return code;
   }
   // ---- コントローラー
@@ -150,6 +138,8 @@ export class Input {
   constructor(pad: HTMLElement) {
     addEventListener("keydown", (e) => {
       if (!this.active || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target instanceof HTMLButtonElement && (e.code === "Enter" || e.code === "Space"))
+        return;
       const k = this.tr(e.code);
       this.away();
       if (k === "Escape" || k === "KeyP") {
