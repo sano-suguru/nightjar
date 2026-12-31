@@ -12,6 +12,7 @@ import { purchase } from "./game/equipment/purchase";
 import { Game } from "./game/game";
 import { Hunt } from "./game/missions/hunt";
 import { TRIAL, contract, hasEnding } from "./game/missions/progress";
+import { settleMission, type Report } from "./game/missions/settlement";
 import { Town, MX, MY, type Spot } from "./game/town";
 import { tr, lang, missing, face } from "./i18n/i18n";
 import { Sound } from "./platform/audio";
@@ -22,7 +23,7 @@ import { renderBattle, trackPlayer } from "./render/battle";
 import { Display } from "./render/display";
 import type { Renderer } from "./render/gl";
 import { mech } from "./render/models";
-import { fresh, withChoice, type Settings } from "./save/profile";
+import { fresh, type Settings } from "./save/profile";
 import { openSave, webStorage } from "./save/storage";
 import { element } from "./ui/elements";
 import { Film } from "./ui/film";
@@ -32,7 +33,7 @@ import { Scene, type SceneId } from "./ui/scenes";
 import { Board, Brief } from "./ui/screens/Contracts";
 import { Garage, Hatch } from "./ui/screens/Garage";
 import { Records, Ending, Trial, ConfirmLap } from "./ui/screens/Records";
-import { Results, type Report } from "./ui/screens/Results";
+import { Results } from "./ui/screens/Results";
 import { Menu, KeySettings, Help, Pause } from "./ui/screens/Settings";
 import { Title } from "./ui/screens/Title";
 import { touchControls } from "./ui/touch";
@@ -125,7 +126,6 @@ let display: Display | null = null,
   last: Report | null = null,
   back: Screen = "title";
 
-const payOf = (job: Mission) => contract(job, save).pay;
 const total = () => Object.values(save.best).reduce((a, b) => a + b, 0),
   coat = () => (PAINT.find((p) => p.id === save.paint && p.need <= total()) || PAINT[0]).c;
 
@@ -694,58 +694,16 @@ function finish() {
   }
   const g = game;
   if (!g?.result) return;
-  const res = g.result,
-    first = !save.done.includes(mission.id),
-    pay = Math.round(payOf(mission) * (res.share ?? 1)),
-    cb = Math.round((contract(mission, save).bonus - 1) * 100);
-  {
-    const odd = g.alt ? Math.round(g.alt.alarms * 16 + (1 - (res.share ?? 1)) * 60) : 0,
-      pt =
-        100 -
-        odd -
-        (res.dmg / g.p.max) * 45 -
-        Math.max(0, res.time / mission.par - 1) * 60 -
-        (3 - g.p.kits) * 5,
-      why = `${odd ? (g.alt?.kind === "sneak" ? "見つかった" : "はぐれた人") + ` -${odd} / ` : ""}被弾 -${Math.round((res.dmg / g.p.max) * 45)} / 時間 -${Math.round(Math.max(0, res.time / mission.par - 1) * 60)} / 修理剤 -${(3 - g.p.kits) * 5}。`,
-      next = [
-        `評価点 ${Math.round(pt)}`,
-        ...(pt >= 78 ? [] : [`${pt >= 58 ? "Sは78" : pt >= 34 ? "Aは58" : "Bは34"}点から`]),
-      ],
-      rank = pt >= 78 ? "S" : pt >= 58 ? "A" : pt >= 34 ? "B" : "C";
-    last = {
-      res,
-      pay,
-      ammo: res.ammo,
-      fix: Math.round(res.dmg * 1.4),
-      first,
-      rank,
-      why,
-      next,
-      log: g.log,
-    };
-    const previous = save.rank[mission.id];
-    if (res.win && (!previous || "SABC".indexOf(rank) < "SABC".indexOf(previous)))
-      save.rank[mission.id] = rank;
-    save.wear = Math.min(0.95, 0.12 + (res.dmg / g.p.max) * 0.55 + (res.win ? 0 : 0.3));
-  }
-  if (res.win) {
-    save.money += Math.max(0, Math.round(pay - last.ammo - last.fix));
-    save.lost = 0;
-    town.lost = 0;
-    if (cb > (save.best[mission.id] || 0)) save.best[mission.id] = cb;
-    if (res.flag) save.flag = withChoice(save.flag, res.flag);
-    if (first) save.done.push(mission.id);
-    store();
-    snd.play("ok");
-  } else {
-    const sc = Math.min(first ? mission.pay * 0.3 : 4000, res.kills * 900);
-    last.pay = Math.round(sc);
-    save.money += last.pay;
-    save.lost++;
-    town.lost = save.lost;
-    save.heard = save.heard.filter((k) => !/:x\d/.test(k));
-    store();
-  }
+  const res = g.result;
+  last = settleMission(save, mission, res, {
+    maxHp: g.p.max,
+    kits: g.p.kits,
+    special: g.alt,
+    log: g.log,
+  });
+  town.lost = save.lost;
+  store();
+  if (res.win) snd.play("ok");
   const run = {
     id: mission.id,
     win: res.win,
