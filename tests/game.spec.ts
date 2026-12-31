@@ -9,13 +9,21 @@ async function pauseBackground(page: Page) {
 
 async function continueGame(page: Page) {
   await pauseBackground(page);
-  await page.addInitScript(
-    (profile) => {
-      if (!localStorage.getItem("nightjar"))
-        localStorage.setItem("nightjar", JSON.stringify(profile));
-    },
-    { ...fresh("ja", false), done: ["m1"], money: 60000 },
-  );
+  const profile = fresh("ja", false);
+  profile.set.mute = true;
+  profile.done.push("m1");
+  profile.money = 60000;
+  const { baseURL } = test.info().project.use;
+  if (!baseURL) throw new Error("テストの実行先が未設定です");
+  await page.context().setStorageState({
+    cookies: [],
+    origins: [
+      {
+        origin: new URL(baseURL).origin,
+        localStorage: [{ name: "nightjar", value: JSON.stringify(profile) }],
+      },
+    ],
+  });
   await page.goto("/");
   await page.getByRole("button", { name: "続きから" }).press("Enter");
 }
@@ -77,7 +85,9 @@ test("言語設定を保存し、再読み込み後も使える", async ({ page 
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-Hans");
 });
 
-test("設定を操作してもフォーカスが残り、再起動時も音量と軽量描画が保存される", async ({ page }) => {
+test("設定を操作してもフォーカスが残り、再起動時も音量・消音・軽量描画が保存される", async ({
+  page,
+}) => {
   await pauseBackground(page);
   await page.goto("/");
   const help = page.getByRole("button", { name: "操作", exact: true });
@@ -90,12 +100,24 @@ test("設定を操作してもフォーカスが残り、再起動時も音量�
   await lite.press("Space");
   await expect(lite).toBeChecked();
   await expect(lite).toBeFocused();
+  const mute = page.getByRole("checkbox", { name: "音を消す" });
+  await mute.press("Space");
+  await expect(mute).toBeChecked();
   await page.keyboard.press("Escape");
   await expect(help).toBeVisible();
   await page.reload();
+  const sounds: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith(".mp3")) sounds.push(request.url());
+  });
   await help.press("Enter");
   await expect(volume).toHaveValue("7");
   await expect(lite).toBeChecked();
+  await expect(mute).toBeChecked();
+  expect(sounds).toEqual([]);
+  const titleMusic = page.waitForResponse("**/snd/m_title.mp3");
+  await mute.press("Space");
+  expect((await titleMusic).ok()).toBe(true);
 });
 
 test("割り当て済みキーは入れ替え、Escape で再割り当てだけを取り消せる", async ({ page }) => {

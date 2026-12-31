@@ -137,6 +137,7 @@ function show(s: Screen) {
   const tw = IN_TOWN.includes(s) && !(s === "help" && back === "title");
   if (tw && !inTown) buildTown();
   inTown = tw;
+  snd.prepare(s === "film" || s === "launch" || s === "play" ? "mission" : tw ? "town" : "menu");
   if (talk) hush();
   scene = null;
   mount(null, $("#film"));
@@ -155,13 +156,7 @@ function show(s: Screen) {
     arrive();
   }
   if (s !== "play") {
-    snd.music(
-      s === "film" && scene && scene.id.length > 2
-        ? "field"
-        : s === "title" || s === "film" || s === "ending"
-          ? "title"
-          : "town",
-    );
+    snd.music(s === "film" && scene && scene.id.length > 2 ? "field" : tw ? "town" : "title");
     snd.ambience(tw ? "town" : "wind");
   }
   inp.clear();
