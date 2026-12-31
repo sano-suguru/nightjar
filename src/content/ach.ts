@@ -131,3 +131,7 @@ export const ACH: { id: string; name: string; text: string; ok(c: AchCtx): boole
   },
   { id: "NJ_GOLD", name: "継いだ跡", text: "塗装をすべて手に入れる", ok: (c) => c.total >= 450 },
 ];
+
+export function earnedAchievements(context: AchCtx, earned: string[]) {
+  return ACH.filter((a) => !earned.includes(a.id) && a.ok(context));
+}

@@ -1,5 +1,5 @@
 // 画面の切り替え、保存、毎フレームの進行
-import { tr, setLang, lang, missing, face } from "./i18n/i18n";
+import { tr, observeTranslations, setLang, lang, missing, face } from "./i18n/i18n";
 import type { Lang } from "./i18n/i18n";
 import { Renderer } from "./render/gl";
 import { World } from "./world/world";
@@ -33,7 +33,7 @@ import { atlas, builder, paint, shifted, OX, OY } from "./world/shaftmap";
 import { Town, MX, MY } from "./game/town";
 import type { Spot } from "./game/town";
 import { Film } from "./ui/film";
-import { ACH } from "./content/ach";
+import { ACH, earnedAchievements } from "./content/ach";
 import type { AchCtx } from "./content/ach";
 import { Scene, SCENE_NAME } from "./ui/scenes";
 import type { SceneId } from "./ui/scenes";
@@ -41,6 +41,9 @@ import { FOLK, SPOT_NAME } from "./content/folk";
 import type { Say } from "./content/folk";
 import type { Loadout, Mission, Slot, Weapon } from "./content/data";
 
+import { TRIAL, contract, hasEnding, pendingChoice, unlocked } from "./game/missions/progress";
+import { purchase } from "./game/equipment/purchase";
+observeTranslations();
 interface Save {
   money: number;
   own: string[];
@@ -90,8 +93,7 @@ type Screen =
   | "help"
   | "records";
 /** 体験版。四つの依頼まで遊べる。保存は製品版へ引き継げる */
-const DEMO = document.documentElement.hasAttribute("data-demo"),
-  TRIAL = ["m1", "m2", "n1", "q1"];
+const DEMO = document.documentElement.hasAttribute("data-demo");
 const KEY = DEMO ? "kaiiki-demo-1" : "kaiiki-save-1",
   knew = () => [...new Set([...save.past, ...save.done])],
   recs = () =>
@@ -239,29 +241,9 @@ let A: ReturnType<typeof atlas>,
 
 const btn = (act: string, label: string, cls = "", extra = "") =>
   `<button data-act="${act}" class="${cls}" ${extra}>${label}</button>`;
-/** 片方を果たすと、もう片方は消える組 */
-const EITHER = [
-    ["r1", "r2"],
-    ["f1", "f2", "f3"],
-  ],
-  shut = (id: string) =>
-    EITHER.some((g) => g.includes(id) && g.some((x) => x !== id && save.done.includes(x))),
-  other = (id: string) =>
-    EITHER.find((g) => g.includes(id) && g.every((x) => !save.done.includes(x)));
-const met = (n: string) => save.done.includes(n) || (n === "r1" && save.done.includes("r2")),
-  seen = () => ["f1", "f2", "f3"].some((k) => save.done.includes(k));
-const open = (m: Mission) =>
-  DEMO
-    ? TRIAL.includes(m.id) && (m.id === "q1" ? ["n1"] : m.need).every(met)
-    : m.need.every(met) && !shut(m.id);
-const conds = (m: Mission) => (save.done.includes(m.id) ? save.cond : []),
-  bonus = (m: Mission) =>
-    1 + COND.filter((c) => conds(m).includes(c.id)).reduce((a, c) => a + c.bonus, 0),
-  payOf = (m: Mission) =>
-    Math.round(
-      (save.done.includes(m.id) ? m.pay * (conds(m).length ? 0.6 : 0.4) : m.pay) * bonus(m),
-    ),
-  total = () => Object.values(save.best).reduce((a, b) => a + b, 0),
+const open = (mission: Mission) => unlocked(mission, save.done, DEMO);
+const payOf = (mission: Mission) => contract(mission, save).pay;
+const total = () => Object.values(save.best).reduce((a, b) => a + b, 0),
   coat = () => (PAINT.find((p) => p.id === save.paint && p.need <= total()) || PAINT[0]).c;
 
 function show(s: Screen) {
@@ -431,7 +413,7 @@ function render() {
   if (screen === "keys")
     ui.innerHTML = `<div class="sheet mid"><h2>キーを変える</h2><p class="meta">変えたい操作を選び、新しいキーを押す。Escでやめる。</p><div class="keyset">${KEYS.map(([k, l]) => `<button data-act="key" data-id="${k}" class="${waitKey === k ? "go" : ""}"><span>${l}</span><b>${waitKey === k ? "キーを押す" : keyName(inp.bind[k])}</b></button>`).join("")}</div><div class="row">${btn("keydef", "元に戻す")}${btn("menu", "戻る", "go")}</div></div>`;
   if (screen === "hatch")
-    ui.innerHTML = `<div class="sheet mid"><h2>夜鳥三番機</h2><p>${save.wear > 0.55 ? "装甲の継ぎ目から、まだ煙が細く出ている。" : save.wear > 0.25 ? "新しい傷がいくつか増えている。動くのに支障はない。" : "傷はあらかた塞がっている。"}</p>${btn("base", "依頼を選んで出撃する", "go")}${seen() ? btn("again", "もう一度、最初の冬から") : ""}${btn("range", "試し撃ちをする")}${btn("garage", "部品を替える")}<h3>塗装</h3><div class="row paint">${PAINT.map((p) => (total() >= p.need ? `<button data-act="paint" data-id="${p.id}" aria-pressed="${save.paint === p.id}"><i style="background:rgb(${p.c[0].map((v) => (v * 235) | 0).join(",")});border-color:rgb(${p.c[1].map((v) => (v * 235) | 0).join(",")})"></i>${p.name}</button>` : `<button disabled>条件の合計 +${p.need}%</button>`)).join("")}</div>${btn("town", "降りる")}</div>`;
+    ui.innerHTML = `<div class="sheet mid"><h2>夜鳥三番機</h2><p>${save.wear > 0.55 ? "装甲の継ぎ目から、まだ煙が細く出ている。" : save.wear > 0.25 ? "新しい傷がいくつか増えている。動くのに支障はない。" : "傷はあらかた塞がっている。"}</p>${btn("base", "依頼を選んで出撃する", "go")}${hasEnding(save.done) ? btn("again", "もう一度、最初の冬から") : ""}${btn("range", "試し撃ちをする")}${btn("garage", "部品を替える")}<h3>塗装</h3><div class="row paint">${PAINT.map((p) => (total() >= p.need ? `<button data-act="paint" data-id="${p.id}" aria-pressed="${save.paint === p.id}"><i style="background:rgb(${p.c[0].map((v) => (v * 235) | 0).join(",")});border-color:rgb(${p.c[1].map((v) => (v * 235) | 0).join(",")})"></i>${p.name}</button>` : `<button disabled>条件の合計 +${p.need}%</button>`)).join("")}</div>${btn("town", "降りる")}</div>`;
   if (screen === "help")
     ui.innerHTML = `<div class="sheet"><h2>操作</h2>${help()}${toggles()}<h3>戦い方</h3><ul><li>撃ち続けると敵の衝撃がたまり、満ちるとブレイクします。ブレイク中は損傷が1.6倍です。</li><li>炉はブーストと光学兵器で減ります。使い切るとオーバーヒートし、半分戻るまでブーストできません。</li><li>赤く光る熱の漏れ口に立つと、炉の戻りが2倍になります。</li><li>建物は壊せます。壁越しの狙撃機には、榴弾か垂直誘導弾が効きます。</li></ul>${btn("back", "戻る", "go")}</div>`;
   if (screen === "base") {
@@ -470,7 +452,7 @@ function render() {
     const s = spec(save.lo),
       over = s.weight > s.load,
       d = save.done.includes(m.id);
-    ui.innerHTML = `<div class="sheet board one"><div class="paper ${PAPER[m.client] || "kraft"}"><small class="from">${m.client}</small><h2>${m.title}</h2><p class="goal"><b>達成条件</b>${m.goal}</p><p class="big"><span>報酬</span><b id="pay">${m.pay ? yen(payOf(m)) : "記載なし"}</b></p>${!d && other(m.id) ? '<p class="either">これを果たすと、もう一方の依頼は受けられなくなります。</p>' : ""}${m.brief.map((t) => `<p>${t}</p>`).join("")}<p class="meta">作戦名 ${OP[m.id]}<br>場所 ${m.place}${ALIAS[m.id] ? "(" + ALIAS[m.id] + ")" : ""}<br>時刻 ${m.time}</p></div>${d ? `<details class="cond" ${save.cond.length ? "open" : ""}><summary>出撃条件を重ねる</summary><p class="meta">重ねるほど報酬が増え、記録の合計で塗装が増える。${save.best[m.id] ? `これまでの最高は+${save.best[m.id]}%` : ""}</p><div class="set">${COND.map((c) => `<label for="c-${c.id}"><input type="checkbox" id="c-${c.id}" data-cond="${c.id}" ${save.cond.includes(c.id) ? "checked" : ""}><span><b>${c.name}</b> ${c.kanji} +${Math.round(c.bonus * 100)}%<br>${c.text}</span></label>`).join("")}</div><p class="meta">この条件の報酬 <b id="pay2">${yen(payOf(m))}</b></p></details>` : ""}${over ? '<p class="warn">積載量を超えています。機体を軽くしてください。</p>' : ""}<div class="row sortie">${over ? "" : btn("sortie", "出撃する", "red")}${btn("garage", "機体を組む")}${btn("base", "戻る")}</div></div>`;
+    ui.innerHTML = `<div class="sheet board one"><div class="paper ${PAPER[m.client] || "kraft"}"><small class="from">${m.client}</small><h2>${m.title}</h2><p class="goal"><b>達成条件</b>${m.goal}</p><p class="big"><span>報酬</span><b id="pay">${m.pay ? yen(payOf(m)) : "記載なし"}</b></p>${!d && pendingChoice(m.id, save.done) ? '<p class="either">これを果たすと、もう一方の依頼は受けられなくなります。</p>' : ""}${m.brief.map((t) => `<p>${t}</p>`).join("")}<p class="meta">作戦名 ${OP[m.id]}<br>場所 ${m.place}${ALIAS[m.id] ? "(" + ALIAS[m.id] + ")" : ""}<br>時刻 ${m.time}</p></div>${d ? `<details class="cond" ${save.cond.length ? "open" : ""}><summary>出撃条件を重ねる</summary><p class="meta">重ねるほど報酬が増え、記録の合計で塗装が増える。${save.best[m.id] ? `これまでの最高は+${save.best[m.id]}%` : ""}</p><div class="set">${COND.map((c) => `<label for="c-${c.id}"><input type="checkbox" id="c-${c.id}" data-cond="${c.id}" ${save.cond.includes(c.id) ? "checked" : ""}><span><b>${c.name}</b> ${c.kanji} +${Math.round(c.bonus * 100)}%<br>${c.text}</span></label>`).join("")}</div><p class="meta">この条件の報酬 <b id="pay2">${yen(payOf(m))}</b></p></details>` : ""}${over ? '<p class="warn">積載量を超えています。機体を軽くしてください。</p>' : ""}<div class="row sortie">${over ? "" : btn("sortie", "出撃する", "red")}${btn("garage", "機体を組む")}${btn("base", "戻る")}</div></div>`;
   }
   if (screen === "trial")
     ui.innerHTML = `<div class="sheet mid"><h2>体験版は、ここまで</h2><p>この先で、ヨダカは凍った故郷へ向かいます。街の下を、長いものが泳いでいます。</p><p>製品版には、18の任務と3つの結末があります。</p><p class="meta">ここまでの記録は、製品版でそのまま続けられます。</p>${btn("town", "街に戻る", "go")}${btn("title", "表題へ")}${desk ? btn("quit", "ゲームを終わる") : ""}</div>`;
@@ -702,7 +684,7 @@ function sortie() {
     snd,
     inp,
     save.flag,
-    conds(mission),
+    contract(mission, save).conditions,
     coat(),
   );
   game.autoFire = save.set.auto;
@@ -941,7 +923,7 @@ function finish() {
     res = g.result!,
     first = !save.done.includes(mission.id),
     pay = Math.round(payOf(mission) * (res.share ?? 1)),
-    cb = Math.round((bonus(mission) - 1) * 100);
+    cb = Math.round((contract(mission, save).bonus - 1) * 100);
   {
     const odd = g.alt ? Math.round(g.alt.alarms * 16 + (1 - (res.share ?? 1)) * 60) : 0,
       pt =
@@ -1182,8 +1164,8 @@ const ACT: Record<string, (id: string) => void> = {
     garage();
   },
   buy: (id) => {
-    const p = LISTS[slot].find((x) => x.id === id)!;
-    if (save.money < p.price) return;
+    const p = LISTS[slot].find((x) => x.id === id);
+    if (!p || save.own.includes(id) || save.money < p.price) return;
     const bt = ui.querySelector<HTMLElement>(`[data-act=buy][data-id=${id}]`);
     if (bt && !bt.dataset.sure) {
       ui.querySelectorAll<HTMLElement>("[data-sure]").forEach((e) => {
@@ -1196,10 +1178,8 @@ const ACT: Record<string, (id: string) => void> = {
       bt.textContent = "押して確定";
       return;
     }
-    save.money -= p.price;
-    save.own.push(id);
     const was = { ...save.lo };
-    save.lo[slot] = id;
+    if (!purchase(save, slot, id)) return;
     town.swap(slot, was, save.lo);
     store();
     snd.play("ok");
@@ -1439,18 +1419,15 @@ function award(run?: AchCtx["run"]) {
     heard: save.heard,
     run,
   };
-  let n = 0;
-  for (const a of ACH)
-    if (!save.ach.includes(a.id) && a.ok(c)) {
-      save.ach.push(a.id);
-      desk?.achieve?.(a.id);
-      toasts.push(a.name);
-      n++;
-    }
-  if (n) {
-    store();
-    if (!toastOn) nextToast();
+  const earned = earnedAchievements(c, save.ach);
+  if (!earned.length) return;
+  for (const a of earned) {
+    save.ach.push(a.id);
+    desk?.achieve?.(a.id);
+    toasts.push(a.name);
   }
+  store();
+  if (!toastOn) nextToast();
 }
 /** 途中や結末の映像を流し、終わったら then へ進む */
 function play(id: SceneId, then: () => void) {
