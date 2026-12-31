@@ -26,7 +26,7 @@ pnpm desktop:prepare
 pnpm --dir desktop start
 ```
 
-`desktop:prepare` は Web 版をビルドして `desktop/app/web/` にコピーし、外部フォントを同梱のフォントとライセンスに置き換えます。Windows のセーブ先は `%APPDATA%\Nightjar\save\save.json` です。
+`desktop:prepare` は Web 版をビルドして `desktop/app/web/` にコピーし、外部フォントを同梱のフォントとライセンスに置き換えます。Windows のセーブ先は `%APPDATA%\Nightjar\save\profile.json` です。
 
 ### Windows と Linux 向けの配布
 

@@ -3,6 +3,7 @@ import { useState, useLayoutEffect } from "preact/hooks";
 import { tr, type Lang } from "../../i18n/i18n";
 import {
   assignKey,
+  canBind,
   DEFAULT_KEYS,
   directions,
   keyName,
@@ -10,7 +11,7 @@ import {
   type Bindings,
   type Control,
 } from "../../platform/keys";
-import type { Settings } from "../../save/types";
+import type { Settings } from "../../save/profile";
 import { Sheet } from "./Sheet";
 
 const toggles = [
@@ -251,8 +252,7 @@ export function KeySettings({ bind, change, back }: KeysProps) {
     const handle = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (!["Escape", "KeyP", "KeyM", "Enter", "F5", "F11", "F12"].includes(e.code))
-        change(assignKey(bind, waiting, e.code));
+      if (canBind(e.code)) change(assignKey(bind, waiting, e.code));
       setWaiting(null);
     };
     window.addEventListener("keydown", handle, true);

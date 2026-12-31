@@ -43,3 +43,8 @@ const names: Record<string, string> = {
   ArrowRight: "→",
 };
 export const keyName = (code: string) => names[code] ?? code.replace(/^Key|^Digit/, "");
+
+const reserved = new Set(["Escape", "KeyP", "KeyM", "Enter", "F5", "F11", "F12", "Unidentified"]);
+export function canBind(code: string) {
+  return /^[A-Za-z][a-zA-Z0-9]{0,31}$/.test(code) && !reserved.has(code);
+}

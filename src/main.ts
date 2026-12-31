@@ -3,7 +3,9 @@ import { itemAt } from "./core/collections";
 import { tr, lang, missing, face } from "./i18n/i18n";
 import { h, render as mount } from "preact";
 import { DEFAULT_KEYS, keyName, directions, type Control } from "./platform/keys";
-import type { Save, Settings } from "./save/types";
+import { fresh, withChoice, type Settings } from "./save/profile";
+import { openSave, webStorage } from "./save/storage";
+import { desk } from "./platform/desktop";
 import { Menu, KeySettings, Help, Pause } from "./ui/screens/Settings";
 import { Title } from "./ui/screens/Title";
 import { Renderer } from "./render/gl";
@@ -18,17 +20,7 @@ import { Hud, scaled } from "./ui/hud";
 import { Input } from "./platform/input";
 import { Sound } from "./platform/audio";
 import { mech } from "./render/models";
-import {
-  weaponSlots,
-  ALIAS,
-  OP,
-  PAINT,
-  MISSIONS,
-  RANGE,
-  RECORDS,
-  START,
-  spec,
-} from "./content/data";
+import { weaponSlots, ALIAS, OP, PAINT, MISSIONS, RANGE, RECORDS, spec } from "./content/data";
 import { atlas, builder, paint, shifted, OX, OY } from "./world/shaftmap";
 import { Town, MX, MY } from "./game/town";
 import type { Spot } from "./game/town";
@@ -63,94 +55,28 @@ type Screen =
   | "records";
 /** 体験版。四つの依頼まで遊べる。保存は製品版へ引き継げる */
 const DEMO = document.documentElement.hasAttribute("data-demo");
-const KEY = DEMO ? "kaiiki-demo-1" : "kaiiki-save-1",
-  knew = () => [...new Set([...save.past, ...save.done])],
+const knew = () => [...new Set([...save.past, ...save.done])],
   recs = () =>
     RECORDS.filter((x) => (x.need.match(/[a-z]\d/g) || []).every((q) => knew().includes(q))),
   $ = (s: string) => document.querySelector(s) as HTMLElement;
-const fresh = (): Save => ({
-  money: 0,
-  own: Object.values(START),
-  lo: { ...START },
-  done: [],
-  tut: 0,
-  rank: {},
-  read: 0,
-  heard: [],
-  wear: 0.35,
-  lost: 0,
-  flag: [],
-  cond: [],
-  best: {},
-  paint: "bone",
-  ach: [],
-  past: [],
-  lap: 1,
-  set: {
-    auto: true,
-    calm: matchMedia("(prefers-reduced-motion:reduce)").matches,
-    easy: false,
-    mute: false,
-    bgm: 8,
-    sfx: 8,
-    vibe: true,
-    lite: false,
-    keys: { ...DEFAULT_KEYS },
-    lang: (navigator.language || "ja").startsWith("ja")
-      ? "ja"
-      : navigator.language.startsWith("zh")
-        ? "zh"
-        : "en",
-  },
-});
-let save = fresh();
-const load = (d: unknown) => {
-  const s = d as Partial<Save> | null;
-  if (s && Array.isArray(s.done) && Array.isArray(s.own) && s.lo) {
-    const f = fresh();
-    save = {
-      money: Number(s.money) || 0,
-      own: [...new Set([...f.own, ...s.own])],
-      lo: { ...f.lo, ...s.lo },
-      done: s.done,
-      tut: s.tut ?? (s.done.length ? 99 : 0),
-      rank: s.rank || {},
-      read: s.read || 0,
-      heard: s.heard || [],
-      wear: s.wear ?? 0.3,
-      lost: s.lost || 0,
-      flag: s.flag || [],
-      cond: s.cond || [],
-      best: s.best || {},
-      paint: s.paint || "bone",
-      ach: s.ach || [],
-      past: s.past || [],
-      lap: s.lap || 1,
-      set: { ...f.set, ...s.set, keys: { ...DEFAULT_KEYS, ...s.set?.keys } },
-    };
-  }
-};
-/** PC版の枠が渡す窓口。ブラウザ版では無い */
-const desk = (
-  window as unknown as {
-    desk?: {
-      save(t: string): void;
-      load(): string | null;
-      quit(): void;
-      achieve?(id: string): void;
-      full(): void;
-      isFull(): boolean;
-    };
-  }
-).desk;
+const defaults = () =>
+  fresh(navigator.language || "ja", matchMedia("(prefers-reduced-motion:reduce)").matches);
+const saves = openSave(desk ?? webStorage(() => window.localStorage, DEMO), defaults());
+let save = saves.active;
+let messageTimer = 0;
+function saveNotice(text: string) {
+  const message = $("#saveNotice");
+  clearTimeout(messageTimer);
+  message.textContent = tr(text);
+  message.hidden = false;
+  messageTimer = window.setTimeout(() => {
+    message.hidden = true;
+  }, 5500);
+}
 const store = () => {
-  const t = JSON.stringify(save);
-  desk?.save(t);
-  try {
-    localStorage.setItem(KEY, t);
-  } catch {
-    /* 保存できない環境では、この場限りで遊ぶ */
-  }
+  saves
+    .write(save)
+    .catch(() => saveNotice("保存できませんでした。空き容量と保存の設定を確認してください。"));
 };
 
 const ui = $("#ui"),
@@ -839,16 +765,7 @@ function finish() {
     save.lost = 0;
     town.lost = 0;
     if (cb > (save.best[mission.id] || 0)) save.best[mission.id] = cb;
-    if (res.flag) {
-      const S =
-        [
-          ["spare", "kill"],
-          ["mute", "voice"],
-          ["whole", "part"],
-        ].find((s) => s.includes(res.flag!)) || [];
-      save.flag = save.flag.filter((f) => !S.includes(f));
-      save.flag.push(res.flag);
-    }
+    if (res.flag) save.flag = withChoice(save.flag, res.flag);
     if (first) save.done.push(mission.id);
     store();
     snd.play("ok");
@@ -980,7 +897,7 @@ const ACT = {
   },
   wipe: () => {
     const s = save.set;
-    save = fresh();
+    save = defaults();
     save.set = s;
     applySet();
     store();
@@ -1215,7 +1132,7 @@ function award(run?: AchCtx["run"]) {
   if (!earned.length) return;
   for (const a of earned) {
     save.ach.push(a.id);
-    desk?.achieve?.(a.id);
+    desk?.achieve(a.id);
     toasts.push(a.name);
   }
   store();
@@ -1839,7 +1756,7 @@ function frame(now: number) {
   guide(screen === "play" ? game : null);
   snd.tick();
 }
-async function start(d?: { save?: unknown }) {
+async function start() {
   try {
     await Promise.race([
       Promise.all([
@@ -1852,19 +1769,6 @@ async function start(d?: { save?: unknown }) {
     /* 端末の書体で代える */
   }
   A = atlas();
-  try {
-    load(
-      JSON.parse(
-        desk?.load() ||
-          localStorage.getItem(KEY) ||
-          (DEMO ? null : localStorage.getItem("kaiiki-demo-1")) ||
-          "null",
-      ),
-    );
-  } catch {
-    /* 保存なし */
-  }
-  if (d?.save) load(d.save);
   snd.mute(save.set.mute);
   applySet();
   try {
@@ -1926,23 +1830,13 @@ async function start(d?: { save?: unknown }) {
   mode();
   town.repair(save.wear);
   show("title");
+  if (saves.notice) saveNotice(saves.notice);
   requestAnimationFrame(frame);
 }
-interface Hot {
-  snapshot(f: () => unknown): void;
-  ready?(f: (d: { save?: unknown }) => void): void;
-  data?: { save?: unknown };
-}
-const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot;
-hot?.snapshot?.(() => ({ save }));
-function boot(data?: { save?: unknown }) {
-  start(data).catch((error) => {
-    console.error(error);
-    ui.textContent = tr("ゲームを起動できませんでした。");
-  });
-}
-if (hot?.ready) hot.ready(boot);
-else boot(hot?.data);
+start().catch((error) => {
+  console.error(error);
+  ui.textContent = tr("ゲームを起動できませんでした。");
+});
 // 動作確認用の取っ手
 const debug = {
   get game() {

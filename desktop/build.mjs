@@ -6,7 +6,7 @@ const D = import.meta.dirname;
 function copyApp(target) {
   const app = path.join(D, "app");
   fs.mkdirSync(target);
-  for (const name of ["main.js", "preload.js", "package.json", "web"]) {
+  for (const name of ["main.js", "preload.js", "saves.cjs", "package.json", "web"]) {
     fs.cpSync(path.join(app, name), path.join(target, name), { recursive: true });
   }
   const appId = path.join(app, "steam_appid.txt");
