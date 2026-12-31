@@ -36,9 +36,6 @@ async function run(root, executable, demo, check) {
     const page = await app.firstWindow({ timeout });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    const now = Date.now();
-    await page.clock.install({ time: now });
-    await page.clock.pauseAt(now + 10000);
     await page.waitForLoadState("domcontentloaded", { timeout });
     assert.equal(await app.evaluate(({ app: instance }) => instance.getPath("userData")), profile);
     assert.equal(page.url(), "game://app/index.html");
@@ -52,6 +49,7 @@ async function run(root, executable, demo, check) {
       [demo, "undefined", "function", "undefined"],
     );
     await expect(page.locator("h1")).toBeVisible({ timeout });
+    await expect(page.locator("#gl")).toHaveAttribute("width", /^[1-9][0-9]+$/, { timeout });
     await check(page, path.join(profile, "save", "profile.json"));
     assert.deepEqual(errors, []);
     console.log(`${name}  ${await page.locator("h1").textContent()}`);
@@ -72,6 +70,10 @@ try {
     await expect(page.locator("h1")).toHaveText("NIGHTJAR", { timeout });
     await expectLanguage(page, "en");
     assert.equal(JSON.parse(readFileSync(file, "utf8")).set.lang, "en");
+    const start = performance.now();
+    await page.reload({ timeout });
+    await expect(page.locator("h1")).toHaveText("NIGHTJAR", { timeout });
+    console.log(`再読み込みと設定の復元  ${Math.round(performance.now() - start)} ms`);
   });
   await run(root.path, gameExecutable, false, async (page, file) => {
     await expect(page.locator("h1")).toHaveText("NIGHTJAR", { timeout });

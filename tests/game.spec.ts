@@ -46,7 +46,7 @@ test("初回起動から戦闘を開始し、一時停止して再開できる",
   await page.getByRole("button", { name: "はじめる" }).press("Enter");
   await page.getByRole("button", { name: "飛ばす" }).press("Enter");
   await expect(page.locator("body")).toHaveAttribute("data-s", "play");
-  await page.clock.runFor(17);
+  await page.clock.runFor(34);
   await expect(page.locator("#hud")).toHaveAttribute("width", "800");
   await expect(page.locator("#pause")).toBeVisible();
   await expect(page.locator("#pad")).toBeHidden();

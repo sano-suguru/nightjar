@@ -39,6 +39,7 @@ layout(location = 2) in vec4 i0;
 layout(location = 3) in vec4 i1;
 layout(location = 4) in vec4 i2;
 layout(location = 5) in vec4 i3;
+invariant gl_Position;
 out vec3 vW, vL;
 flat out vec3 vN, vC, vSz, vNl;
 flat out float vM, vE, vSeed, vMk;
@@ -68,11 +69,27 @@ void main() {
   gl_Position = proj(w);
 }
 `;
-export const boxFragment =
+const veil = `
+    if (vW.z > 30.) {
+      float dd = length((gl_FragCoord.xy - uP.xy) / uP.z);
+      if (dd < 1. && vW.y > uP.w) {
+        vec2 b = mod(floor(gl_FragCoord.xy / 2.), 2.);
+        if ((b.x * 2. + b.y * 3. - b.x * b.y * 4.) * .25 + .12 > dd * dd)
+          discard;
+      }
+    }
+`;
+export const wallDepth =
   HEAD +
-  CUTS +
-  LIGHTING +
   `
+in vec3 vW;
+uniform vec4 uP;
+void main() {
+${veil}
+}
+`;
+
+const material = `
 in vec3 vW, vL;
 flat in vec3 vN, vC, vSz, vNl;
 flat in float vM, vE, vSeed, vMk;
@@ -123,6 +140,9 @@ void main() {
        VV = normalize(vec3(uCam.x, uCam.y + 1100. * uTilt, 1100.) - vW);
   float shi = 0., shp = 24., flat0 = 0.;
   float dif = 0.;
+#ifdef INTACT_WALL
+  const bool wall = true;
+#else
   vec2 mv = vec2(0.);
   if (vMk < -.5) {
     float q = -vMk - 1.;
@@ -163,15 +183,9 @@ void main() {
       col *= 1. - .7 * k;
       em += mix(vec3(1., .36, .10), vec3(1., .9, .75), k * k * hot) * k * k * (hot * 1.5 + .10);
     }
-    if (vW.z > 30.) {
-      float dd = length((gl_FragCoord.xy - uP.xy) / uP.z);
-      if (dd < 1. && vW.y > uP.w) {
-        vec2 b = mod(floor(gl_FragCoord.xy / 2.), 2.);
-        if ((b.x * 2. + b.y * 3. - b.x * b.y * 4.) * .25 + .12 > dd * dd)
-          discard;
-      }
-    }
+${veil}
   }
+#endif
   if (vM > .5 && dot(vN, vec3(uCam.x, uCam.y + 1100. * uTilt, 1100.) - vW) < 0.) {
     col = vC * .35;
     flat0 = 1.;
@@ -229,7 +243,9 @@ void main() {
       float sn = smoothstep(.10, .95, n(vW.xy * .10 + vSeed * 50.) * .8 + n(vW.xy * .7) * .2);
       col = mix(col, vec3(.70, .71, .73), sn * .55 * smoothstep(-2600., 0., vW.z));
     }
-  } else if (vM > 1.5 && vM < 2.5) {
+  }
+#ifndef INTACT_WALL
+  else if (vM > 1.5 && vM < 2.5) {
     if (vNl.z > .5) {
       vec2 p = vW.xy, m = p / uWorld;
       vec4 k = texture(uMask, m);
@@ -341,6 +357,7 @@ void main() {
   } else {
     col *= .75 + .5 * n(vW.xy * 5. + vL.z * 3.);
   }
+#endif
   {
     float sh = flat0 > .5 ? 0. : sunlit(vW + vN * 2.4), nl = max(0., dot(N, SL));
     dif = flat0 > .5
@@ -359,3 +376,7 @@ void main() {
   e = vec4(em, 1.);
 }
 `;
+
+export const boxFragment = HEAD + CUTS + LIGHTING + material;
+// タイトルの遠景は壊れない。discard を含めず、隠れた面を深度テストで先に落とす。
+export const wallFragment = HEAD + "#define INTACT_WALL\n" + LIGHTING + material;
