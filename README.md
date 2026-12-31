@@ -1,49 +1,69 @@
 # ナイトジャー 灰域残存
 
-TypeScript + WebGL2 の見下ろし型メカシューティング。外部ライブラリは使っていません。
+TypeScript と WebGL2 で作った見下ろし型のメカシューティングです。ブラウザ版と Electron 版は同じゲームを使います。
 
-## ブラウザ版の開発
+## 開発を始める
 
-Node.js、npm、Python 3 を使います。リポジトリのルートで次のコマンドを実行します。
+Node.js 24 と npm を用意し、リポジトリのルートで実行します。nvm を使う場合は `nvm use` でバージョンを選べます。
 
-    npm ci           # 初回または依存関係の変更時
-    npm run check    # 型チェック
-    npm run build    # src/ を js/ に変換
-    npm run dev      # http://127.0.0.1:3000/ で起動
+```sh
+npm ci
+npm run dev
+```
 
-ビルド済みの `js/` をそのまま使う場合は `npm run dev` だけで起動できます。開発サーバーに自動ビルド機能はありません。TypeScript の変更後は再ビルドしてブラウザを再読み込みしてください。
+WebGL2 対応ブラウザで [http://localhost:3000/](http://localhost:3000/) を開きます。Vite がファイルの変更を反映します。型チェックは別途実行してください。
 
-| ファイル | 役割 |
-|---|---|
-| src/data.ts | 装備の数値、任務、会話、記録、結末 |
-| src/game.ts | 機体の挙動、敵の思考、任務の進行 |
-| src/world.ts | 戦場の生成、当たり判定、経路探索 |
-| src/shaftmap.ts | 大竪坑の地形と建設機 |
-| src/scar.ts | 攻撃が残す傷の地図 |
-| src/gl.ts | WebGL2 の描画とシェーダー |
-| src/models.ts | 機体と敵の造形 |
-| src/town.ts / folk.ts | 歩ける地下街とドック / 街の人の言葉 |
-| src/film.ts | 冒頭の映像 |
-| src/scenes.ts | 途中と結末の映像 |
-| src/whale.ts | 奈落を泳ぐ機械ハクゲイ |
-| src/roles.ts | 敵の役割、連携、盾、蹴り、狙撃 |
-| src/odd.ts | 潜入、寒さ、撤退戦、だれもいない塔の仕組み |
-| src/en.ts / en2.ts / zh.ts / i18n.ts | 英語の本文 / 中国語の本文 / 表示直前の言葉の切り替え |
-| src/hunt.ts | 最終任務。ハクゲイの頭、背、腹の中、尾 |
-| src/ach.ts | 実績 |
-| src/hud.ts / main.ts / input.ts / audio.ts | 計器 / 画面 / 操作 / 音の再生(読めない時は合成音) |
-| snd/ | 効果音と曲。出典は CREDITS.txt(すべてCC0) |
+| コマンド                            | 内容                                                               |
+| ----------------------------------- | ------------------------------------------------------------------ |
+| `npm run check`                     | 型チェック、型情報を使う Oxlint、Oxfmt の検査を順に実行            |
+| `npm run typecheck`                 | ゲーム本体と開発ツール・テストを TypeScript の strict モードで検査 |
+| `npm run lint` / `npm run lint:fix` | 警告もエラーとして検出 / 自動修正可能な箇所を修正                  |
+| `npm run fmt` / `npm run fmt:check` | Oxfmt で整形 / ファイルを変更せずに検査                            |
+| `npm run build`                     | 型チェック後、配布用ファイルを `dist/` に生成                      |
+| `npm run preview`                   | ビルド済みの Web 版をローカルで確認                                |
+| `npm test`                          | 本番ビルドを生成し、Playwright で Chromium を起動して検証          |
 
-## PC版
+テストを初めて実行する前に `npx playwright install chromium` を実行します。既存の Chromium を使う場合は、環境変数 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` に実行ファイルのパスを指定します。テストはポート 4173 を使います。
 
-desktop/ は Electron の枠です。中身は同じゲームで、通信はしません。保存先は、Windows では %APPDATA%\Nightjar\save\save.json です(Steam Auto-Cloud の対象にできます)。
-組み立てるには、このフォルダを `kai`、desktop/ をその隣の `desk` という名前で置きます。desk で npm を使って electron、resedit、@fontsource の4書体を入れ、Electron 公式の win32-x64 と linux-x64 の zip を e-win32-x64.zip と e-linux-x64.zip という名前で置いて、`node build.mjs` を実行します。
+Web 版の配布には `dist/` の中身をまとめて使います。相対パスで読み込むので、サブディレクトリにも配置できます。
 
-`node build.mjs` は製品版と体験版(NightjarDemo)の両方を作ります。体験版は4つの任務だけが遊べ、製品版は体験版の保存を引き継ぎます。
+## ソースの構成
 
-### 実績をSteamにつなぐ
+| 場所                        | 内容                                                               |
+| --------------------------- | ------------------------------------------------------------------ |
+| `index.html`、`src/main.ts` | 起動、画面遷移、ゲームループ                                       |
+| `src/game/`                 | 戦闘、敵の行動、任務、地下街                                       |
+| `src/world/`                | 地形生成、経路探索、当たり判定、破壊跡                             |
+| `src/render/`               | WebGL2、シェーダー、機体とハクゲイの描画                           |
+| `src/ui/`                   | HUD、映像、スタイルシート                                          |
+| `src/content/`              | 装備、任務データ、台詞、実績                                       |
+| `src/i18n/`                 | 言語切り替え、英語・中国語の辞書                                   |
+| `src/platform/`             | 入力、音声                                                         |
+| `public/`                   | 効果音と楽曲。出典は [CREDITS.txt](public/CREDITS.txt)             |
+| `tests/`                    | 戦闘の開始・一時停止・再開、言語設定の保存を確認するブラウザテスト |
+| `desktop/`                  | Electron の起動処理、PC 版の組み立て                               |
 
-1. Steamworksで、desktop/steam-achievements.csv の id と文を登録します。
-2. desktop/app で `npm install steamworks.js` を実行します。
-3. desktop/app/steam_appid.txt を作り、ゲームの番号だけを書きます。
-4. 組み立て直します。番号が無い間は、ゲーム内の実績だけが動きます。
+## PC 版
+
+PC 版に必要な依存関係は `desktop/` のロックファイルで別に管理します。以下はすべてリポジトリのルートで実行します。
+
+```sh
+npm ci --prefix desktop
+npm run desktop:prepare
+npm start --prefix desktop
+```
+
+`desktop:prepare` は Web 版をビルドして `desktop/app/web/` にコピーし、外部フォントを同梱のフォントとライセンスに置き換えます。Windows のセーブ先は `%APPDATA%\Nightjar\save\save.json` です。
+
+### Windows と Linux 向けの配布
+
+`unzip` と、[Electron 公式リリース](https://github.com/electron/electron/releases)のうち `desktop/package.json` と同じバージョンの x64 版 ZIP を用意します。Windows 版を `desktop/e-win32-x64.zip`、Linux 版を `desktop/e-linux-x64.zip` に置き、`npm run desktop:build` を実行します。
+
+`desktop/out/` に各 OS の製品版と体験版が生成されます。体験版では4つの任務を遊べます。製品版は体験版のセーブを引き継ぎます。
+
+### Steam 実績の連携（任意）
+
+1. Steamworks に `desktop/steam-achievements.csv` の ID と文を登録します。
+2. `npm install --prefix desktop/app steamworks.js` を実行します。
+3. `desktop/app/steam_appid.txt` にゲームの番号だけを書きます。
+4. PC 版を組み立て直します。番号がない場合はゲーム内の実績だけが動きます。
