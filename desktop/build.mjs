@@ -1,10 +1,27 @@
-// PC 版の配布物を組み立てる。事前に npm run desktop:prepare を実行する。
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync as run } from "node:child_process";
 import * as R from "resedit";
 const D = import.meta.dirname;
-const cp = (a, b) => fs.cpSync(a, b, { recursive: true });
+function copyApp(target) {
+  const app = path.join(D, "app");
+  fs.mkdirSync(target);
+  for (const name of ["main.js", "preload.js", "package.json", "web"]) {
+    fs.cpSync(path.join(app, name), path.join(target, name), { recursive: true });
+  }
+  const appId = path.join(app, "steam_appid.txt");
+  if (fs.existsSync(appId)) {
+    fs.copyFileSync(appId, path.join(target, "steam_appid.txt"));
+    fs.cpSync(
+      path.join(app, "node_modules/steamworks.js"),
+      path.join(target, "node_modules/steamworks.js"),
+      {
+        recursive: true,
+        dereference: true,
+      },
+    );
+  }
+}
 for (const file of ["app/web/index.html", "e-win32-x64.zip", "e-linux-x64.zip"]) {
   fs.accessSync(path.join(D, file));
 }
@@ -24,7 +41,7 @@ for (const demo of [false, true])
     fs.rmSync(o + "/resources/default_app.asar", { force: true });
     for (const f of fs.readdirSync(o + "/locales"))
       if (!/^(ja|en-US|zh-CN|zh-TW)\.pak$/.test(f)) fs.rmSync(`${o}/locales/${f}`);
-    cp(D + "/app", o + "/resources/app");
+    copyApp(path.join(o, "resources/app"));
     if (demo) {
       const h = o + "/resources/app/web/index.html";
       fs.writeFileSync(o + "/resources/app/demo", "1");

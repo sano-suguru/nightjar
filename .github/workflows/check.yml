@@ -15,18 +15,15 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            desktop/package-lock.json
-      - run: npm ci
-      - run: npm ci --prefix desktop
-      - run: npm run check
-      - run: npm run test:unit
-      - run: npm exec -- vite build
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
-      - run: npm run stage --prefix desktop
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test:unit
+      - run: pnpm exec vite build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - run: pnpm --dir desktop run stage
