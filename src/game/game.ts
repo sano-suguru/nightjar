@@ -346,7 +346,28 @@ export class Game {
     public m: Mission,
     public lo: Loadout,
     public snd: Sound,
-    public inp: Input,
+    public inp: Pick<
+      Input,
+      | "bind"
+      | "touch"
+      | "pad"
+      | "read"
+      | "rumble"
+      | "buf"
+      | "hold"
+      | "mx"
+      | "my"
+      | "rx"
+      | "ry"
+      | "mouse"
+      | "stick"
+      | "pressDash"
+      | "pressRepair"
+      | "r"
+      | "l"
+      | "b"
+      | "dash"
+    >,
     public flags: string[] = [],
     public cond: string[] = [],
     public paint: [[number, number, number], [number, number, number]] = [

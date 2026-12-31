@@ -93,10 +93,12 @@ export function setLang(l: Lang) {
         : "NIGHTJAR: What the Ash Left";
   node(document.body);
 }
-new MutationObserver((l) => {
-  if (lang === "ja") return;
-  for (const m of l) {
-    if (m.type === "characterData") node(m.target);
-    else m.addedNodes.forEach(node);
-  }
-}).observe(document.body, { subtree: true, childList: true, characterData: true });
+export function observeTranslations() {
+  new MutationObserver((l) => {
+    if (lang === "ja") return;
+    for (const m of l) {
+      if (m.type === "characterData") node(m.target);
+      else m.addedNodes.forEach(node);
+    }
+  }).observe(document.body, { subtree: true, childList: true, characterData: true });
+}
