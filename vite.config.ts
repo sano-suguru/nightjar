@@ -8,7 +8,10 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         codeSplitting: {
-          groups: [{ name: "translations", test: /[/\\]src[/\\]i18n[/\\]/ }],
+          groups: [
+            { name: "content", test: /[/\\]src[/\\]content[/\\]/ },
+            { name: "translations", test: /[/\\]src[/\\]i18n[/\\]/ },
+          ],
         },
       },
     },

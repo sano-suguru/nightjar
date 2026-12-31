@@ -8,7 +8,7 @@ async function pauseBackground(page: Page) {
   await page.clock.pauseAt(now + 1000);
 }
 
-async function continueGame(page: Page) {
+async function continueGame(page: Page, key: "nightjar" | "nightjar-demo" = "nightjar") {
   await pauseBackground(page);
   const profile = fresh("ja", false);
   profile.set.mute = true;
@@ -21,7 +21,7 @@ async function continueGame(page: Page) {
     origins: [
       {
         origin: new URL(baseURL).origin,
-        localStorage: [{ name: "nightjar", value: JSON.stringify(profile) }],
+        localStorage: [{ name: key, value: JSON.stringify(profile) }],
       },
     ],
   });
@@ -183,4 +183,21 @@ test("再受注の条件を変えると報酬が更新され、整備から戻�
   await page.keyboard.press("Escape");
   await expect(cold).toBeChecked();
   await expect(pay).toHaveText("40,560");
+});
+
+test("体験版から引き継いだ記録の既読状態は製品版だけに保存する", async ({ page }) => {
+  await continueGame(page, "nightjar-demo");
+  await expect(page.locator("#saveNotice")).toHaveText("体験版の記録を引き継ぎました。");
+  const demo = await page.evaluate(() => localStorage.getItem("nightjar-demo"));
+  const board = page.getByRole("button", { name: "依頼", exact: true });
+  await board.press("Enter");
+  await page.getByRole("button", { name: /記録 新着/ }).press("Enter");
+  await expect(page.locator(".recs details[open] .new").first()).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "続きから" }).press("Enter");
+  await board.press("Enter");
+  await page.getByRole("button", { name: "記録", exact: true }).press("Enter");
+  await expect(page.locator(".recs summary").first()).toBeVisible();
+  await expect(page.locator(".recs .new")).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("nightjar-demo"))).toBe(demo);
 });
