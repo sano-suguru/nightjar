@@ -1,6 +1,7 @@
 {
   "name": "nightjar",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "vite",
     "preview": "vite preview",
@@ -25,7 +26,6 @@
     "typescript": "7.1.2",
     "vite": "8.4.6"
   },
-  "type": "module",
   "engines": {
     "node": ">=24"
   }

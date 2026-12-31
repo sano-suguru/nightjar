@@ -1,1 +1,8 @@
-{"name":"nightjar","productName":"ナイトジャー","version":"0.9.0","description":"ナイトジャー 灰域残存","main":"main.js","private":true}
+{
+  "name": "nightjar",
+  "version": "0.9.0",
+  "private": true,
+  "description": "ナイトジャー 灰域残存",
+  "main": "main.js",
+  "productName": "ナイトジャー"
+}

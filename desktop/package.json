@@ -1,12 +1,17 @@
 {
   "name": "nightjar",
   "version": "0.9.0",
-  "description": "ナイトジャー 灰域残存",
-  "main": "main.js",
-  "author": "nightjar",
-  "license": "UNLICENSED",
-  "type": "commonjs",
   "private": true,
+  "description": "ナイトジャー 灰域残存",
+  "license": "UNLICENSED",
+  "author": "nightjar",
+  "type": "commonjs",
+  "main": "main.js",
+  "scripts": {
+    "stage": "node stage.mjs",
+    "package": "node build.mjs",
+    "start": "electron app"
+  },
   "devDependencies": {
     "@fontsource/dela-gothic-one": "6.0.1",
     "@fontsource/noto-serif-tc": "6.0.2",
@@ -14,10 +19,5 @@
     "@fontsource/zen-kaku-gothic-new": "6.0.1",
     "electron": "45.8.3",
     "resedit": "3.1.1"
-  },
-  "scripts": {
-    "stage": "node stage.mjs",
-    "package": "node build.mjs",
-    "start": "electron app"
   }
 }

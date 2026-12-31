@@ -1,262 +1,1671 @@
 // 機体パーツ・依頼・物語のデータ
-export type Slot = 'body' | 'legs' | 'right' | 'left' | 'back' | 'gen';
-export interface Body { id: string; name: string; desc: string; price: number; w: number; ap: number; poise: number; vis: number }
-export interface Legs { id: string; name: string; desc: string; price: number; w: number; ap: number; load: number; speed: number; dash: number; vis: 'biped' | 'hopper' | 'quad' | 'tank' }
-export interface Gen { id: string; name: string; desc: string; price: number; w: number; en: number; regen: number }
-export interface Weapon {
-  id: string; name: string; short: string; desc: string; price: number; w: number;
-  kind: 'gun' | 'missile' | 'beam' | 'melee';
-  dmg: number; imp: number; cd: number; n: number; spread: number; speed: number; range: number;
-  ammo: number; cost: number; en: number; splash: number; vis: string;
+export type Slot = "body" | "legs" | "right" | "left" | "back" | "gen";
+export interface Body {
+  id: string;
+  name: string;
+  desc: string;
+  price: number;
+  w: number;
+  ap: number;
+  poise: number;
+  vis: number;
 }
-export interface Loadout { body: string; legs: string; right: string; left: string; back: string; gen: string }
+export interface Legs {
+  id: string;
+  name: string;
+  desc: string;
+  price: number;
+  w: number;
+  ap: number;
+  load: number;
+  speed: number;
+  dash: number;
+  vis: "biped" | "hopper" | "quad" | "tank";
+}
+export interface Gen {
+  id: string;
+  name: string;
+  desc: string;
+  price: number;
+  w: number;
+  en: number;
+  regen: number;
+}
+export interface Weapon {
+  id: string;
+  name: string;
+  short: string;
+  desc: string;
+  price: number;
+  w: number;
+  kind: "gun" | "missile" | "beam" | "melee";
+  dmg: number;
+  imp: number;
+  cd: number;
+  n: number;
+  spread: number;
+  speed: number;
+  range: number;
+  ammo: number;
+  cost: number;
+  en: number;
+  splash: number;
+  vis: string;
+}
+export interface Loadout {
+  body: string;
+  legs: string;
+  right: string;
+  left: string;
+  back: string;
+  gen: string;
+}
 
 export const BODIES: Body[] = [
-  { id: 'kagami', name: 'カガミ', desc: '防衛隊の標準胴。直しやすく、癖がない。', price: 0, w: 34, ap: 4400, poise: 420, vis: 1 },
-  { id: 'hari', name: 'ハリ', desc: '装甲を削った偵察用。軽いが、一発が重い。', price: 38000, w: 20, ap: 3100, poise: 300, vis: 0 },
-  { id: 'tsuchi', name: 'ツチグラ', desc: '除雪機の外殻を重ねた重装胴。ブレイクしにくい。', price: 72000, w: 58, ap: 7000, poise: 680, vis: 2 },
-  { id: 'yoroi', name: 'ヨロイ', desc: '門番の殻を譲り受けた胴。重いわりに動ける。', price: 98000, w: 44, ap: 5800, poise: 560, vis: 2 },
+  {
+    id: "kagami",
+    name: "カガミ",
+    desc: "防衛隊の標準胴。直しやすく、癖がない。",
+    price: 0,
+    w: 34,
+    ap: 4400,
+    poise: 420,
+    vis: 1,
+  },
+  {
+    id: "hari",
+    name: "ハリ",
+    desc: "装甲を削った偵察用。軽いが、一発が重い。",
+    price: 38000,
+    w: 20,
+    ap: 3100,
+    poise: 300,
+    vis: 0,
+  },
+  {
+    id: "tsuchi",
+    name: "ツチグラ",
+    desc: "除雪機の外殻を重ねた重装胴。ブレイクしにくい。",
+    price: 72000,
+    w: 58,
+    ap: 7000,
+    poise: 680,
+    vis: 2,
+  },
+  {
+    id: "yoroi",
+    name: "ヨロイ",
+    desc: "門番の殻を譲り受けた胴。重いわりに動ける。",
+    price: 98000,
+    w: 44,
+    ap: 5800,
+    poise: 560,
+    vis: 2,
+  },
 ];
 export const LEGS: Legs[] = [
-  { id: 'futa', name: 'フタアシ', desc: '二脚。速さと積載の釣り合いがよい。', price: 0, w: 24, ap: 1200, load: 112, speed: 172, dash: 560, vis: 'biped' },
-  { id: 'saka', name: 'サカヒザ', desc: '逆関節。踏み込みが鋭く、一歩で間合いを変える。', price: 42000, w: 20, ap: 900, load: 94, speed: 178, dash: 720, vis: 'hopper' },
-  { id: 'yotsu', name: 'ヨツアシ', desc: '四脚。平らな移動が速く、荷も積める。', price: 56000, w: 32, ap: 1700, load: 138, speed: 196, dash: 500, vis: 'quad' },
-  { id: 'kuta', name: 'クタビラ', desc: '履帯。遅いが、何でも載る。', price: 64000, w: 46, ap: 3400, load: 215, speed: 138, dash: 440, vis: 'tank' },
-  { id: 'kake', name: 'カケアシ', desc: '二脚の軽量型。積めないが、街をよく走る。', price: 48000, w: 16, ap: 800, load: 88, speed: 204, dash: 610, vis: 'biped' },
+  {
+    id: "futa",
+    name: "フタアシ",
+    desc: "二脚。速さと積載の釣り合いがよい。",
+    price: 0,
+    w: 24,
+    ap: 1200,
+    load: 112,
+    speed: 172,
+    dash: 560,
+    vis: "biped",
+  },
+  {
+    id: "saka",
+    name: "サカヒザ",
+    desc: "逆関節。踏み込みが鋭く、一歩で間合いを変える。",
+    price: 42000,
+    w: 20,
+    ap: 900,
+    load: 94,
+    speed: 178,
+    dash: 720,
+    vis: "hopper",
+  },
+  {
+    id: "yotsu",
+    name: "ヨツアシ",
+    desc: "四脚。平らな移動が速く、荷も積める。",
+    price: 56000,
+    w: 32,
+    ap: 1700,
+    load: 138,
+    speed: 196,
+    dash: 500,
+    vis: "quad",
+  },
+  {
+    id: "kuta",
+    name: "クタビラ",
+    desc: "履帯。遅いが、何でも載る。",
+    price: 64000,
+    w: 46,
+    ap: 3400,
+    load: 215,
+    speed: 138,
+    dash: 440,
+    vis: "tank",
+  },
+  {
+    id: "kake",
+    name: "カケアシ",
+    desc: "二脚の軽量型。積めないが、街をよく走る。",
+    price: 48000,
+    w: 16,
+    ap: 800,
+    load: 88,
+    speed: 204,
+    dash: 610,
+    vis: "biped",
+  },
 ];
 export const GENS: Gen[] = [
-  { id: 'ro1', name: '七号炉', desc: 'アズマ製の小型炉。素直な特性。', price: 0, w: 10, en: 1000, regen: 340 },
-  { id: 'ro2', name: '深炉', desc: '容量が大きい。長く噴かせるが、戻りは遅い。', price: 34000, w: 17, en: 1550, regen: 290 },
-  { id: 'ro3', name: '速炉', desc: '容量は小さいが、回復が速い。', price: 46000, w: 12, en: 820, regen: 540 },
-  { id: 'ro4', name: '竪炉', desc: '大竪坑の底で拾われた炉。容量も戻りもよいが、重い。', price: 90000, w: 26, en: 1700, regen: 430 },
+  {
+    id: "ro1",
+    name: "七号炉",
+    desc: "アズマ製の小型炉。素直な特性。",
+    price: 0,
+    w: 10,
+    en: 1000,
+    regen: 340,
+  },
+  {
+    id: "ro2",
+    name: "深炉",
+    desc: "容量が大きい。長く噴かせるが、戻りは遅い。",
+    price: 34000,
+    w: 17,
+    en: 1550,
+    regen: 290,
+  },
+  {
+    id: "ro3",
+    name: "速炉",
+    desc: "容量は小さいが、回復が速い。",
+    price: 46000,
+    w: 12,
+    en: 820,
+    regen: 540,
+  },
+  {
+    id: "ro4",
+    name: "竪炉",
+    desc: "大竪坑の底で拾われた炉。容量も戻りもよいが、重い。",
+    price: 90000,
+    w: 26,
+    en: 1700,
+    regen: 430,
+  },
 ];
-const W = (o: Partial<Weapon> & { id: string; name: string; short: string; desc: string }): Weapon => ({
-  price: 0, w: 12, kind: 'gun', dmg: 50, imp: 20, cd: .2, n: 1, spread: .02, speed: 900, range: 560, ammo: 200, cost: 10, en: 0, splash: 0, vis: 'rifle', ...o,
+const W = (
+  o: Partial<Weapon> & { id: string; name: string; short: string; desc: string },
+): Weapon => ({
+  price: 0,
+  w: 12,
+  kind: "gun",
+  dmg: 50,
+  imp: 20,
+  cd: 0.2,
+  n: 1,
+  spread: 0.02,
+  speed: 900,
+  range: 560,
+  ammo: 200,
+  cost: 10,
+  en: 0,
+  splash: 0,
+  vis: "rifle",
+  ...o,
 });
 export const RIGHT: Weapon[] = [
-  W({ id: 'rifle', name: '五三式小銃', short: '小銃', desc: 'よく当たり、よく保つ。迷ったらこれ。', dmg: 64, imp: 24, cd: .22, ammo: 260, cost: 20 }),
-  W({ id: 'mg', name: '砕氷機関砲', short: '機関砲', desc: '近めで撃ち続けてブレイクを狙う。', price: 26000, w: 15, dmg: 21, imp: 12, cd: .07, spread: .075, speed: 860, range: 440, ammo: 720, cost: 7, vis: 'mg' }),
-  W({ id: 'sg', name: '解体散弾砲', short: '散弾砲', desc: '建物の解体に使われていた砲。密着で真価が出る。', price: 34000, w: 18, dmg: 34, imp: 21, cd: .85, n: 9, spread: .2, speed: 800, range: 270, ammo: 80, cost: 60, vis: 'sg' }),
-  W({ id: 'bz', name: '廃都榴弾筒', short: '榴弾筒', desc: '弾は遅いが、直撃すれば敵も壁も崩れる。', price: 48000, w: 28, dmg: 430, imp: 190, cd: 1.6, speed: 520, range: 640, ammo: 40, cost: 220, splash: 70, vis: 'bz' }),
-  W({ id: 'laser', name: '融雪光銃', short: '光銃', desc: '弾代がかからない代わりに炉を食う。敵を貫く。', price: 66000, w: 22, kind: 'beam', dmg: 175, imp: 45, cd: .62, range: 620, ammo: 130, cost: 0, en: 105, vis: 'laser' }),
-  W({ id: 'dmr', name: '七九式長銃', short: '長銃', desc: '間を置いて重い弾を撃つ。遠くの一機を確実に。', price: 58000, w: 20, dmg: 215, imp: 82, cd: .82, spread: .004, speed: 1350, range: 760, ammo: 90, cost: 65, vis: 'dmr' }),
-  W({ id: 'burst', name: '三連短銃', short: '三連銃', desc: '引くたび三発。寄って離れる戦い方に。', price: 40000, w: 13, dmg: 52, imp: 24, cd: .46, n: 3, spread: .045, speed: 920, range: 420, ammo: 270, cost: 40, vis: 'rifle' }),
+  W({
+    id: "rifle",
+    name: "五三式小銃",
+    short: "小銃",
+    desc: "よく当たり、よく保つ。迷ったらこれ。",
+    dmg: 64,
+    imp: 24,
+    cd: 0.22,
+    ammo: 260,
+    cost: 20,
+  }),
+  W({
+    id: "mg",
+    name: "砕氷機関砲",
+    short: "機関砲",
+    desc: "近めで撃ち続けてブレイクを狙う。",
+    price: 26000,
+    w: 15,
+    dmg: 21,
+    imp: 12,
+    cd: 0.07,
+    spread: 0.075,
+    speed: 860,
+    range: 440,
+    ammo: 720,
+    cost: 7,
+    vis: "mg",
+  }),
+  W({
+    id: "sg",
+    name: "解体散弾砲",
+    short: "散弾砲",
+    desc: "建物の解体に使われていた砲。密着で真価が出る。",
+    price: 34000,
+    w: 18,
+    dmg: 34,
+    imp: 21,
+    cd: 0.85,
+    n: 9,
+    spread: 0.2,
+    speed: 800,
+    range: 270,
+    ammo: 80,
+    cost: 60,
+    vis: "sg",
+  }),
+  W({
+    id: "bz",
+    name: "廃都榴弾筒",
+    short: "榴弾筒",
+    desc: "弾は遅いが、直撃すれば敵も壁も崩れる。",
+    price: 48000,
+    w: 28,
+    dmg: 430,
+    imp: 190,
+    cd: 1.6,
+    speed: 520,
+    range: 640,
+    ammo: 40,
+    cost: 220,
+    splash: 70,
+    vis: "bz",
+  }),
+  W({
+    id: "laser",
+    name: "融雪光銃",
+    short: "光銃",
+    desc: "弾代がかからない代わりに炉を食う。敵を貫く。",
+    price: 66000,
+    w: 22,
+    kind: "beam",
+    dmg: 175,
+    imp: 45,
+    cd: 0.62,
+    range: 620,
+    ammo: 130,
+    cost: 0,
+    en: 105,
+    vis: "laser",
+  }),
+  W({
+    id: "dmr",
+    name: "七九式長銃",
+    short: "長銃",
+    desc: "間を置いて重い弾を撃つ。遠くの一機を確実に。",
+    price: 58000,
+    w: 20,
+    dmg: 215,
+    imp: 82,
+    cd: 0.82,
+    spread: 0.004,
+    speed: 1350,
+    range: 760,
+    ammo: 90,
+    cost: 65,
+    vis: "dmr",
+  }),
+  W({
+    id: "burst",
+    name: "三連短銃",
+    short: "三連銃",
+    desc: "引くたび三発。寄って離れる戦い方に。",
+    price: 40000,
+    w: 13,
+    dmg: 52,
+    imp: 24,
+    cd: 0.46,
+    n: 3,
+    spread: 0.045,
+    speed: 920,
+    range: 420,
+    ammo: 270,
+    cost: 40,
+    vis: "rifle",
+  }),
 ];
 export const LEFT: Weapon[] = [
-  W({ id: 'blade', name: '溶断刀', short: '溶断刀', desc: '踏み込んで斬る。弾が尽きても残る武器。', w: 9, kind: 'melee', dmg: 480, imp: 190, cd: 1.5, range: 130, ammo: -1, cost: 0, vis: 'blade' }),
-  W({ id: 'pile', name: '杭打機', short: '杭打機', desc: '隙は大きいが、崩した相手に打ち込めば終わる。', price: 52000, w: 20, kind: 'melee', dmg: 1350, imp: 420, cd: 3.4, range: 90, ammo: -1, cost: 0, vis: 'pile' }),
-  W({ id: 'mgL', name: '砕氷機関砲・左', short: '機関砲', desc: '両手で弾幕を張りたい人へ。', price: 26000, w: 15, dmg: 21, imp: 12, cd: .07, spread: .075, speed: 860, range: 440, ammo: 720, cost: 7, vis: 'mg' }),
-  W({ id: 'sgL', name: '解体散弾砲・左', short: '散弾砲', desc: '右の武器で崩し、左で仕留める。', price: 34000, w: 18, dmg: 34, imp: 21, cd: .85, n: 9, spread: .2, speed: 800, range: 270, ammo: 80, cost: 60, vis: 'sg' }),
-  W({ id: 'nata', name: '開山鉈', short: '開山鉈', desc: '溶断刀より遅く、重い。壁も敵もまとめて割る。', price: 46000, w: 16, kind: 'melee', dmg: 820, imp: 330, cd: 2.3, range: 130, ammo: -1, cost: 0, vis: 'nata' }),
-  W({ id: 'bzL', name: '廃都榴弾筒・左', short: '榴弾筒', desc: '左にも一門。右の弾で足を止めてから。', price: 48000, w: 28, dmg: 430, imp: 190, cd: 1.6, speed: 520, range: 640, ammo: 40, cost: 220, splash: 70, vis: 'bz' }),
+  W({
+    id: "blade",
+    name: "溶断刀",
+    short: "溶断刀",
+    desc: "踏み込んで斬る。弾が尽きても残る武器。",
+    w: 9,
+    kind: "melee",
+    dmg: 480,
+    imp: 190,
+    cd: 1.5,
+    range: 130,
+    ammo: -1,
+    cost: 0,
+    vis: "blade",
+  }),
+  W({
+    id: "pile",
+    name: "杭打機",
+    short: "杭打機",
+    desc: "隙は大きいが、崩した相手に打ち込めば終わる。",
+    price: 52000,
+    w: 20,
+    kind: "melee",
+    dmg: 1350,
+    imp: 420,
+    cd: 3.4,
+    range: 90,
+    ammo: -1,
+    cost: 0,
+    vis: "pile",
+  }),
+  W({
+    id: "mgL",
+    name: "砕氷機関砲・左",
+    short: "機関砲",
+    desc: "両手で弾幕を張りたい人へ。",
+    price: 26000,
+    w: 15,
+    dmg: 21,
+    imp: 12,
+    cd: 0.07,
+    spread: 0.075,
+    speed: 860,
+    range: 440,
+    ammo: 720,
+    cost: 7,
+    vis: "mg",
+  }),
+  W({
+    id: "sgL",
+    name: "解体散弾砲・左",
+    short: "散弾砲",
+    desc: "右の武器で崩し、左で仕留める。",
+    price: 34000,
+    w: 18,
+    dmg: 34,
+    imp: 21,
+    cd: 0.85,
+    n: 9,
+    spread: 0.2,
+    speed: 800,
+    range: 270,
+    ammo: 80,
+    cost: 60,
+    vis: "sg",
+  }),
+  W({
+    id: "nata",
+    name: "開山鉈",
+    short: "開山鉈",
+    desc: "溶断刀より遅く、重い。壁も敵もまとめて割る。",
+    price: 46000,
+    w: 16,
+    kind: "melee",
+    dmg: 820,
+    imp: 330,
+    cd: 2.3,
+    range: 130,
+    ammo: -1,
+    cost: 0,
+    vis: "nata",
+  }),
+  W({
+    id: "bzL",
+    name: "廃都榴弾筒・左",
+    short: "榴弾筒",
+    desc: "左にも一門。右の弾で足を止めてから。",
+    price: 48000,
+    w: 28,
+    dmg: 430,
+    imp: 190,
+    cd: 1.6,
+    speed: 520,
+    range: 640,
+    ammo: 40,
+    cost: 220,
+    splash: 70,
+    vis: "bz",
+  }),
 ];
 export const BACK: Weapon[] = [
-  W({ id: 'ms4', name: '四連誘導弾', short: '誘導弾', desc: '捉えた敵を追う。逃げる無人機に。', w: 14, kind: 'missile', dmg: 105, imp: 45, cd: 3.6, n: 4, speed: 380, range: 640, ammo: 96, cost: 45, splash: 24, vis: 'ms' }),
-  W({ id: 'vt8', name: '垂直誘導弾', short: '垂直弾', desc: '真上に撃ち上げ、建物の陰へ降らせる。', price: 44000, w: 22, kind: 'missile', dmg: 88, imp: 42, cd: 5.6, n: 8, speed: 340, range: 720, ammo: 128, cost: 40, splash: 30, vis: 'vt' }),
-  W({ id: 'hg', name: '重榴弾砲', short: '重榴弾', desc: '広い範囲を吹き飛ばす一門。', price: 58000, w: 34, dmg: 820, imp: 380, cd: 5.2, speed: 640, range: 760, ammo: 18, cost: 520, splash: 120, vis: 'hg' }),
-  W({ id: 'ray', name: '炉心投射砲', short: '投射砲', desc: '炉の熱をそのまま撃つ。壁も柱も貫き、焼けた溝が残る。', price: 88000, w: 30, kind: 'beam', dmg: 1250, imp: 380, cd: 7.5, range: 820, ammo: 16, cost: 0, en: 560, vis: 'ray' }),
-  W({ id: 'fan', name: '扇撃筒', short: '扇撃筒', desc: '肩から散弾を扇状に撒く。囲まれた時の一手。', price: 36000, w: 18, dmg: 58, imp: 34, cd: 3.2, n: 16, spread: .55, speed: 640, range: 330, ammo: 32, cost: 160, vis: 'fan' }),
+  W({
+    id: "ms4",
+    name: "四連誘導弾",
+    short: "誘導弾",
+    desc: "捉えた敵を追う。逃げる無人機に。",
+    w: 14,
+    kind: "missile",
+    dmg: 105,
+    imp: 45,
+    cd: 3.6,
+    n: 4,
+    speed: 380,
+    range: 640,
+    ammo: 96,
+    cost: 45,
+    splash: 24,
+    vis: "ms",
+  }),
+  W({
+    id: "vt8",
+    name: "垂直誘導弾",
+    short: "垂直弾",
+    desc: "真上に撃ち上げ、建物の陰へ降らせる。",
+    price: 44000,
+    w: 22,
+    kind: "missile",
+    dmg: 88,
+    imp: 42,
+    cd: 5.6,
+    n: 8,
+    speed: 340,
+    range: 720,
+    ammo: 128,
+    cost: 40,
+    splash: 30,
+    vis: "vt",
+  }),
+  W({
+    id: "hg",
+    name: "重榴弾砲",
+    short: "重榴弾",
+    desc: "広い範囲を吹き飛ばす一門。",
+    price: 58000,
+    w: 34,
+    dmg: 820,
+    imp: 380,
+    cd: 5.2,
+    speed: 640,
+    range: 760,
+    ammo: 18,
+    cost: 520,
+    splash: 120,
+    vis: "hg",
+  }),
+  W({
+    id: "ray",
+    name: "炉心投射砲",
+    short: "投射砲",
+    desc: "炉の熱をそのまま撃つ。壁も柱も貫き、焼けた溝が残る。",
+    price: 88000,
+    w: 30,
+    kind: "beam",
+    dmg: 1250,
+    imp: 380,
+    cd: 7.5,
+    range: 820,
+    ammo: 16,
+    cost: 0,
+    en: 560,
+    vis: "ray",
+  }),
+  W({
+    id: "fan",
+    name: "扇撃筒",
+    short: "扇撃筒",
+    desc: "肩から散弾を扇状に撒く。囲まれた時の一手。",
+    price: 36000,
+    w: 18,
+    dmg: 58,
+    imp: 34,
+    cd: 3.2,
+    n: 16,
+    spread: 0.55,
+    speed: 640,
+    range: 330,
+    ammo: 32,
+    cost: 160,
+    vis: "fan",
+  }),
 ];
 export const SLOTS: { id: Slot; name: string }[] = [
-  { id: 'right', name: '右腕' }, { id: 'left', name: '左腕' }, { id: 'back', name: '肩' }, { id: 'body', name: '胴体' }, { id: 'legs', name: '脚部' }, { id: 'gen', name: '炉' },
+  { id: "right", name: "右腕" },
+  { id: "left", name: "左腕" },
+  { id: "back", name: "肩" },
+  { id: "body", name: "胴体" },
+  { id: "legs", name: "脚部" },
+  { id: "gen", name: "炉" },
 ];
-export const LISTS: Record<Slot, { id: string; name: string; desc: string; price: number; w: number }[]> = { body: BODIES, legs: LEGS, right: RIGHT, left: LEFT, back: BACK, gen: GENS };
-export const START: Loadout = { body: 'kagami', legs: 'futa', right: 'rifle', left: 'blade', back: 'ms4', gen: 'ro1' };
+export const LISTS: Record<
+  Slot,
+  { id: string; name: string; desc: string; price: number; w: number }[]
+> = { body: BODIES, legs: LEGS, right: RIGHT, left: LEFT, back: BACK, gen: GENS };
+export const START: Loadout = {
+  body: "kagami",
+  legs: "futa",
+  right: "rifle",
+  left: "blade",
+  back: "ms4",
+  gen: "ro1",
+};
 
-export interface Spec { body: Body; legs: Legs; gen: Gen; wp: [Weapon, Weapon, Weapon]; ap: number; weight: number; load: number; speed: number; dash: number; poise: number; en: number; regen: number }
-const get = <T extends { id: string }>(l: T[], id: string): T => l.find(x => x.id === id) || l[0];
+export interface Spec {
+  body: Body;
+  legs: Legs;
+  gen: Gen;
+  wp: [Weapon, Weapon, Weapon];
+  ap: number;
+  weight: number;
+  load: number;
+  speed: number;
+  dash: number;
+  poise: number;
+  en: number;
+  regen: number;
+}
+const get = <T extends { id: string }>(l: T[], id: string): T => l.find((x) => x.id === id) || l[0];
 export function spec(lo: Loadout): Spec {
-  const body = get(BODIES, lo.body), legs = get(LEGS, lo.legs), gen = get(GENS, lo.gen);
-  const wp: [Weapon, Weapon, Weapon] = [get(RIGHT, lo.right), get(LEFT, lo.left), get(BACK, lo.back)];
+  const body = get(BODIES, lo.body),
+    legs = get(LEGS, lo.legs),
+    gen = get(GENS, lo.gen);
+  const wp: [Weapon, Weapon, Weapon] = [
+    get(RIGHT, lo.right),
+    get(LEFT, lo.left),
+    get(BACK, lo.back),
+  ];
   const weight = body.w + gen.w + wp[0].w + wp[1].w + wp[2].w;
-  const k = 1.16 - .3 * Math.min(1, weight / legs.load);
-  return { body, legs, gen, wp, ap: body.ap + legs.ap, weight, load: legs.load, speed: legs.speed * k, dash: legs.dash * k, poise: body.poise, en: gen.en, regen: gen.regen };
+  const k = 1.16 - 0.3 * Math.min(1, weight / legs.load);
+  return {
+    body,
+    legs,
+    gen,
+    wp,
+    ap: body.ap + legs.ap,
+    weight,
+    load: legs.load,
+    speed: legs.speed * k,
+    dash: legs.dash * k,
+    poise: body.poise,
+    en: gen.en,
+    regen: gen.regen,
+  };
 }
 
-export type MType = 'sweep' | 'convoy' | 'defend' | 'collect' | 'duel' | 'boss' | 'last' | 'raid' | 'cross' | 'range' | 'lift' | 'sneak' | 'cold' | 'march' | 'quiet';
+export type MType =
+  | "sweep"
+  | "convoy"
+  | "defend"
+  | "collect"
+  | "duel"
+  | "boss"
+  | "last"
+  | "raid"
+  | "cross"
+  | "range"
+  | "lift"
+  | "sneak"
+  | "cold"
+  | "march"
+  | "quiet";
 type Line = [string, string];
-export interface Mission { id: string; title: string; place: string; client: string; pay: number; type: MType; seed: number; need: string[]; goal: string; brief: string[]; map: 'city' | 'plant' | 'tower' | 'nine' | 'shaft' | 'deep' | 'mill' | 'lift'; danger: number; time: string; par: number; open: Line[]; mid: Line[]; after: string[] }
-const T = 'ツグミ', K = '組合の男', C = '公社の担当者', O = '食堂のトキ', B = 'シルベの放送';
+export interface Mission {
+  id: string;
+  title: string;
+  place: string;
+  client: string;
+  pay: number;
+  type: MType;
+  seed: number;
+  need: string[];
+  goal: string;
+  brief: string[];
+  map: "city" | "plant" | "tower" | "nine" | "shaft" | "deep" | "mill" | "lift";
+  danger: number;
+  time: string;
+  par: number;
+  open: Line[];
+  mid: Line[];
+  after: string[];
+}
+const T = "ツグミ",
+  K = "組合の男",
+  C = "公社の担当者",
+  O = "食堂のトキ",
+  B = "シルベの放送";
 export const MISSIONS: Mission[] = [
-  { id: 'm1', title: '配管区の無人機を片づけろ', place: '第三配管区', client: '灰拾い組合', pay: 52000, type: 'sweep', seed: 11, need: [], map: 'city', danger: 1, time: '明け方', par: 110,
-    goal: '区画内の無人機をすべて破壊する',
-    brief: ['仕事だ、夜鳥の生き残り。', '第三配管区に古い警備機が居座ってる。主人が凍え死んでも律儀に見回りを続けてやがる。おかげで、うちの連中が鉄くず一つ拾えねえ。', '全部止めてくれ。残骸はこっちで売る。あんたの取り分は前に話したとおりだ。'],
-    open: [[K, '仕事だ、夜鳥の生き残り。配管区の警備機を、根こそぎ止めてくれ。'], [T, 'ヨダカ。声、届いてる? 赤い矢印のほうに、まず七機。'], [K, '連中が居座ってるせいで、うちの者が鉄くず一つ拾えねえ。'], [T, '床の赤い格子は熱の漏れ口。上に立つと、ブーストがすぐ戻る。']],
-    mid: [[T, '止まった。……まだ警報が鳴ってる。塔が二本。あれが鳴ってるうちは、いくらでも来るよ。'], [K, '出やがった。砕氷車だ。昔は道を拓いてたが、今は動くものを全部均す。'], [T, 'まっすぐしか走れないはず。建物にぶつけて。']],
-    after: ['警備機の認識票に、見覚えのある刻印があった。第七塔アズマ。三年前に灯の消えた、あなたの街の印だ。'] },
-  { id: 'm2', title: '熱輸送車列を襲え', place: '環城路', client: '灰拾い組合', pay: 68000, type: 'convoy', seed: 24, need: ['m1'], map: 'city', danger: 2, time: '正午', par: 110,
-    goal: '輸送車5両のうち4両以上を止める',
-    brief: ['公社の車列が旧市街を抜ける。積み荷は熱槽、五両。', 'あれ一つありゃ、地下の子供が四十人は冬を越せる。四十人だぞ。公社の売り値? 払えるかよ、そんなもん。', '壊していい。槽は頑丈だ、割れなかったぶんを後でうちが拾う。逃がすのは一両までだ。'],
-    open: [[K, '車列が入った。北の大通りを、西から東へ走ってる。'], [T, '輸送車は撃ち返してこない。気をつけるのは護衛だけ。'], [T, '道ばたの赤い箱も熱槽。近くで割らないでね。']],
-    mid: [[T, '一両撃破。……熱槽の刻印、見えた? あれ、うちの塔の番号だよ。'], [K, '一両抜けられた! もう後はねえぞ。'], [T, '止まった。……待って、公社の部隊が来る。拾い手が荷を下ろすまで、もたせて。']],
-    after: ['壊れた熱槽の内側に、アズマの炉の番号が残っていた。', '公社は、死んだ街の炉から今も熱を抜いている。'] },
-  { id: 'n1', title: '帰らない拾い手', place: '九層街', client: '灰拾い組合', pay: 74000, type: 'collect', seed: 91, need: ['m1', 'm2'], map: 'nine', danger: 2, time: '昼', par: 150,
-    goal: '拾い手3人の行方をつかみ、帰投地点へ戻る',
-    brief: ['九層街に潜った三人が戻らねえ。', 'あそこは誰も住んでねえのに、毎年すこしずつ広がってる。壁が増えて、道が変わる。先週の地図を渡すが、当てにすんな。', '生きてりゃ連れて帰る。そうでなけりゃ、発信機だけでいい。家族に渡す。'],
-    open: [[T, '九層街。十二万人が住んでたんだって。いまは、直す機械だけ。'], [T, '背の高い三本脚、あれが測量士。撃ってはこない。'], [T, '測り終わると、足もとに柱を建てる。測らせないで。']],
-    mid: [['拾い手の記録', '三日目。きのう通った道が壁になっている。やつらは殺しに来ない。ただ、測っている。'], ['拾い手の記録', '二体で一本の索を張るのがいる。索を斬れば立っていられない。……斬れる刃があれば、だが。'], ['拾い手の記録', '柱の中から声がする。ハツだ。まだ生きてる。掘らなきゃ。'], [T, '……三つ、そろった。戻ろう。話は、帰ってからでいい。']],
-    after: ['三人のうち一人は、柱と柱のすきまで生きていた。', '組合の男は礼を言わなかった。長いあいだ、あなたの機体の足もとに立っていた。'] },
-  { id: 'k1', title: '製粉廠の軸を起こせ', place: '第四塔 製粉廠', client: '食堂のトキ', pay: 70000, type: 'collect', seed: 61, need: ['m1', 'm2'], map: 'mill', danger: 2, time: '早朝', par: 130,
-    goal: '止まった軸を3本起こし、入口へ戻る',
-    brief: ['機体の人に頼むことじゃ、ないんだがね。', '西の製粉廠が止まって、九日になる。麦はある。挽く軸だけが動かない。見に行った二人は、警備機に追い返された。', '軸を三本、起こしてきておくれ。金は組合が立て替える。足りないぶんは、汁で払うよ。'],
-    open: [[T, '中は暗いね。軸が起きたら、床の帯が動きだすよ。乗ると流される。'], [T, '帯の上の押し型にも気をつけて。赤い枠が出たら、落ちてくる。……敵の上にも、ね。']],
-    mid: [[O, '一本め。……おや。粉の匂いが、管を上ってきたよ。'], [T, '二本め。帯と押し型が、奥まで起きた。足を止めないで。'], [O, '三本。音で分かるよ。帰っておいで、火は落とさずにおくから。']],
-    after: ['翌朝、通りに湯気が立った。麺は一日二十杯から、六十杯になった。', '組合の男は二度並んだ。二度とも、代金を多く置いていった。'] },
-  { id: 'm3', title: '第二熱源を守り抜け', place: '第二熱源', client: '北環熱源公社', pay: 88000, type: 'defend', seed: 37, need: ['m1', 'm2'], map: 'plant', danger: 3, time: '夕刻', par: 110,
-    goal: '応援が着くまでの100秒、熱源を守る',
-    brief: ['貴殿の経歴は承知しております。そのうえでの依頼です。', '第二熱源が、暴走した無人機群の進路に入りました。停止すれば二つの塔で四万人が凍えます。当社の部隊が着くまで、百秒お持たせください。', '感情と報酬は、別の帳簿につけていただければ幸いです。'],
-    open: [[C, '百秒です。熱源の外殻は、長くはもちません。'], [T, '熱源を狙うやつから落として。あなたを狙うやつは、あとでいい。']],
-    mid: [[C, 'あと五十秒。塔の者は、まだ誰も気づいておりません。どうかそのままで。'], [C, '……貴殿の街の件は、私の在職中のことです。それだけ、申し上げておきます。']],
-    after: ['熱源は守られた。四万人が今夜も眠る。', 'その火がどこから来たのかを、彼らは知らない。'] },
-  { id: 'q1', title: '下の階の人々', place: '第三塔キリド', client: '記録番コヨミ', pay: 72000, type: 'sneak', seed: 88, need: ['m3'], map: 'plant', danger: 3, time: '夜', par: 170,
-    goal: '見張りを避けて、下の階の4人を見つけて戻る',
-    brief: ['第三塔は、毎年いちばん多く死者を届け出ます。そのぶん、翌年の熱を多く受け取ります。', '名簿の字は、すべて同じ人の手です。四人の行だけ、墨が二度つけてあります。書く手が、そこで止まった。四人は生きていると見ています。', '撃てば、証拠ごと焼かれます。見つからないように。会えたら、名前を聞いてきてください。'],
-    open: [[T, 'きょうは撃たない。床の扇が、見張りの見ている所。入らないで。'], [T, '後ろから斬るなら、音はしない。銃は、すぐ気づかれる。']], mid: [],
-    after: ['四人の名は、死者の帳面から線で消された。コヨミは定規を使わなかった。', '第三塔の翌年の取り分は、四人ぶん減る。四人は、それを聞いてから戻ると言った。'] },
-  { id: 'q2', title: '種倉まで歩け', place: '第四塔イナホ 種倉', client: '食堂のトキ', pay: 78000, type: 'cold', seed: 71, need: ['k1', 'm3'], map: 'tower', danger: 3, time: '猛吹雪', par: 190,
-    goal: '炉が冷えきる前に、種を4袋集めて戻る',
-    brief: ['粉は挽けるようになった。でもね、粉は減るだけだ。', '第四塔の古い種倉が、管ごと凍ってる。四袋、残ってるはずなんだ。あんたの炉でも、外じゃ三十秒ちょっとしか保たない。', '倒れた管に火を入れながら、点いたところをつないで行きな。灯せば、凍ってたものも起きるがね。'],
-    open: [[T, '熱がどんどん抜けてく。右も左も白いね。'], [T, '管の元栓に触れると、灯がともる。そこで温まって、次へ。']], mid: [],
-    after: ['トキは四袋を枕もとに置いて寝た。温めすぎると芽が出るから、と言って、自分は毛布を一枚減らした。', '春と呼ばれる月に、食堂の隅で、豆が一つだけ芽を出した。'] },
-  { id: 'q3', title: '閉まる門から、歩いて', place: '第二塔カマド 正門', client: '灰拾い組合', pay: 92000, type: 'march', seed: 24, need: ['r1'], map: 'city', danger: 4, time: '日暮れ', par: 200,
-    goal: '塔を出された人たちを、地下の門まで連れていく',
-    brief: ['第二塔が、下から順に階を閉めてる。熱が足りねえんだとよ。……足りなくしたのは、あんたと俺だ。', '出された連中が二十四人、門の前に立ってる。行く所は、うちしかねえ。', '公社は、熱を持ち出したと言って追手を出す。毛布一枚が、熱だとよ。歩く速さに合わせて、下がってくれ。'],
-    open: [[K, '二十四人だ。年寄りも、子供もいる。走れとは言えねえ。'], [T, '離れすぎると、みんな止まって待ってる。前に敵がいても止まるよ。']],
-    mid: [[T, '後ろから来た。列のほうを狙ってる。'], ['歩いている女', 'あの、うしろの音は、聞かないようにしています。'], [T, '屋根にもいる。'], [K, '半分来た。鍋を大きいのに替えたぞ。'], [T, '砕氷車! 列に突っこませないで!'], ['歩いている子供', 'ねえ、下って、床あったかい?'], [K, '見えた! 門を開けてる。入ったら、すぐ閉めるぞ!']],
-    after: ['椀が足りなかった。二十四人は、順番に使って、順番に洗った。', '組合の男は、取り分の板に一行足した。「地下」。橙の線は、まだ引かれていない。'] },
-  { id: 'r1', title: '増熱廠の四つの炉', place: '北環増熱廠', client: '灰拾い組合', pay: 96000, type: 'raid', seed: 83, need: ['n1', 'm3'], map: 'plant', danger: 3, time: '深夜', par: 150,
-    goal: '増熱炉を4基すべて破壊する',
-    brief: ['公社の増熱廠に忍びこんだ奴が、図面を持って帰った。', '炉が四つ。燃やしてるのは、アズマから引いた熱だ。死んだ街の熱を濃くして、三倍の値で売ってやがる。', '四つとも壊しゃ、公社は管を閉じるしかねえ。アズマに熱が残る。……公社の奴からも話が来てんだろ。どっちにするか、早めに言ってくれ。'],
-    open: [[T, '炉のまわりは固定砲だらけ。壁を壊して、裏から入るのも手だよ。'], [T, '壊すと増援が来る。一つ落としたら、足を止めないで。']],
-    mid: [[T, '一基停止。……アズマの熱圧が、少しだけ戻った。ほんとに、つながってたんだ。'], [C, '貴殿でしたか。……撃ち落とせという命令は出ています。私からは、出しておりません。'], [T, '三基目。あと一つ。大きいのが来るよ、気をつけて。']],
-    after: ['最後の炉が落ちた夜、死んだはずのアズマで、非常灯が一つ点いた。', '三年間、そこに熱がなかっただけで、街はまだ壊れきってはいなかった。'] },
-  { id: 'r2', title: '増熱廠の帳簿を持ち出せ', place: '北環増熱廠', client: '公社の担当者', pay: 110000, type: 'collect', seed: 84, need: ['n1', 'm3'], map: 'plant', danger: 3, time: '深夜', par: 160,
-    goal: '帳簿を3冊持ち出し、帰投地点へ戻る',
-    brief: ['差出人の欄は、空けておいてください。', '増熱廠に、熱の出どころを記した帳簿が三冊あります。炉を壊せば今夜、二つの塔が暗くなる。帳簿が表に出れば、管は紙の上で閉じられます。時間はかかります。', '組合の方は、炉を壊せと言うでしょう。ご判断はお任せいたします。なお、この手紙は、お読みになったら処分してください。'],
-    open: [[T, '炉には当てないで。撃つと警備が全部起きる。'], [C, '帳簿は白い灯りの下です。鍵は、私が開けておきました。']],
-    mid: [[T, '一冊め。……几帳面な字。消した跡まで残してある。'], [T, '二冊め。アズマの欄だけ、仕入れ値が零になってる。'], [C, '三冊、確認いたしました。受領書は出せません。ご了承ください。'], [T, '砕氷車が来る! まっすぐしか走れないから、横へ!']],
-    after: ['帳簿は三日後、六つの塔の掲示板に同時に貼り出された。', '管が閉じるまで、十九日かかった。そのあいだに、アズマの熱はまた少し減った。'] },
-  { id: 'n2', title: '大竪坑を渡れ', place: '大竪坑', client: 'ツグミ', pay: 60000, type: 'cross', seed: 82, need: ['n1', 'm3'], map: 'shaft', danger: 4, time: '不明', par: 190,
-    goal: '大竪坑を渡り、アズマの地下門へたどり着く',
-    brief: ['アズマの正門は、三年前に溶接されてる。中へ入る道は一つだけ。大竪坑を渡って、地下門から。', '底はないよ。冗談じゃなくて、測った人がみんな途中でやめてる。', '橋は途中で切れてる。でも、建設機が毎日おなじ時刻に通って、床を置いていく。……その上を、走って。'],
-    open: [[T, '橋がある。渡って。']],
-    mid: [[T, '測らせないで。'], [T, 'そこで待って。来る。'], [T, '道ができたら、走って。'], [T, '座ってるのが門番。騒いでるうちは、立たないと思う。'], [T, '……起きるよ。'], [T, '開いた。その先が、アズマ。']],
-    after: ['地下門の内側に、内から爪で掻いた跡があった。', 'ツグミはその映像を、二度は再生しなかった。'] },
-  { id: 'm4', title: '凍った故郷の記録', place: '第七塔アズマ', client: 'ツグミ', pay: 60000, type: 'collect', seed: 48, need: ['n2', 'r1'], map: 'tower', danger: 4, time: '吹雪', par: 160,
-    goal: '記録装置を3つ回収し、帰投地点へ戻る',
-    brief: ['これは私からの依頼。報酬は、私の貯金から出す。', 'アズマの管制塔に、最後の夜の記録が三つ残ってるはず。熱が止まった理由を、私たちはまだ誰からも聞いていない。', '……無理はしないで。あそこにはもう、助ける人はいないから。'],
-    open: [[T, '着いたね。……静かだ。敵の反応、なし。'], [T, '記録装置は三つ。白い光が目印。急がなくていい。']],
-    mid: [['記録:塔長', '……天蓋は止められる。設計者はそう書き残していた。明日、すべての塔に知らせる。'], ['記録:管制', '熱圧が落ちています! 主弁が、内側から閉じられて……誰か、夜鳥隊を呼んで!'], ['記録:操作履歴', '主弁閉鎖。認証、夜鳥隊二番機。'], [T, '……二番機って。ミミズク、だよね。……帰ろう、ヨダカ。早く。']],
-    after: ['記録はこう告げていた。空を覆う気象制御網「天蓋」は、止められる。アズマはそれを突き止めていた。', '公にしようとした夜、熱が切られた。弁を閉めた認証は、夜鳥隊二番機。ミミズク。'] },
-  { id: 'k2', title: '十一万の名前', place: 'アズマ 居住塔', client: '記録番コヨミ', pay: 64000, type: 'lift', seed: 62, need: ['m4'], map: 'lift', danger: 4, time: '夜明け前', par: 170,
-    goal: '昇降機で112階へ上がり、住民の原簿を持ち帰る',
-    brief: ['記録番からの依頼は、珍しいでしょう。', 'アズマの居住塔、百十二階に、住民の原簿があります。最後の夜から、誰も開いていません。', '「死者十一万」と書かれた紙は、六種類あります。名前の書かれた紙は、一枚もありません。原簿があれば、書けます。昇降機は一基だけ動きます。途中で止まる恐れがあります。'],
-    open: [[T, '床ごと上がるよ。縁から落ちないで。'], [T, '上から来る。足もとの影を見て。']],
-    mid: [[T, '止まった。三十階。……錘の留め具が二つ、噛んでる。外して。'], [T, '七十五階。灯が落ちた。ここ、来るよ。'], [T, '……静かになった。九十一階。私の家、この階。'], [T, '母は高い所が苦手でね。ずっと、窓に布をかけてた。'], [T, '着いた。……引き出し、全部に名札がついてる。']],
-    after: ['原簿は一冊だった。薄い紙に、十一万の名が、細い字で詰めてあった。', 'コヨミは最初の頁を開き、声に出して読みはじめた。毎晩一頁ずつ。終わるのは、三年後だという。'] },
-  { id: 'm5', title: 'ミミズクを討て', place: '第七塔 下層広場', client: '差出人不明', pay: 120000, type: 'duel', seed: 53, need: ['m4'], map: 'tower', danger: 4, time: '夜半', par: 120,
-    goal: '二番機ミミズクを撃破する',
-    brief: ['第七塔の下で待つ。', '一人で来い、ヨダカ。', '記録は読んだんだろう。なら、話は撃ちながらでいい。'],
-    open: [['ミミズク', '来たか。三年で、ずいぶん古い機体になったな。'], [T, '……二番機。ほんとうに、あなたなの。'], ['ミミズク', '弁を閉めたのは俺だ。手は震えなかった。それが今も気に入らん。']],
-    mid: [['ミミズク', 'いい腕だ。あの夜に、お前がいてくれたらな。'], ['ミミズク', '俺を恨むのはいい。だが天蓋には触るな。……頼む。'], ['ミミズク', '……ここまでだ。撃てよ、ヨダカ。'], [T, '……ヨダカ。私、どっちにしてって言えない。']],
-    after: ['「天蓋が止まれば、三年は嵐になる。六つの塔は保たない」', '「一つを消して、六つを残した。……お前なら、どうした」'] },
-  { id: 's5', title: 'だれも行かない塔', place: '第五塔シルベ', client: 'ツグミ', pay: 0, type: 'quiet', seed: 55, need: ['z2', 'm4'], map: 'tower', danger: 1, time: '定時連絡のあと', par: 400,
-    goal: '放送の出どころを探して歩く',
-    brief: ['変なお願いだって、分かってる。', '毎晩の放送。「異常なし、死者なし」。息を吸うところまで、同じなんだ。掲示を貼りに行った人も、だれにも会わなかったって。', '……前にも、こうして気になって、でも行かなかった気がする。今度は、行ってみない?'],
-    open: [[T, '着いた。……武器は、下ろしておいて。'], [T, '静かだね。灯は、点いてるのに。']],
-    mid: [[T, '……再生機だ。輪になった帯が、ずっと回ってる。'], [B, '本日も異常なし。死者なし。明日も、同じ時刻に。'], [T, '二万人分の部屋が、あったかいまま空いてる。熱も、ずっと届いてた。……止めても、止めなくてもいい。あなたが決めて。'], [T, '……静かになったね。八年ぶりに。']],
-    after: ['シルベの台所には、二万人分の椀が、伏せてそろえてあった。', '出ていくとき、ツグミは一度だけ「おじゃましました」と言った。'] },
-  { id: 'f1', title: '天蓋を墜とせ', place: '天蓋制御核', client: '灰拾い組合', pay: 200000, type: 'boss', seed: 66, need: ['m5'], map: 'deep', danger: 5, time: '最後の朝', par: 190,
-    goal: '制御核の下を泳ぐ、ハクゲイを沈める',
-    brief: ['聞いたぞ。空は、止められるんだってな。', '嵐になるって話も聞いた。だがよ、俺たちは地下で三十年、ずっと「今は我慢しろ」と言われてきたんだ。', '制御核は、でかい機械が一匹で護ってる。街の下を泳いで、熱を運んでる奴だ。測りに行った拾い手は、端を見つけられなかった。', 'そいつを沈めりゃ、天蓋は墜ちる。青い空ってやつを、ガキどもに見せてやりてえ。'],
-    open: [[T, '着いた。静か……。待って、床の下。灯りが動いてる。'], [T, '列車じゃない。もう十秒、同じものが通ってる。'], [K, 'ハクゲイだ。端まで見たやつは、いねえ。']],
-    mid: [[T, '上がってくる! 赤い線の間から離れて。'], [T, '……背中だ。乗れる。砲が三つ、熱を吐く口が三つ。'], [T, '潜る。街へ跳んで!'], [T, '背中の炉が開いた。潜る前に、そこまで走って。'], [K, '地下でも聞こえるぞ、その音。……もう少しだ、やってくれ!'], [T, '灯りが、尾のほうから消えていく。……街へ戻って、ヨダカ。']], after: [] },
-  { id: 'f2', title: '天蓋を守れ', place: '天蓋制御核', client: 'テオリア気象機構', pay: 200000, type: 'last', seed: 72, need: ['m5'], map: 'plant', danger: 5, time: '最後の夜', par: 240,
-    goal: '制御核を守り、最後に来る2機を退ける',
-    brief: ['公社と組合が、同時に制御核へ向かっています。奪うためと、壊すために。', '我々はアズマを見殺しにしました。弁解はしません。ですが今夜、核が失われれば、同じことが六つの塔で起きます。', '守ってくだされば、アズマの炉に再び火を入れます。償いではなく、契約として。'],
-    open: [['機構の声', '来ます。北から公社、南から組合。どちらも、あなたの元の雇い主です。'], [T, '二つとも、知ってる人たちだよ。……ごめん。始めよう。']],
-    mid: [[K, '……なんであんたがそっち側にいる。ガキどもに、なんて言やいいんだ。'], [T, '雑兵が引いていく……最後の二機が来る。修理剤と弾薬を投下した。使い切って!'], ['組合頭ヤマセミ', '恨みはねえ。だが、そこをどいてくれ。']], after: [] },
-  { id: 'f3', title: '空いた椀の数だけ', place: '第六塔トモリから、第五塔へ', client: 'ツグミ', pay: 200000, type: 'march', seed: 24, need: ['z2', 's5', 'm5'], map: 'city', danger: 5, time: '嵐の前の夜', par: 300,
-    goal: '塔二つ分の人を、空いた塔へ移す',
-    brief: ['天蓋を止めれば、嵐で塔が二つ消える。止めなければ、空はずっとこのまま。みんな、その二つから選べって言う。', 'でも、二万人分の空き部屋がある。あったかいまま、八年空いてる。', '先に、人を移す。それから、あの長いのに休めって言う。……順番を変えるだけ。できるかな。できるよね。'],
-    open: [[T, '先頭の四十人。この人たちが着けば、あとの列も来られる。'], [K, '組合は荷を持つ。撃つのは、あんたの役だ。']],
-    mid: [[C, '公社の追手は、私の名前で遅らせました。半分だけですが。'], ['トモリの祈り手', '機械に、休めと言うのですか。……考えたことも、ありませんでした。'], [T, '屋根! 列に当てさせないで!'], [K, '橋を渡り切った。後ろの連中も出たぞ、灯が続いてる!'], ['歩いている子供', '五の塔って、怒られない?'], [T, '砕氷車! ……大丈夫、あなたなら止められる。'], [B, '第五塔シルベ、定時連絡。……ええと。だれか、います。'], [C, '門の名簿に、私の名前も書いておいてください。荷物持ちで。'], [T, '最後の角! 塔が見える。灯が点いてる!'], [T, '着いた。……ヨダカ。制御核につないだよ。三十年、だれも送らなかった命令。送って。']], after: [] },
+  {
+    id: "m1",
+    title: "配管区の無人機を片づけろ",
+    place: "第三配管区",
+    client: "灰拾い組合",
+    pay: 52000,
+    type: "sweep",
+    seed: 11,
+    need: [],
+    map: "city",
+    danger: 1,
+    time: "明け方",
+    par: 110,
+    goal: "区画内の無人機をすべて破壊する",
+    brief: [
+      "仕事だ、夜鳥の生き残り。",
+      "第三配管区に古い警備機が居座ってる。主人が凍え死んでも律儀に見回りを続けてやがる。おかげで、うちの連中が鉄くず一つ拾えねえ。",
+      "全部止めてくれ。残骸はこっちで売る。あんたの取り分は前に話したとおりだ。",
+    ],
+    open: [
+      [K, "仕事だ、夜鳥の生き残り。配管区の警備機を、根こそぎ止めてくれ。"],
+      [T, "ヨダカ。声、届いてる? 赤い矢印のほうに、まず七機。"],
+      [K, "連中が居座ってるせいで、うちの者が鉄くず一つ拾えねえ。"],
+      [T, "床の赤い格子は熱の漏れ口。上に立つと、ブーストがすぐ戻る。"],
+    ],
+    mid: [
+      [T, "止まった。……まだ警報が鳴ってる。塔が二本。あれが鳴ってるうちは、いくらでも来るよ。"],
+      [K, "出やがった。砕氷車だ。昔は道を拓いてたが、今は動くものを全部均す。"],
+      [T, "まっすぐしか走れないはず。建物にぶつけて。"],
+    ],
+    after: [
+      "警備機の認識票に、見覚えのある刻印があった。第七塔アズマ。三年前に灯の消えた、あなたの街の印だ。",
+    ],
+  },
+  {
+    id: "m2",
+    title: "熱輸送車列を襲え",
+    place: "環城路",
+    client: "灰拾い組合",
+    pay: 68000,
+    type: "convoy",
+    seed: 24,
+    need: ["m1"],
+    map: "city",
+    danger: 2,
+    time: "正午",
+    par: 110,
+    goal: "輸送車5両のうち4両以上を止める",
+    brief: [
+      "公社の車列が旧市街を抜ける。積み荷は熱槽、五両。",
+      "あれ一つありゃ、地下の子供が四十人は冬を越せる。四十人だぞ。公社の売り値? 払えるかよ、そんなもん。",
+      "壊していい。槽は頑丈だ、割れなかったぶんを後でうちが拾う。逃がすのは一両までだ。",
+    ],
+    open: [
+      [K, "車列が入った。北の大通りを、西から東へ走ってる。"],
+      [T, "輸送車は撃ち返してこない。気をつけるのは護衛だけ。"],
+      [T, "道ばたの赤い箱も熱槽。近くで割らないでね。"],
+    ],
+    mid: [
+      [T, "一両撃破。……熱槽の刻印、見えた? あれ、うちの塔の番号だよ。"],
+      [K, "一両抜けられた! もう後はねえぞ。"],
+      [T, "止まった。……待って、公社の部隊が来る。拾い手が荷を下ろすまで、もたせて。"],
+    ],
+    after: [
+      "壊れた熱槽の内側に、アズマの炉の番号が残っていた。",
+      "公社は、死んだ街の炉から今も熱を抜いている。",
+    ],
+  },
+  {
+    id: "n1",
+    title: "帰らない拾い手",
+    place: "九層街",
+    client: "灰拾い組合",
+    pay: 74000,
+    type: "collect",
+    seed: 91,
+    need: ["m1", "m2"],
+    map: "nine",
+    danger: 2,
+    time: "昼",
+    par: 150,
+    goal: "拾い手3人の行方をつかみ、帰投地点へ戻る",
+    brief: [
+      "九層街に潜った三人が戻らねえ。",
+      "あそこは誰も住んでねえのに、毎年すこしずつ広がってる。壁が増えて、道が変わる。先週の地図を渡すが、当てにすんな。",
+      "生きてりゃ連れて帰る。そうでなけりゃ、発信機だけでいい。家族に渡す。",
+    ],
+    open: [
+      [T, "九層街。十二万人が住んでたんだって。いまは、直す機械だけ。"],
+      [T, "背の高い三本脚、あれが測量士。撃ってはこない。"],
+      [T, "測り終わると、足もとに柱を建てる。測らせないで。"],
+    ],
+    mid: [
+      [
+        "拾い手の記録",
+        "三日目。きのう通った道が壁になっている。やつらは殺しに来ない。ただ、測っている。",
+      ],
+      [
+        "拾い手の記録",
+        "二体で一本の索を張るのがいる。索を斬れば立っていられない。……斬れる刃があれば、だが。",
+      ],
+      ["拾い手の記録", "柱の中から声がする。ハツだ。まだ生きてる。掘らなきゃ。"],
+      [T, "……三つ、そろった。戻ろう。話は、帰ってからでいい。"],
+    ],
+    after: [
+      "三人のうち一人は、柱と柱のすきまで生きていた。",
+      "組合の男は礼を言わなかった。長いあいだ、あなたの機体の足もとに立っていた。",
+    ],
+  },
+  {
+    id: "k1",
+    title: "製粉廠の軸を起こせ",
+    place: "第四塔 製粉廠",
+    client: "食堂のトキ",
+    pay: 70000,
+    type: "collect",
+    seed: 61,
+    need: ["m1", "m2"],
+    map: "mill",
+    danger: 2,
+    time: "早朝",
+    par: 130,
+    goal: "止まった軸を3本起こし、入口へ戻る",
+    brief: [
+      "機体の人に頼むことじゃ、ないんだがね。",
+      "西の製粉廠が止まって、九日になる。麦はある。挽く軸だけが動かない。見に行った二人は、警備機に追い返された。",
+      "軸を三本、起こしてきておくれ。金は組合が立て替える。足りないぶんは、汁で払うよ。",
+    ],
+    open: [
+      [T, "中は暗いね。軸が起きたら、床の帯が動きだすよ。乗ると流される。"],
+      [T, "帯の上の押し型にも気をつけて。赤い枠が出たら、落ちてくる。……敵の上にも、ね。"],
+    ],
+    mid: [
+      [O, "一本め。……おや。粉の匂いが、管を上ってきたよ。"],
+      [T, "二本め。帯と押し型が、奥まで起きた。足を止めないで。"],
+      [O, "三本。音で分かるよ。帰っておいで、火は落とさずにおくから。"],
+    ],
+    after: [
+      "翌朝、通りに湯気が立った。麺は一日二十杯から、六十杯になった。",
+      "組合の男は二度並んだ。二度とも、代金を多く置いていった。",
+    ],
+  },
+  {
+    id: "m3",
+    title: "第二熱源を守り抜け",
+    place: "第二熱源",
+    client: "北環熱源公社",
+    pay: 88000,
+    type: "defend",
+    seed: 37,
+    need: ["m1", "m2"],
+    map: "plant",
+    danger: 3,
+    time: "夕刻",
+    par: 110,
+    goal: "応援が着くまでの100秒、熱源を守る",
+    brief: [
+      "貴殿の経歴は承知しております。そのうえでの依頼です。",
+      "第二熱源が、暴走した無人機群の進路に入りました。停止すれば二つの塔で四万人が凍えます。当社の部隊が着くまで、百秒お持たせください。",
+      "感情と報酬は、別の帳簿につけていただければ幸いです。",
+    ],
+    open: [
+      [C, "百秒です。熱源の外殻は、長くはもちません。"],
+      [T, "熱源を狙うやつから落として。あなたを狙うやつは、あとでいい。"],
+    ],
+    mid: [
+      [C, "あと五十秒。塔の者は、まだ誰も気づいておりません。どうかそのままで。"],
+      [C, "……貴殿の街の件は、私の在職中のことです。それだけ、申し上げておきます。"],
+    ],
+    after: ["熱源は守られた。四万人が今夜も眠る。", "その火がどこから来たのかを、彼らは知らない。"],
+  },
+  {
+    id: "q1",
+    title: "下の階の人々",
+    place: "第三塔キリド",
+    client: "記録番コヨミ",
+    pay: 72000,
+    type: "sneak",
+    seed: 88,
+    need: ["m3"],
+    map: "plant",
+    danger: 3,
+    time: "夜",
+    par: 170,
+    goal: "見張りを避けて、下の階の4人を見つけて戻る",
+    brief: [
+      "第三塔は、毎年いちばん多く死者を届け出ます。そのぶん、翌年の熱を多く受け取ります。",
+      "名簿の字は、すべて同じ人の手です。四人の行だけ、墨が二度つけてあります。書く手が、そこで止まった。四人は生きていると見ています。",
+      "撃てば、証拠ごと焼かれます。見つからないように。会えたら、名前を聞いてきてください。",
+    ],
+    open: [
+      [T, "きょうは撃たない。床の扇が、見張りの見ている所。入らないで。"],
+      [T, "後ろから斬るなら、音はしない。銃は、すぐ気づかれる。"],
+    ],
+    mid: [],
+    after: [
+      "四人の名は、死者の帳面から線で消された。コヨミは定規を使わなかった。",
+      "第三塔の翌年の取り分は、四人ぶん減る。四人は、それを聞いてから戻ると言った。",
+    ],
+  },
+  {
+    id: "q2",
+    title: "種倉まで歩け",
+    place: "第四塔イナホ 種倉",
+    client: "食堂のトキ",
+    pay: 78000,
+    type: "cold",
+    seed: 71,
+    need: ["k1", "m3"],
+    map: "tower",
+    danger: 3,
+    time: "猛吹雪",
+    par: 190,
+    goal: "炉が冷えきる前に、種を4袋集めて戻る",
+    brief: [
+      "粉は挽けるようになった。でもね、粉は減るだけだ。",
+      "第四塔の古い種倉が、管ごと凍ってる。四袋、残ってるはずなんだ。あんたの炉でも、外じゃ三十秒ちょっとしか保たない。",
+      "倒れた管に火を入れながら、点いたところをつないで行きな。灯せば、凍ってたものも起きるがね。",
+    ],
+    open: [
+      [T, "熱がどんどん抜けてく。右も左も白いね。"],
+      [T, "管の元栓に触れると、灯がともる。そこで温まって、次へ。"],
+    ],
+    mid: [],
+    after: [
+      "トキは四袋を枕もとに置いて寝た。温めすぎると芽が出るから、と言って、自分は毛布を一枚減らした。",
+      "春と呼ばれる月に、食堂の隅で、豆が一つだけ芽を出した。",
+    ],
+  },
+  {
+    id: "q3",
+    title: "閉まる門から、歩いて",
+    place: "第二塔カマド 正門",
+    client: "灰拾い組合",
+    pay: 92000,
+    type: "march",
+    seed: 24,
+    need: ["r1"],
+    map: "city",
+    danger: 4,
+    time: "日暮れ",
+    par: 200,
+    goal: "塔を出された人たちを、地下の門まで連れていく",
+    brief: [
+      "第二塔が、下から順に階を閉めてる。熱が足りねえんだとよ。……足りなくしたのは、あんたと俺だ。",
+      "出された連中が二十四人、門の前に立ってる。行く所は、うちしかねえ。",
+      "公社は、熱を持ち出したと言って追手を出す。毛布一枚が、熱だとよ。歩く速さに合わせて、下がってくれ。",
+    ],
+    open: [
+      [K, "二十四人だ。年寄りも、子供もいる。走れとは言えねえ。"],
+      [T, "離れすぎると、みんな止まって待ってる。前に敵がいても止まるよ。"],
+    ],
+    mid: [
+      [T, "後ろから来た。列のほうを狙ってる。"],
+      ["歩いている女", "あの、うしろの音は、聞かないようにしています。"],
+      [T, "屋根にもいる。"],
+      [K, "半分来た。鍋を大きいのに替えたぞ。"],
+      [T, "砕氷車! 列に突っこませないで!"],
+      ["歩いている子供", "ねえ、下って、床あったかい?"],
+      [K, "見えた! 門を開けてる。入ったら、すぐ閉めるぞ!"],
+    ],
+    after: [
+      "椀が足りなかった。二十四人は、順番に使って、順番に洗った。",
+      "組合の男は、取り分の板に一行足した。「地下」。橙の線は、まだ引かれていない。",
+    ],
+  },
+  {
+    id: "r1",
+    title: "増熱廠の四つの炉",
+    place: "北環増熱廠",
+    client: "灰拾い組合",
+    pay: 96000,
+    type: "raid",
+    seed: 83,
+    need: ["n1", "m3"],
+    map: "plant",
+    danger: 3,
+    time: "深夜",
+    par: 150,
+    goal: "増熱炉を4基すべて破壊する",
+    brief: [
+      "公社の増熱廠に忍びこんだ奴が、図面を持って帰った。",
+      "炉が四つ。燃やしてるのは、アズマから引いた熱だ。死んだ街の熱を濃くして、三倍の値で売ってやがる。",
+      "四つとも壊しゃ、公社は管を閉じるしかねえ。アズマに熱が残る。……公社の奴からも話が来てんだろ。どっちにするか、早めに言ってくれ。",
+    ],
+    open: [
+      [T, "炉のまわりは固定砲だらけ。壁を壊して、裏から入るのも手だよ。"],
+      [T, "壊すと増援が来る。一つ落としたら、足を止めないで。"],
+    ],
+    mid: [
+      [T, "一基停止。……アズマの熱圧が、少しだけ戻った。ほんとに、つながってたんだ。"],
+      [C, "貴殿でしたか。……撃ち落とせという命令は出ています。私からは、出しておりません。"],
+      [T, "三基目。あと一つ。大きいのが来るよ、気をつけて。"],
+    ],
+    after: [
+      "最後の炉が落ちた夜、死んだはずのアズマで、非常灯が一つ点いた。",
+      "三年間、そこに熱がなかっただけで、街はまだ壊れきってはいなかった。",
+    ],
+  },
+  {
+    id: "r2",
+    title: "増熱廠の帳簿を持ち出せ",
+    place: "北環増熱廠",
+    client: "公社の担当者",
+    pay: 110000,
+    type: "collect",
+    seed: 84,
+    need: ["n1", "m3"],
+    map: "plant",
+    danger: 3,
+    time: "深夜",
+    par: 160,
+    goal: "帳簿を3冊持ち出し、帰投地点へ戻る",
+    brief: [
+      "差出人の欄は、空けておいてください。",
+      "増熱廠に、熱の出どころを記した帳簿が三冊あります。炉を壊せば今夜、二つの塔が暗くなる。帳簿が表に出れば、管は紙の上で閉じられます。時間はかかります。",
+      "組合の方は、炉を壊せと言うでしょう。ご判断はお任せいたします。なお、この手紙は、お読みになったら処分してください。",
+    ],
+    open: [
+      [T, "炉には当てないで。撃つと警備が全部起きる。"],
+      [C, "帳簿は白い灯りの下です。鍵は、私が開けておきました。"],
+    ],
+    mid: [
+      [T, "一冊め。……几帳面な字。消した跡まで残してある。"],
+      [T, "二冊め。アズマの欄だけ、仕入れ値が零になってる。"],
+      [C, "三冊、確認いたしました。受領書は出せません。ご了承ください。"],
+      [T, "砕氷車が来る! まっすぐしか走れないから、横へ!"],
+    ],
+    after: [
+      "帳簿は三日後、六つの塔の掲示板に同時に貼り出された。",
+      "管が閉じるまで、十九日かかった。そのあいだに、アズマの熱はまた少し減った。",
+    ],
+  },
+  {
+    id: "n2",
+    title: "大竪坑を渡れ",
+    place: "大竪坑",
+    client: "ツグミ",
+    pay: 60000,
+    type: "cross",
+    seed: 82,
+    need: ["n1", "m3"],
+    map: "shaft",
+    danger: 4,
+    time: "不明",
+    par: 190,
+    goal: "大竪坑を渡り、アズマの地下門へたどり着く",
+    brief: [
+      "アズマの正門は、三年前に溶接されてる。中へ入る道は一つだけ。大竪坑を渡って、地下門から。",
+      "底はないよ。冗談じゃなくて、測った人がみんな途中でやめてる。",
+      "橋は途中で切れてる。でも、建設機が毎日おなじ時刻に通って、床を置いていく。……その上を、走って。",
+    ],
+    open: [[T, "橋がある。渡って。"]],
+    mid: [
+      [T, "測らせないで。"],
+      [T, "そこで待って。来る。"],
+      [T, "道ができたら、走って。"],
+      [T, "座ってるのが門番。騒いでるうちは、立たないと思う。"],
+      [T, "……起きるよ。"],
+      [T, "開いた。その先が、アズマ。"],
+    ],
+    after: [
+      "地下門の内側に、内から爪で掻いた跡があった。",
+      "ツグミはその映像を、二度は再生しなかった。",
+    ],
+  },
+  {
+    id: "m4",
+    title: "凍った故郷の記録",
+    place: "第七塔アズマ",
+    client: "ツグミ",
+    pay: 60000,
+    type: "collect",
+    seed: 48,
+    need: ["n2", "r1"],
+    map: "tower",
+    danger: 4,
+    time: "吹雪",
+    par: 160,
+    goal: "記録装置を3つ回収し、帰投地点へ戻る",
+    brief: [
+      "これは私からの依頼。報酬は、私の貯金から出す。",
+      "アズマの管制塔に、最後の夜の記録が三つ残ってるはず。熱が止まった理由を、私たちはまだ誰からも聞いていない。",
+      "……無理はしないで。あそこにはもう、助ける人はいないから。",
+    ],
+    open: [
+      [T, "着いたね。……静かだ。敵の反応、なし。"],
+      [T, "記録装置は三つ。白い光が目印。急がなくていい。"],
+    ],
+    mid: [
+      ["記録:塔長", "……天蓋は止められる。設計者はそう書き残していた。明日、すべての塔に知らせる。"],
+      ["記録:管制", "熱圧が落ちています! 主弁が、内側から閉じられて……誰か、夜鳥隊を呼んで!"],
+      ["記録:操作履歴", "主弁閉鎖。認証、夜鳥隊二番機。"],
+      [T, "……二番機って。ミミズク、だよね。……帰ろう、ヨダカ。早く。"],
+    ],
+    after: [
+      "記録はこう告げていた。空を覆う気象制御網「天蓋」は、止められる。アズマはそれを突き止めていた。",
+      "公にしようとした夜、熱が切られた。弁を閉めた認証は、夜鳥隊二番機。ミミズク。",
+    ],
+  },
+  {
+    id: "k2",
+    title: "十一万の名前",
+    place: "アズマ 居住塔",
+    client: "記録番コヨミ",
+    pay: 64000,
+    type: "lift",
+    seed: 62,
+    need: ["m4"],
+    map: "lift",
+    danger: 4,
+    time: "夜明け前",
+    par: 170,
+    goal: "昇降機で112階へ上がり、住民の原簿を持ち帰る",
+    brief: [
+      "記録番からの依頼は、珍しいでしょう。",
+      "アズマの居住塔、百十二階に、住民の原簿があります。最後の夜から、誰も開いていません。",
+      "「死者十一万」と書かれた紙は、六種類あります。名前の書かれた紙は、一枚もありません。原簿があれば、書けます。昇降機は一基だけ動きます。途中で止まる恐れがあります。",
+    ],
+    open: [
+      [T, "床ごと上がるよ。縁から落ちないで。"],
+      [T, "上から来る。足もとの影を見て。"],
+    ],
+    mid: [
+      [T, "止まった。三十階。……錘の留め具が二つ、噛んでる。外して。"],
+      [T, "七十五階。灯が落ちた。ここ、来るよ。"],
+      [T, "……静かになった。九十一階。私の家、この階。"],
+      [T, "母は高い所が苦手でね。ずっと、窓に布をかけてた。"],
+      [T, "着いた。……引き出し、全部に名札がついてる。"],
+    ],
+    after: [
+      "原簿は一冊だった。薄い紙に、十一万の名が、細い字で詰めてあった。",
+      "コヨミは最初の頁を開き、声に出して読みはじめた。毎晩一頁ずつ。終わるのは、三年後だという。",
+    ],
+  },
+  {
+    id: "m5",
+    title: "ミミズクを討て",
+    place: "第七塔 下層広場",
+    client: "差出人不明",
+    pay: 120000,
+    type: "duel",
+    seed: 53,
+    need: ["m4"],
+    map: "tower",
+    danger: 4,
+    time: "夜半",
+    par: 120,
+    goal: "二番機ミミズクを撃破する",
+    brief: [
+      "第七塔の下で待つ。",
+      "一人で来い、ヨダカ。",
+      "記録は読んだんだろう。なら、話は撃ちながらでいい。",
+    ],
+    open: [
+      ["ミミズク", "来たか。三年で、ずいぶん古い機体になったな。"],
+      [T, "……二番機。ほんとうに、あなたなの。"],
+      ["ミミズク", "弁を閉めたのは俺だ。手は震えなかった。それが今も気に入らん。"],
+    ],
+    mid: [
+      ["ミミズク", "いい腕だ。あの夜に、お前がいてくれたらな。"],
+      ["ミミズク", "俺を恨むのはいい。だが天蓋には触るな。……頼む。"],
+      ["ミミズク", "……ここまでだ。撃てよ、ヨダカ。"],
+      [T, "……ヨダカ。私、どっちにしてって言えない。"],
+    ],
+    after: [
+      "「天蓋が止まれば、三年は嵐になる。六つの塔は保たない」",
+      "「一つを消して、六つを残した。……お前なら、どうした」",
+    ],
+  },
+  {
+    id: "s5",
+    title: "だれも行かない塔",
+    place: "第五塔シルベ",
+    client: "ツグミ",
+    pay: 0,
+    type: "quiet",
+    seed: 55,
+    need: ["z2", "m4"],
+    map: "tower",
+    danger: 1,
+    time: "定時連絡のあと",
+    par: 400,
+    goal: "放送の出どころを探して歩く",
+    brief: [
+      "変なお願いだって、分かってる。",
+      "毎晩の放送。「異常なし、死者なし」。息を吸うところまで、同じなんだ。掲示を貼りに行った人も、だれにも会わなかったって。",
+      "……前にも、こうして気になって、でも行かなかった気がする。今度は、行ってみない?",
+    ],
+    open: [
+      [T, "着いた。……武器は、下ろしておいて。"],
+      [T, "静かだね。灯は、点いてるのに。"],
+    ],
+    mid: [
+      [T, "……再生機だ。輪になった帯が、ずっと回ってる。"],
+      [B, "本日も異常なし。死者なし。明日も、同じ時刻に。"],
+      [
+        T,
+        "二万人分の部屋が、あったかいまま空いてる。熱も、ずっと届いてた。……止めても、止めなくてもいい。あなたが決めて。",
+      ],
+      [T, "……静かになったね。八年ぶりに。"],
+    ],
+    after: [
+      "シルベの台所には、二万人分の椀が、伏せてそろえてあった。",
+      "出ていくとき、ツグミは一度だけ「おじゃましました」と言った。",
+    ],
+  },
+  {
+    id: "f1",
+    title: "天蓋を墜とせ",
+    place: "天蓋制御核",
+    client: "灰拾い組合",
+    pay: 200000,
+    type: "boss",
+    seed: 66,
+    need: ["m5"],
+    map: "deep",
+    danger: 5,
+    time: "最後の朝",
+    par: 190,
+    goal: "制御核の下を泳ぐ、ハクゲイを沈める",
+    brief: [
+      "聞いたぞ。空は、止められるんだってな。",
+      "嵐になるって話も聞いた。だがよ、俺たちは地下で三十年、ずっと「今は我慢しろ」と言われてきたんだ。",
+      "制御核は、でかい機械が一匹で護ってる。街の下を泳いで、熱を運んでる奴だ。測りに行った拾い手は、端を見つけられなかった。",
+      "そいつを沈めりゃ、天蓋は墜ちる。青い空ってやつを、ガキどもに見せてやりてえ。",
+    ],
+    open: [
+      [T, "着いた。静か……。待って、床の下。灯りが動いてる。"],
+      [T, "列車じゃない。もう十秒、同じものが通ってる。"],
+      [K, "ハクゲイだ。端まで見たやつは、いねえ。"],
+    ],
+    mid: [
+      [T, "上がってくる! 赤い線の間から離れて。"],
+      [T, "……背中だ。乗れる。砲が三つ、熱を吐く口が三つ。"],
+      [T, "潜る。街へ跳んで!"],
+      [T, "背中の炉が開いた。潜る前に、そこまで走って。"],
+      [K, "地下でも聞こえるぞ、その音。……もう少しだ、やってくれ!"],
+      [T, "灯りが、尾のほうから消えていく。……街へ戻って、ヨダカ。"],
+    ],
+    after: [],
+  },
+  {
+    id: "f2",
+    title: "天蓋を守れ",
+    place: "天蓋制御核",
+    client: "テオリア気象機構",
+    pay: 200000,
+    type: "last",
+    seed: 72,
+    need: ["m5"],
+    map: "plant",
+    danger: 5,
+    time: "最後の夜",
+    par: 240,
+    goal: "制御核を守り、最後に来る2機を退ける",
+    brief: [
+      "公社と組合が、同時に制御核へ向かっています。奪うためと、壊すために。",
+      "我々はアズマを見殺しにしました。弁解はしません。ですが今夜、核が失われれば、同じことが六つの塔で起きます。",
+      "守ってくだされば、アズマの炉に再び火を入れます。償いではなく、契約として。",
+    ],
+    open: [
+      ["機構の声", "来ます。北から公社、南から組合。どちらも、あなたの元の雇い主です。"],
+      [T, "二つとも、知ってる人たちだよ。……ごめん。始めよう。"],
+    ],
+    mid: [
+      [K, "……なんであんたがそっち側にいる。ガキどもに、なんて言やいいんだ。"],
+      [T, "雑兵が引いていく……最後の二機が来る。修理剤と弾薬を投下した。使い切って!"],
+      ["組合頭ヤマセミ", "恨みはねえ。だが、そこをどいてくれ。"],
+    ],
+    after: [],
+  },
+  {
+    id: "f3",
+    title: "空いた椀の数だけ",
+    place: "第六塔トモリから、第五塔へ",
+    client: "ツグミ",
+    pay: 200000,
+    type: "march",
+    seed: 24,
+    need: ["z2", "s5", "m5"],
+    map: "city",
+    danger: 5,
+    time: "嵐の前の夜",
+    par: 300,
+    goal: "塔二つ分の人を、空いた塔へ移す",
+    brief: [
+      "天蓋を止めれば、嵐で塔が二つ消える。止めなければ、空はずっとこのまま。みんな、その二つから選べって言う。",
+      "でも、二万人分の空き部屋がある。あったかいまま、八年空いてる。",
+      "先に、人を移す。それから、あの長いのに休めって言う。……順番を変えるだけ。できるかな。できるよね。",
+    ],
+    open: [
+      [T, "先頭の四十人。この人たちが着けば、あとの列も来られる。"],
+      [K, "組合は荷を持つ。撃つのは、あんたの役だ。"],
+    ],
+    mid: [
+      [C, "公社の追手は、私の名前で遅らせました。半分だけですが。"],
+      ["トモリの祈り手", "機械に、休めと言うのですか。……考えたことも、ありませんでした。"],
+      [T, "屋根! 列に当てさせないで!"],
+      [K, "橋を渡り切った。後ろの連中も出たぞ、灯が続いてる!"],
+      ["歩いている子供", "五の塔って、怒られない?"],
+      [T, "砕氷車! ……大丈夫、あなたなら止められる。"],
+      [B, "第五塔シルベ、定時連絡。……ええと。だれか、います。"],
+      [C, "門の名簿に、私の名前も書いておいてください。荷物持ちで。"],
+      [T, "最後の角! 塔が見える。灯が点いてる!"],
+      [T, "着いた。……ヨダカ。制御核につないだよ。三十年、だれも送らなかった命令。送って。"],
+    ],
+    after: [],
+  },
 ];
 /** 急がない無線。戦いの切れ目まで待つ */
-export const CALM: Record<string, number[]> = { m2: [0], n1: [0, 1, 2, 3], k1: [0], m3: [1], r1: [0, 1], r2: [0, 1, 2], q3: [1, 3, 5], f1: [4], f2: [0], f3: [0, 1, 4, 6, 7] };
+export const CALM: Record<string, number[]> = {
+  m2: [0],
+  n1: [0, 1, 2, 3],
+  k1: [0],
+  m3: [1],
+  r1: [0, 1],
+  r2: [0, 1, 2],
+  q3: [1, 3, 5],
+  f1: [4],
+  f2: [0],
+  f3: [0, 1, 4, 6, 7],
+};
 /** 試し撃ち。弾は減らず、的は起き上がる */
-export const RANGE: Mission = { id: 'range', title: '試し撃ち', place: '試射場', client: '', pay: 0, type: 'range', seed: 41, need: [], map: 'plant', danger: 0, time: '', par: 1, goal: '的を撃つ', brief: [], open: [['整備のイスカ', '弾は減らないようにしてある。気が済んだら、白い輪へ戻って。']], mid: [], after: [] };
+export const RANGE: Mission = {
+  id: "range",
+  title: "試し撃ち",
+  place: "試射場",
+  client: "",
+  pay: 0,
+  type: "range",
+  seed: 41,
+  need: [],
+  map: "plant",
+  danger: 0,
+  time: "",
+  par: 1,
+  goal: "的を撃つ",
+  brief: [],
+  open: [["整備のイスカ", "弾は減らないようにしてある。気が済んだら、白い輪へ戻って。"]],
+  mid: [],
+  after: [],
+};
 /** 作戦名 */
-export const OP: Record<string, string> = { m1: 'デッドパイプ', m2: 'ヒートライン', n1: 'ナインレイヤー', k1: 'ミルストーン', k2: 'ロールコール', m3: 'ハンドレッド', r1: 'コールドファーネス', r2: 'ペーパートレイル', n2: 'アビスウォーク', m4: 'フローズンログ', m5: 'オウルハント', f1: 'クリアスカイ', f2: 'ラストランプ', f3: 'オープンハウス', q1: 'ゴーストロール', q2: 'シードライン', q3: 'ロングウォーク', s5: 'ナイトコール', range: 'テストレンジ' };
+export const OP: Record<string, string> = {
+  m1: "デッドパイプ",
+  m2: "ヒートライン",
+  n1: "ナインレイヤー",
+  k1: "ミルストーン",
+  k2: "ロールコール",
+  m3: "ハンドレッド",
+  r1: "コールドファーネス",
+  r2: "ペーパートレイル",
+  n2: "アビスウォーク",
+  m4: "フローズンログ",
+  m5: "オウルハント",
+  f1: "クリアスカイ",
+  f2: "ラストランプ",
+  f3: "オープンハウス",
+  q1: "ゴーストロール",
+  q2: "シードライン",
+  q3: "ロングウォーク",
+  s5: "ナイトコール",
+  range: "テストレンジ",
+};
 /** 敵の符号と、登録簿の名 */
-export const KANJI: Record<string, string> = { ウォッチャー: '巡視機', センチネル: '歩哨機', バルワーク: '盾持ち', タレット: '固定砲', ハウザー: '重砲車', マークスマン: '狙撃機', サーベイヤー: '測量士', テザー: '継ぎ手', ゲートキーパー: '座者', グラインダー: '砕氷車', サイレン: '警報塔' };
+export const KANJI: Record<string, string> = {
+  ウォッチャー: "巡視機",
+  センチネル: "歩哨機",
+  バルワーク: "盾持ち",
+  タレット: "固定砲",
+  ハウザー: "重砲車",
+  マークスマン: "狙撃機",
+  サーベイヤー: "測量士",
+  テザー: "継ぎ手",
+  ゲートキーパー: "座者",
+  グラインダー: "砕氷車",
+  サイレン: "警報塔",
+};
 /** 装備の癖。数字に出ない違い */
 export const TRAIT: Record<string, string> = {
-  kagami: 'リペアで戻る量が5割に増える', hari: 'ブーストで弾をかわした直後、与える損傷が増える', tsuchi: 'ブレイクしても半分の時間で立ち直る', yoroi: '正面から受ける損傷を2割減らす',
-  futa: '動きながら撃っても、弾が散りにくい', saka: 'ブーストの着地で、周りの敵を蹴り飛ばす', yotsu: '立ち止まると、武器の回転が上がる', kuta: '走って敵にぶつかると、轢いて押しのける', kake: '高速移動で減る炉が4割少ない',
-  ro1: 'オーバーヒートから早く戻る', ro2: '炉が満ちているほど、武器の威力が上がる', ro3: 'ブースト回避で減る炉が3割少ない', ro4: 'オーバーヒートの瞬間、熱を周りへ吐き出す',
-  rifle: '同じ敵に当て続けるほど威力が上がる', mg: 'ブレイクした敵によく効く', sg: '密着すると敵を吹き飛ばす', bz: '建物を一撃で崩す', laser: '敵を何機でも貫く。弾代もかからない', dmr: '遠い敵と、気づいていない敵によく効く', burst: '三発そろって当たると、大きく体勢を崩す',
-  blade: '当てると炉が戻る。敵の弾も斬り落とす', pile: 'ブレイクした敵には二倍近く効く', mgL: 'ブレイクした敵によく効く', sgL: '密着すると敵を吹き飛ばす', nata: '盾ごと割る', bzL: '建物を一撃で崩す',
+  kagami: "リペアで戻る量が5割に増える",
+  hari: "ブーストで弾をかわした直後、与える損傷が増える",
+  tsuchi: "ブレイクしても半分の時間で立ち直る",
+  yoroi: "正面から受ける損傷を2割減らす",
+  futa: "動きながら撃っても、弾が散りにくい",
+  saka: "ブーストの着地で、周りの敵を蹴り飛ばす",
+  yotsu: "立ち止まると、武器の回転が上がる",
+  kuta: "走って敵にぶつかると、轢いて押しのける",
+  kake: "高速移動で減る炉が4割少ない",
+  ro1: "オーバーヒートから早く戻る",
+  ro2: "炉が満ちているほど、武器の威力が上がる",
+  ro3: "ブースト回避で減る炉が3割少ない",
+  ro4: "オーバーヒートの瞬間、熱を周りへ吐き出す",
+  rifle: "同じ敵に当て続けるほど威力が上がる",
+  mg: "ブレイクした敵によく効く",
+  sg: "密着すると敵を吹き飛ばす",
+  bz: "建物を一撃で崩す",
+  laser: "敵を何機でも貫く。弾代もかからない",
+  dmr: "遠い敵と、気づいていない敵によく効く",
+  burst: "三発そろって当たると、大きく体勢を崩す",
+  blade: "当てると炉が戻る。敵の弾も斬り落とす",
+  pile: "ブレイクした敵には二倍近く効く",
+  mgL: "ブレイクした敵によく効く",
+  sgL: "密着すると敵を吹き飛ばす",
+  nata: "盾ごと割る",
+  bzL: "建物を一撃で崩す",
 };
 /** 出撃条件。達成済みの任務に重ねて受けられる */
 export const COND: { id: string; name: string; kanji: string; text: string; bonus: number }[] = [
-  { id: 'cold', name: 'ディープフリーズ', kanji: '厳寒', text: '炉の戻りが半分になる', bonus: .3 }, { id: 'horde', name: 'リインフォース', kanji: '増員', text: '敵がおよそ1.5倍に増える', bonus: .35 },
-  { id: 'nokit', name: 'ノーリペア', kanji: '無修理', text: '修理剤を持てない', bonus: .3 }, { id: 'elite', name: 'エリートコード', kanji: '精鋭', text: '敵の動きが速く、一撃が重い', bonus: .4 },
+  { id: "cold", name: "ディープフリーズ", kanji: "厳寒", text: "炉の戻りが半分になる", bonus: 0.3 },
+  {
+    id: "horde",
+    name: "リインフォース",
+    kanji: "増員",
+    text: "敵がおよそ1.5倍に増える",
+    bonus: 0.35,
+  },
+  { id: "nokit", name: "ノーリペア", kanji: "無修理", text: "修理剤を持てない", bonus: 0.3 },
+  {
+    id: "elite",
+    name: "エリートコード",
+    kanji: "精鋭",
+    text: "敵の動きが速く、一撃が重い",
+    bonus: 0.4,
+  },
 ];
 /** 塗装。出撃条件の最高記録を足した数で増える */
 type RGB = [number, number, number];
 export const PAINT: { id: string; name: string; kanji: string; need: number; c: [RGB, RGB] }[] = [
-  { id: 'bone', name: 'ボーンホワイト', kanji: '白磁', need: 0, c: [[.96, .97, 1], [.24, .27, .33]] }, { id: 'soot', name: 'スートブラック', kanji: '煤', need: 60, c: [[.34, .34, .37], [.78, .78, .80]] },
-  { id: 'rust', name: 'ラストレッド', kanji: '丹', need: 200, c: [[.62, .22, .16], [.86, .84, .80]] }, { id: 'gold', name: 'ペイルゴールド', kanji: '金継', need: 450, c: [[.92, .92, .92], [.80, .60, .26]] },
+  {
+    id: "bone",
+    name: "ボーンホワイト",
+    kanji: "白磁",
+    need: 0,
+    c: [
+      [0.96, 0.97, 1],
+      [0.24, 0.27, 0.33],
+    ],
+  },
+  {
+    id: "soot",
+    name: "スートブラック",
+    kanji: "煤",
+    need: 60,
+    c: [
+      [0.34, 0.34, 0.37],
+      [0.78, 0.78, 0.8],
+    ],
+  },
+  {
+    id: "rust",
+    name: "ラストレッド",
+    kanji: "丹",
+    need: 200,
+    c: [
+      [0.62, 0.22, 0.16],
+      [0.86, 0.84, 0.8],
+    ],
+  },
+  {
+    id: "gold",
+    name: "ペイルゴールド",
+    kanji: "金継",
+    need: 450,
+    c: [
+      [0.92, 0.92, 0.92],
+      [0.8, 0.6, 0.26],
+    ],
+  },
 ];
 /** 選んだことが、結末に一行ずつ残る */
 export const TAIL: Record<string, Record<string, string>> = {
-  f1: { r1: '増熱廠の四つの炉は、壊れたまま残された。子供たちはそれを、かくれんぼに使った。', r2: '貼り出された帳簿の前に、毎朝だれかが立っていた。怒鳴る者は、だんだん減った。', k2: '三年目の春、コヨミは最後の頁を読み終えた。その足で上へ行き、しばらく空を見ていた。', spare: '嵐の二年目、二番機が塔の外壁を直しているのを見た者がいる。乗り手は、降りてこなかった。' },
-  f2: { r1: '壊れた増熱廠の跡に、アズマ行きの管が一本だけ引き直された。', r2: '帳簿の写しは管制塔にもある。アズマの欄には、もう零とは書かれない。', k2: '壁に彫る名は、原簿の順に決まった。毎晩一頁ずつ、コヨミが読み、誰かが彫る。', spare: '夜番の名簿に、三月から名前が一つ増えた。ミミズク。理由の欄は、空いている。', kill: '二番機の席は、空けたままにしてある。' },
-  f3: { r1: '増熱廠の跡から、第五塔へ管が一本引かれた。炉の数は、四つから一つに減った。', r2: '帳簿の四冊めは、担当者が書いた。題は「空き部屋の数」。', k2: '原簿に、新しい頁が綴じられた。二万行。コヨミは、読み終わる日を決めるのをやめた。', q3: '第二塔から歩いた人が、第五塔の門で、次に来る人へ椀を渡していた。', spare: '嵐の夜、第五塔の外壁に二番機がいた。朝までいて、朝になっても、いた。', kill: '第五塔の門に、だれかが二番機の番号を彫った。だれも消さなかった。', mute: '放送の時刻になると、みんなが少しだけ黙る。それから、だれかが「います」と言う。', voice: '帯はまだ回っている。最後にだけ、新しい声が足された。「本日、二万人」。' },
+  f1: {
+    r1: "増熱廠の四つの炉は、壊れたまま残された。子供たちはそれを、かくれんぼに使った。",
+    r2: "貼り出された帳簿の前に、毎朝だれかが立っていた。怒鳴る者は、だんだん減った。",
+    k2: "三年目の春、コヨミは最後の頁を読み終えた。その足で上へ行き、しばらく空を見ていた。",
+    spare: "嵐の二年目、二番機が塔の外壁を直しているのを見た者がいる。乗り手は、降りてこなかった。",
+  },
+  f2: {
+    r1: "壊れた増熱廠の跡に、アズマ行きの管が一本だけ引き直された。",
+    r2: "帳簿の写しは管制塔にもある。アズマの欄には、もう零とは書かれない。",
+    k2: "壁に彫る名は、原簿の順に決まった。毎晩一頁ずつ、コヨミが読み、誰かが彫る。",
+    spare: "夜番の名簿に、三月から名前が一つ増えた。ミミズク。理由の欄は、空いている。",
+    kill: "二番機の席は、空けたままにしてある。",
+  },
+  f3: {
+    r1: "増熱廠の跡から、第五塔へ管が一本引かれた。炉の数は、四つから一つに減った。",
+    r2: "帳簿の四冊めは、担当者が書いた。題は「空き部屋の数」。",
+    k2: "原簿に、新しい頁が綴じられた。二万行。コヨミは、読み終わる日を決めるのをやめた。",
+    q3: "第二塔から歩いた人が、第五塔の門で、次に来る人へ椀を渡していた。",
+    spare: "嵐の夜、第五塔の外壁に二番機がいた。朝までいて、朝になっても、いた。",
+    kill: "第五塔の門に、だれかが二番機の番号を彫った。だれも消さなかった。",
+    mute: "放送の時刻になると、みんなが少しだけ黙る。それから、だれかが「います」と言う。",
+    voice: "帯はまだ回っている。最後にだけ、新しい声が足された。「本日、二万人」。",
+  },
 };
 export const ENDINGS: Record<string, { title: string; text: string[] }> = {
-  f3: { title: '空いた椀', text: ['「休め」と送ると、長い灯は、尾のほうからゆっくり消えた。沈みはしなかった。ただ、止まった。', '七日後、嵐が来た。塔が二つ、持ちこたえられずに灯を消した。中には、だれもいなかった。', '第五塔の食堂で、伏せてあった椀が、八年ぶりに表を向いた。', '三年、嵐は続いた。長かった。だれかが必ず、起きて数えていた。', '四年目の朝、ツグミが放送席に座った。「第五塔シルベ、定時連絡。……空が、晴れています」'] },
-  f1: { title: '青い空', text: ['白い背が沈みきると、空の高いところで何かが鳴った。', '七日後、嵐が来た。塔が二つ、持ちこたえられずに灯を消した。地下の人々は、逃げてきた者に黙って毛布を渡した。', '三年目の春、雪に灰が混じらなくなった。', 'ある朝、ツグミが通信を開いた。何も言わずに、しばらく泣いていた。', '見上げると、誰も色の名を知らない空があった。'] },
-  f2: { title: '七つめの灯', text: ['制御核は残った。灰の雪は、今日も降っている。', '約束は守られた。アズマの炉に火が入り、最初の夜に十二人が、次の月に四百人が戻ってきた。', '空はもう、誰の代でも晴れないかもしれない。', '管制塔の壁に、名前を彫る場所を作った。十一万の名前には、とても足りない壁だった。', 'ツグミが言う。「夜鳥隊、全機帰投」。あなたは三年ぶりに、機体の灯を落とした。'] },
+  f3: {
+    title: "空いた椀",
+    text: [
+      "「休め」と送ると、長い灯は、尾のほうからゆっくり消えた。沈みはしなかった。ただ、止まった。",
+      "七日後、嵐が来た。塔が二つ、持ちこたえられずに灯を消した。中には、だれもいなかった。",
+      "第五塔の食堂で、伏せてあった椀が、八年ぶりに表を向いた。",
+      "三年、嵐は続いた。長かった。だれかが必ず、起きて数えていた。",
+      "四年目の朝、ツグミが放送席に座った。「第五塔シルベ、定時連絡。……空が、晴れています」",
+    ],
+  },
+  f1: {
+    title: "青い空",
+    text: [
+      "白い背が沈みきると、空の高いところで何かが鳴った。",
+      "七日後、嵐が来た。塔が二つ、持ちこたえられずに灯を消した。地下の人々は、逃げてきた者に黙って毛布を渡した。",
+      "三年目の春、雪に灰が混じらなくなった。",
+      "ある朝、ツグミが通信を開いた。何も言わずに、しばらく泣いていた。",
+      "見上げると、誰も色の名を知らない空があった。",
+    ],
+  },
+  f2: {
+    title: "七つめの灯",
+    text: [
+      "制御核は残った。灰の雪は、今日も降っている。",
+      "約束は守られた。アズマの炉に火が入り、最初の夜に十二人が、次の月に四百人が戻ってきた。",
+      "空はもう、誰の代でも晴れないかもしれない。",
+      "管制塔の壁に、名前を彫る場所を作った。十一万の名前には、とても足りない壁だった。",
+      "ツグミが言う。「夜鳥隊、全機帰投」。あなたは三年ぶりに、機体の灯を落とした。",
+    ],
+  },
 };
 /** 任務を終えるごとに読めるようになる断片 */
 /** 添え名。造られた物と場所は漢字が正式名で呼び名を、機体はカタカナが主で型名を添える */
 export const ALIAS: Record<string, string> = {
-  kagami: '玄鏡', hari: '銀針', tsuchi: '厚土', yoroi: '門甲', futa: '双歩', saka: '逆膝', yotsu: '四足', kuta: '履地', kake: '疾歩',
-  rifle: 'ウーサン', mg: 'スイビン', sg: 'チャイ', bz: 'フェイドゥ', laser: 'ロンシュエ', dmr: 'チージウ', burst: 'サンリェン', blade: 'ロンダオ', pile: 'ダージュアン', mgL: 'スイビン', sgL: 'チャイ', bzL: 'フェイドゥ', nata: 'カイシャン',
-  ms4: 'スーリェン', vt8: 'チュイティエン', hg: 'ジョンパオ', ray: 'ルーシン', fan: 'シャンジー', ro1: 'チーハオ', ro2: 'シェンルー', ro3: 'スールー', ro4: 'シュールー',
-  m1: 'サンチュー', m2: 'ホワンチョン', n1: 'ジウツォン', k1: 'モーファン', k2: 'ジューロウ', m3: 'ロンイエン', r1: 'ベイホワン', r2: 'ベイホワン', n2: 'ダーシューカン', f1: 'ティエンガイ', f2: 'ティエンガイ', f3: 'ルービャオ', q1: 'ウーマオ', q2: 'ダオスイ', q3: 'ザオター', s5: 'ルービャオ',
+  kagami: "玄鏡",
+  hari: "銀針",
+  tsuchi: "厚土",
+  yoroi: "門甲",
+  futa: "双歩",
+  saka: "逆膝",
+  yotsu: "四足",
+  kuta: "履地",
+  kake: "疾歩",
+  rifle: "ウーサン",
+  mg: "スイビン",
+  sg: "チャイ",
+  bz: "フェイドゥ",
+  laser: "ロンシュエ",
+  dmr: "チージウ",
+  burst: "サンリェン",
+  blade: "ロンダオ",
+  pile: "ダージュアン",
+  mgL: "スイビン",
+  sgL: "チャイ",
+  bzL: "フェイドゥ",
+  nata: "カイシャン",
+  ms4: "スーリェン",
+  vt8: "チュイティエン",
+  hg: "ジョンパオ",
+  ray: "ルーシン",
+  fan: "シャンジー",
+  ro1: "チーハオ",
+  ro2: "シェンルー",
+  ro3: "スールー",
+  ro4: "シュールー",
+  m1: "サンチュー",
+  m2: "ホワンチョン",
+  n1: "ジウツォン",
+  k1: "モーファン",
+  k2: "ジューロウ",
+  m3: "ロンイエン",
+  r1: "ベイホワン",
+  r2: "ベイホワン",
+  n2: "ダーシューカン",
+  f1: "ティエンガイ",
+  f2: "ティエンガイ",
+  f3: "ルービャオ",
+  q1: "ウーマオ",
+  q2: "ダオスイ",
+  q3: "ザオター",
+  s5: "ルービャオ",
 };
 export const RECORDS: { need: string; title: string; text: string }[] = [
-  { need: '', title: '天蓋', text: '成層圏に浮かべた反射板の網。気温を二度下げる計画だった。止める手順は設計書にある。止める権限を持つ者の欄は、空白のまま引き渡された。' },
-  { need: '', title: '七つの塔', text: '地下深くの熱を汲み上げる縦穴の上に、街ごと積み上げたもの。塔どうしは仲が悪い。熱の取り分は、いつも前の冬の死者の数で決まる。' },
-  { need: '', title: '二つの名前', text: '塔の登録簿は、物と場所を漢字で記す。現場は音で呼ぶ。通信が途切れても、音なら届くからだ。人の名は逆で、登録簿にも音しか残さない。漢字にすると、親の願いまで書くことになる。' },
-  { need: 'm1', title: '骸機', text: '除雪と解体のための作業機を戦に転用したもの。設計に「戦闘」の文字はない。操縦席が狭いのは、もともと人が長く乗る機械ではなかったからだ。' },
-  { need: 'm1', title: '警備機の刻印', text: '持ち主の塔が滅んでも、命令は取り消されない。取り消せる者がいないからだ。彼らは三年間、誰もいない配管を守っていた。' },
-  { need: 'm2', title: '熱槽', text: '赤く光る箱一つで、四十人が一冬を越せる。撃てば一秒で燃え尽きる。戦場に置き去りにされた熱槽は、たいてい誰かが運ぶ途中で死んだ跡だ。' },
-  { need: 'n1', title: '九層街', text: '八層までは人が造った。九層めから上は、直す機械が勝手に足した。住人はみな去ったが、機械は次の入居に備えて今日も測量を続けている。' },
-  { need: 'n1', title: '測量士', text: '敵意はない。ただ、空いた場所を見つけると柱を建てる。人が立っている場所も、彼らの図面では空いている。' },
-  { need: 'm3', title: '取り分の決まり', text: '前の冬に多く死んだ塔ほど、次の冬に多くの熱をもらえる。決まった年は、公平だと喜ばれた。翌年から、死者の届け出が増えた。' },
-  { need: 'k1', title: '製粉廠の日誌', text: '「軸、停止。原因、不明」。同じ一行が、九日続く。九日めだけ、下に小さく「腹が減った」と足してある。' },
-  { need: 'm3', title: '担当者の手記', text: '四万人と十一万人を並べて、どちらかを選べと言われた。私は計算が得意だった。得意でなければよかったと、毎晩思う。' },
-  { need: 'r1', title: '増熱廠の帳簿', text: '「原料:アズマ残熱。仕入れ値:零」。その行だけ、何度も消して書き直した跡がある。' },
-  { need: 'r2', title: '三冊の帳簿', text: '几帳面な字で、毎日の熱量が書かれている。最後の頁だけ、数字ではなかった。「娘に、父の仕事を聞かれた」' },
-  { need: 'm1', title: '敵の符号', text: 'ウォッチャーは巡視機、センチネルは歩哨機。塔ごとに名簿の字が違うので、管制は音の短い呼び名で統一した。最初に決めたのは、ツグミの前の前の管制だという。' },
-  { need: 'n2', title: '座者', text: '大竪坑の門番。最後に受けた命令は「座して待て」。立つのは、門に近づく者がいるときだけ。立つたびに一人殺し、また座る。' },
-  { need: 'n2', title: '建設機', text: '全長一キロを超える。橋を架け、三日後に自分で外す。何のために造っているのか、記録した塔はどこにもない。' },
-  { need: 'm4', title: '夜鳥隊 名簿', text: '一番機ツル、二番機ミミズク、三番機ヨダカ、四番機ヨタカ、五番機コノハ。管制ツグミ。三番機は、あの夜だけ非番だった。' },
-  { need: 'k2', title: '原簿の余白', text: '出生の欄に、日付だけの行が一つある。最後の夜の日付。名前の欄は、まだ空いている。' },
-  { need: 'm5', title: 'ミミズクの手紙', text: '出さなかった手紙が、操縦席から見つかった。「ヨダカへ。お前が非番でよかった。それだけは、三年間ずっと、よかったと思っている」' },
-  { need: 'n1', title: '下を通るもの', text: '九層街の拾い手は、床下を長い灯が通ると手を止める。通り終わるまで数えた者がいる。四十一秒。列車なら、七本ぶんの長さになる。' },
-  { need: 'q1', title: '死者の帳面', text: 'キリドの名簿には、同じ年に二度死んだ人が十一人いる。三度死んだ人が一人。三度めの日付は、来月になっている。' },
-  { need: 'q2', title: '種倉の札', text: '袋ごとに、預けた人の名が縫ってある。引き取りに来た日を書く欄は、どれも空いている。' },
-  { need: 'q3', title: '第二塔の掲示', text: '「節熱のため、下層の皆さまには一時的に退去いただきます」。一時的、の三文字だけ、紙が貼り直してある。' },
-  { need: 'm5', title: '機構からの回答', text: '「七号塔の件について、当機構は助言を行っていない。求められた試算を提出したのみである」。試算の表には、五号塔の人口の欄だけ、注がある。「届け出による」。' },
-  { need: 'm5', title: '証言の控え', text: 'アズマの夜のことを、四人に聞いた。公社は「選ばされた」と言い、組合は「盗まれた」と言い、二番機は「選んだ」と言う。機構は「聞かれていない」と答えた。コヨミは四つとも綴じ、順番はつけなかった。' },
-  { need: 's5', title: 'シルベの日誌', text: '「届け出れば、よその熱が減る。届け出なければ、だれも来ない。会議は半日で終わった。放送係だけ残して、あとは順に休む」。最後の頁に、放送係の字で「おやすみなさい」とある。' },
-  { need: 'f3', title: '定時連絡', text: '新しい放送係は十一歳。原稿はない。その日あったことを、三つまで言ってよい決まりになっている。昨日は、三つとも食べ物の話だった。' },
-  { need: 'f1', title: 'ハクゲイ', text: '塔の熱を制御核へ運ぶために造られた。乗員の席はない。三十年のあいだ、止まれという命令も、休めという命令も、受け取っていない。' },
-  { need: 'f1', title: '嵐のあとの空', text: '子供たちは最初、空を怖がった。何も落ちてこない空を、誰も見たことがなかったからだ。' },
-  { need: 'f2', title: 'アズマの夜番', text: '新しい管制は三交代。最初の夜番にはツグミがついた。異常なし、と三度書いて、三度とも字がにじんでいる。' },
+  {
+    need: "",
+    title: "天蓋",
+    text: "成層圏に浮かべた反射板の網。気温を二度下げる計画だった。止める手順は設計書にある。止める権限を持つ者の欄は、空白のまま引き渡された。",
+  },
+  {
+    need: "",
+    title: "七つの塔",
+    text: "地下深くの熱を汲み上げる縦穴の上に、街ごと積み上げたもの。塔どうしは仲が悪い。熱の取り分は、いつも前の冬の死者の数で決まる。",
+  },
+  {
+    need: "",
+    title: "二つの名前",
+    text: "塔の登録簿は、物と場所を漢字で記す。現場は音で呼ぶ。通信が途切れても、音なら届くからだ。人の名は逆で、登録簿にも音しか残さない。漢字にすると、親の願いまで書くことになる。",
+  },
+  {
+    need: "m1",
+    title: "骸機",
+    text: "除雪と解体のための作業機を戦に転用したもの。設計に「戦闘」の文字はない。操縦席が狭いのは、もともと人が長く乗る機械ではなかったからだ。",
+  },
+  {
+    need: "m1",
+    title: "警備機の刻印",
+    text: "持ち主の塔が滅んでも、命令は取り消されない。取り消せる者がいないからだ。彼らは三年間、誰もいない配管を守っていた。",
+  },
+  {
+    need: "m2",
+    title: "熱槽",
+    text: "赤く光る箱一つで、四十人が一冬を越せる。撃てば一秒で燃え尽きる。戦場に置き去りにされた熱槽は、たいてい誰かが運ぶ途中で死んだ跡だ。",
+  },
+  {
+    need: "n1",
+    title: "九層街",
+    text: "八層までは人が造った。九層めから上は、直す機械が勝手に足した。住人はみな去ったが、機械は次の入居に備えて今日も測量を続けている。",
+  },
+  {
+    need: "n1",
+    title: "測量士",
+    text: "敵意はない。ただ、空いた場所を見つけると柱を建てる。人が立っている場所も、彼らの図面では空いている。",
+  },
+  {
+    need: "m3",
+    title: "取り分の決まり",
+    text: "前の冬に多く死んだ塔ほど、次の冬に多くの熱をもらえる。決まった年は、公平だと喜ばれた。翌年から、死者の届け出が増えた。",
+  },
+  {
+    need: "k1",
+    title: "製粉廠の日誌",
+    text: "「軸、停止。原因、不明」。同じ一行が、九日続く。九日めだけ、下に小さく「腹が減った」と足してある。",
+  },
+  {
+    need: "m3",
+    title: "担当者の手記",
+    text: "四万人と十一万人を並べて、どちらかを選べと言われた。私は計算が得意だった。得意でなければよかったと、毎晩思う。",
+  },
+  {
+    need: "r1",
+    title: "増熱廠の帳簿",
+    text: "「原料:アズマ残熱。仕入れ値:零」。その行だけ、何度も消して書き直した跡がある。",
+  },
+  {
+    need: "r2",
+    title: "三冊の帳簿",
+    text: "几帳面な字で、毎日の熱量が書かれている。最後の頁だけ、数字ではなかった。「娘に、父の仕事を聞かれた」",
+  },
+  {
+    need: "m1",
+    title: "敵の符号",
+    text: "ウォッチャーは巡視機、センチネルは歩哨機。塔ごとに名簿の字が違うので、管制は音の短い呼び名で統一した。最初に決めたのは、ツグミの前の前の管制だという。",
+  },
+  {
+    need: "n2",
+    title: "座者",
+    text: "大竪坑の門番。最後に受けた命令は「座して待て」。立つのは、門に近づく者がいるときだけ。立つたびに一人殺し、また座る。",
+  },
+  {
+    need: "n2",
+    title: "建設機",
+    text: "全長一キロを超える。橋を架け、三日後に自分で外す。何のために造っているのか、記録した塔はどこにもない。",
+  },
+  {
+    need: "m4",
+    title: "夜鳥隊 名簿",
+    text: "一番機ツル、二番機ミミズク、三番機ヨダカ、四番機ヨタカ、五番機コノハ。管制ツグミ。三番機は、あの夜だけ非番だった。",
+  },
+  {
+    need: "k2",
+    title: "原簿の余白",
+    text: "出生の欄に、日付だけの行が一つある。最後の夜の日付。名前の欄は、まだ空いている。",
+  },
+  {
+    need: "m5",
+    title: "ミミズクの手紙",
+    text: "出さなかった手紙が、操縦席から見つかった。「ヨダカへ。お前が非番でよかった。それだけは、三年間ずっと、よかったと思っている」",
+  },
+  {
+    need: "n1",
+    title: "下を通るもの",
+    text: "九層街の拾い手は、床下を長い灯が通ると手を止める。通り終わるまで数えた者がいる。四十一秒。列車なら、七本ぶんの長さになる。",
+  },
+  {
+    need: "q1",
+    title: "死者の帳面",
+    text: "キリドの名簿には、同じ年に二度死んだ人が十一人いる。三度死んだ人が一人。三度めの日付は、来月になっている。",
+  },
+  {
+    need: "q2",
+    title: "種倉の札",
+    text: "袋ごとに、預けた人の名が縫ってある。引き取りに来た日を書く欄は、どれも空いている。",
+  },
+  {
+    need: "q3",
+    title: "第二塔の掲示",
+    text: "「節熱のため、下層の皆さまには一時的に退去いただきます」。一時的、の三文字だけ、紙が貼り直してある。",
+  },
+  {
+    need: "m5",
+    title: "機構からの回答",
+    text: "「七号塔の件について、当機構は助言を行っていない。求められた試算を提出したのみである」。試算の表には、五号塔の人口の欄だけ、注がある。「届け出による」。",
+  },
+  {
+    need: "m5",
+    title: "証言の控え",
+    text: "アズマの夜のことを、四人に聞いた。公社は「選ばされた」と言い、組合は「盗まれた」と言い、二番機は「選んだ」と言う。機構は「聞かれていない」と答えた。コヨミは四つとも綴じ、順番はつけなかった。",
+  },
+  {
+    need: "s5",
+    title: "シルベの日誌",
+    text: "「届け出れば、よその熱が減る。届け出なければ、だれも来ない。会議は半日で終わった。放送係だけ残して、あとは順に休む」。最後の頁に、放送係の字で「おやすみなさい」とある。",
+  },
+  {
+    need: "f3",
+    title: "定時連絡",
+    text: "新しい放送係は十一歳。原稿はない。その日あったことを、三つまで言ってよい決まりになっている。昨日は、三つとも食べ物の話だった。",
+  },
+  {
+    need: "f1",
+    title: "ハクゲイ",
+    text: "塔の熱を制御核へ運ぶために造られた。乗員の席はない。三十年のあいだ、止まれという命令も、休めという命令も、受け取っていない。",
+  },
+  {
+    need: "f1",
+    title: "嵐のあとの空",
+    text: "子供たちは最初、空を怖がった。何も落ちてこない空を、誰も見たことがなかったからだ。",
+  },
+  {
+    need: "f2",
+    title: "アズマの夜番",
+    text: "新しい管制は三交代。最初の夜番にはツグミがついた。異常なし、と三度書いて、三度とも字がにじんでいる。",
+  },
 ];

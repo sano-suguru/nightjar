@@ -1,13 +1,13 @@
 {
- "$schema":"./node_modules/oxlint/configuration_schema.json",
- "categories":{"correctness":"error"},
- "rules":{
-   "eqeqeq":"error",
-   "no-debugger":"error",
-   "no-var":"error",
-   "typescript/no-explicit-any":"error",
-   "typescript/no-unnecessary-type-assertion":"error",
-   "typescript/no-misused-promises":"error",
-   "typescript/consistent-type-imports":"error"
- }
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "error" },
+  "rules": {
+    "eqeqeq": "error",
+    "no-debugger": "error",
+    "no-var": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-unnecessary-type-assertion": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/consistent-type-imports": "error"
+  }
 }

@@ -1,33 +1,45 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
-<head>
-<meta charset="utf-8">
-<title>ナイトジャー 灰域残存</title>
-<meta name="claude:search" content="ナイトジャー 灰域残存。灰と雪に埋もれた廃都で人型兵器を操る、見下ろし型の2Dメカアクションシューティング。全13任務、分岐あり。歩ける地下街とドック。底の見えない竪坑に浮かぶ街で、壁や建物を傷つけながら戦う。依頼を選び、右腕・左腕・肩・胴体・脚部・炉を組み替えて出撃し、最後の選択で結末が分かれる。PCはキーボードとマウス、スマホはタッチで遊べる。TypeScriptとWebGL2製。post-apocalyptic top-down mech shooter game.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Noto+Serif+TC:wght@900&family=Saira+Condensed:wght@500;600&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
-<link rel="stylesheet" href="/src/ui/style.css">
-</head>
-<body data-s="title">
-<canvas id="gl" aria-label="灰雪の廃都に立つ人型兵器"></canvas>
-<canvas id="hud"></canvas>
-<div id="pad">
-<button data-k="repair" aria-label="リペア"><b>リペア</b><small>3</small></button>
-<button data-k="b"><b>肩</b><small></small></button>
-<button data-k="l"><b>左腕</b><small></small></button>
-<button data-k="r"><b>右腕</b><small></small></button>
-<button data-k="dash"><b>ブースト</b></button>
-</div>
-<button id="pause" aria-label="一時停止"></button>
-<p id="place"></p>
-<div id="film" aria-live="polite"></div>
-<div id="quick"><button data-act="base">依頼</button><button data-act="garage">機体</button><button data-act="menu" aria-label="設定を開く">設定</button></div>
-<div id="say" role="status" hidden></div>
-<button id="act" hidden>話す</button>
-<div id="hint" role="status" hidden></div>
-<div id="toast" role="status" hidden></div>
-<div id="safe"></div>
-<div id="ui"></div>
-<script type="module" src="/src/main.ts"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <title>ナイトジャー 灰域残存</title>
+    <meta
+      name="claude:search"
+      content="ナイトジャー 灰域残存。灰と雪に埋もれた廃都で人型兵器を操る、見下ろし型の2Dメカアクションシューティング。全13任務、分岐あり。歩ける地下街とドック。底の見えない竪坑に浮かぶ街で、壁や建物を傷つけながら戦う。依頼を選び、右腕・左腕・肩・胴体・脚部・炉を組み替えて出撃し、最後の選択で結末が分かれる。PCはキーボードとマウス、スマホはタッチで遊べる。TypeScriptとWebGL2製。post-apocalyptic top-down mech shooter game."
+    />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Noto+Serif+TC:wght@900&family=Saira+Condensed:wght@500;600&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap"
+    />
+    <link rel="stylesheet" href="/src/ui/style.css" />
+  </head>
+  <body data-s="title">
+    <canvas id="gl" aria-label="灰雪の廃都に立つ人型兵器"></canvas>
+    <canvas id="hud"></canvas>
+    <div id="pad">
+      <button data-k="repair" aria-label="リペア"><b>リペア</b><small>3</small></button>
+      <button data-k="b"><b>肩</b><small></small></button>
+      <button data-k="l"><b>左腕</b><small></small></button>
+      <button data-k="r"><b>右腕</b><small></small></button>
+      <button data-k="dash"><b>ブースト</b></button>
+    </div>
+    <button id="pause" aria-label="一時停止"></button>
+    <p id="place"></p>
+    <div id="film" aria-live="polite"></div>
+    <div id="quick">
+      <button data-act="base">依頼</button><button data-act="garage">機体</button
+      ><button data-act="menu" aria-label="設定を開く">設定</button>
+    </div>
+    <div id="say" role="status" hidden></div>
+    <button id="act" hidden>話す</button>
+    <div id="hint" role="status" hidden></div>
+    <div id="toast" role="status" hidden></div>
+    <div id="safe"></div>
+    <div id="ui"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
 </html>
