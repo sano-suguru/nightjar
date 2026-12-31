@@ -1,3 +1,4 @@
+import { caption } from "./captions";
 // 冒頭の映像。すべてゲーム内の描画で作り、いつでも飛ばせる
 import { tr } from "../i18n/i18n";
 import type { Renderer } from "../render/gl";
@@ -37,9 +38,7 @@ export class Film {
     private el: HTMLElement,
     private snd: Sound,
     private sp: Spec,
-  ) {
-    el.innerHTML = "";
-  }
+  ) {}
   render(r: Renderer, w: World, uv: Record<string, number[]>, T: number, dt: number): boolean {
     const t = (this.t += dt),
       cues: [number, () => void][] = [
@@ -60,17 +59,7 @@ export class Film {
       s = tx ? tr(tx[2]) : "";
     if (s !== this.text) {
       this.text = s;
-      if (s) {
-        this.el.innerHTML = `<p>${s
-          .split("<br>")
-          .map((l) =>
-            l
-              .split("|")
-              .map((w) => `<span>${w}</span>`)
-              .join(""),
-          )
-          .join("<br>")}</p>`;
-      } else this.el.firstElementChild?.classList.add("off");
+      caption(this.el, s);
     }
     const W = r.w,
       H = r.h,

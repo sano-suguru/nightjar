@@ -19,6 +19,9 @@
     "test:e2e": "playwright test",
     "knip": "knip --treat-config-hints-as-errors"
   },
+  "dependencies": {
+    "preact": "11.3.0"
+  },
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",

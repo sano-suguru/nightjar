@@ -1,80 +1,38 @@
 // 画面の切り替え、保存、毎フレームの進行
-import { tr, observeTranslations, setLang, lang, missing, face } from "./i18n/i18n";
-import type { Lang } from "./i18n/i18n";
+import { tr, lang, missing, face } from "./i18n/i18n";
+import { h, render as mount } from "preact";
+import { DEFAULT_KEYS, keyName, directions, type Control } from "./platform/keys";
+import type { Save, Settings } from "./save/types";
+import { Menu, KeySettings, Help, Pause } from "./ui/screens/Settings";
+import { Title } from "./ui/screens/Title";
 import { Renderer } from "./render/gl";
 import { World } from "./world/world";
 import { Game } from "./game/game";
 import { Hunt } from "./game/hunt";
-import type { Result } from "./game/game";
+import { Results, type Report } from "./ui/screens/Results";
+import { Records, Ending, Trial, ConfirmLap } from "./ui/screens/Records";
+import { Board, Brief } from "./ui/screens/Contracts";
+import { Garage, Hatch } from "./ui/screens/Garage";
 import { Hud, scaled } from "./ui/hud";
 import { Input } from "./platform/input";
 import { Sound } from "./platform/audio";
 import { mech } from "./render/models";
-import {
-  ALIAS,
-  COND,
-  OP,
-  PAINT,
-  TAIL,
-  TRAIT,
-  BODIES,
-  ENDINGS,
-  GENS,
-  LEGS,
-  LISTS,
-  MISSIONS,
-  RANGE,
-  RECORDS,
-  SLOTS,
-  START,
-  spec,
-} from "./content/data";
+import { ALIAS, OP, PAINT, MISSIONS, RANGE, RECORDS, START, spec } from "./content/data";
 import { atlas, builder, paint, shifted, OX, OY } from "./world/shaftmap";
 import { Town, MX, MY } from "./game/town";
 import type { Spot } from "./game/town";
 import { Film } from "./ui/film";
-import { ACH, earnedAchievements } from "./content/ach";
+import { earnedAchievements } from "./content/ach";
 import type { AchCtx } from "./content/ach";
-import { Scene, SCENE_NAME } from "./ui/scenes";
+import { Scene } from "./ui/scenes";
 import type { SceneId } from "./ui/scenes";
 import { FOLK, SPOT_NAME } from "./content/folk";
 import type { Say } from "./content/folk";
-import type { Loadout, Mission, Slot, Weapon } from "./content/data";
+import type { Mission, Slot } from "./content/data";
 
-import { TRIAL, contract, hasEnding, pendingChoice, unlocked } from "./game/missions/progress";
+import { TRIAL, contract, hasEnding } from "./game/missions/progress";
 import { purchase } from "./game/equipment/purchase";
-observeTranslations();
-interface Save {
-  money: number;
-  own: string[];
-  lo: Loadout;
-  done: string[];
-  tut: number;
-  rank: Record<string, string>;
-  read: number;
-  heard: string[];
-  wear: number;
-  lost: number;
-  flag: string[];
-  cond: string[];
-  best: Record<string, number>;
-  paint: string;
-  ach: string[];
-  /** 前の冬までに果たした任務 */ past: string[];
-  lap: number;
-  set: {
-    auto: boolean;
-    calm: boolean;
-    easy: boolean;
-    mute: boolean;
-    bgm: number;
-    sfx: number;
-    vibe: boolean;
-    lite: boolean;
-    keys: Record<string, string>;
-    lang: Lang;
-  };
-}
+import { selectLanguage } from "./ui/language";
 type Screen =
   | "title"
   | "film"
@@ -98,8 +56,7 @@ const KEY = DEMO ? "kaiiki-demo-1" : "kaiiki-save-1",
   knew = () => [...new Set([...save.past, ...save.done])],
   recs = () =>
     RECORDS.filter((x) => (x.need.match(/[a-z]\d/g) || []).every((q) => knew().includes(q))),
-  $ = (s: string) => document.querySelector(s) as HTMLElement,
-  yen = (n: number) => Math.round(n).toLocaleString("ja-JP");
+  $ = (s: string) => document.querySelector(s) as HTMLElement;
 const fresh = (): Save => ({
   money: 0,
   own: Object.values(START),
@@ -127,7 +84,7 @@ const fresh = (): Save => ({
     sfx: 8,
     vibe: true,
     lite: false,
-    keys: { ...Input.DEF },
+    keys: { ...DEFAULT_KEYS },
     lang: (navigator.language || "ja").startsWith("ja")
       ? "ja"
       : navigator.language.startsWith("zh")
@@ -158,7 +115,7 @@ const load = (d: unknown) => {
       ach: s.ach || [],
       past: s.past || [],
       lap: s.lap || 1,
-      set: { ...f.set, ...s.set },
+      set: { ...f.set, ...s.set, keys: { ...DEFAULT_KEYS, ...s.set?.keys } },
     };
   }
 };
@@ -226,22 +183,9 @@ let A: ReturnType<typeof atlas>,
   slot: Slot = "right",
   paused = false,
   stage: World,
-  last: {
-    res: Result;
-    pay: number;
-    ammo: number;
-    log: [string, string][];
-    fix: number;
-    first: boolean;
-    rank: string;
-    why: string;
-    next: string;
-  } | null = null,
+  last: Report | null = null,
   back: Screen = "title";
 
-const btn = (act: string, label: string, cls = "", extra = "") =>
-  `<button data-act="${act}" class="${cls}" ${extra}>${label}</button>`;
-const open = (mission: Mission) => unlocked(mission, save.done, DEMO);
 const payOf = (mission: Mission) => contract(mission, save).pay;
 const total = () => Object.values(save.best).reduce((a, b) => a + b, 0),
   coat = () => (PAINT.find((p) => p.id === save.paint && p.need <= total()) || PAINT[0]).c;
@@ -255,6 +199,7 @@ function show(s: Screen) {
   if (talk) hush();
   if (scene) R.veil = true;
   scene = null;
+  mount(null, $("#film"));
   if (s === "film") {
     if (wantScene) {
       film = null;
@@ -265,7 +210,6 @@ function show(s: Screen) {
     } else film = new Film($("#film"), snd, spec(save.lo));
   } else {
     film = null;
-    $("#film").innerHTML = "";
     $("#film").style.background = "";
   }
   if (s === "town") {
@@ -341,7 +285,7 @@ function line() {
     return;
   }
   const [w, x] = t.lines[t.i];
-  sayEl.innerHTML = `<b>${w}</b><p>${x}</p>`;
+  mount([h("b", null, tr(w)), h("p", null, tr(x))], sayEl);
   sayEl.hidden = false;
   snd.play("radio");
 }
@@ -395,195 +339,212 @@ function use(s: Spot) {
   sayEl.classList.toggle("up", s.id === "board");
   speak((DEMO && CUT[key]) || t.lines, then);
 }
+function updateSettings(changes: Partial<Settings>) {
+  Object.assign(save.set, changes);
+  applySet();
+  store();
+  if (changes.mute !== undefined) snd.mute(changes.mute);
+  if (changes.sfx !== undefined) snd.play("rifle");
+  if (game) {
+    game.autoFire = save.set.auto;
+    game.calm = save.set.calm;
+  }
+  render();
+}
+
+let pick = "";
 function render() {
   const m = mission;
-  if (screen === "play") {
-    ui.innerHTML = paused
-      ? `<div class="sheet mid"><h2>一時停止</h2>${lost ? '<p class="warn">描画が途切れました。戻らないときは、ページを開き直してください。任務の達成状況と機体は保存されています。</p>' : ""}<p>${game?.objText ?? ""}</p>${toggles()}${btn("resume", "戦闘に戻る", "go")}${btn("help", "操作を見る")}${btn("retry", "最初からやり直す")}${btn("abort", "依頼を破棄して戻る")}</div>`
-      : "";
-    return;
-  }
+  const prefs = {
+    settings: save.set,
+    touch: inp.touch,
+    pad: inp.pad,
+    body: save.lo.body,
+    onChange: updateSettings,
+  };
+  const quit = desk ? ACT.quit : undefined;
+  if (screen === "play")
+    mount(
+      paused
+        ? h(Pause, {
+            ...prefs,
+            objective: game?.objText ?? "",
+            lost,
+            resume: ACT.resume,
+            retry: ACT.retry,
+            abort: ACT.abort,
+          })
+        : null,
+      ui,
+    );
   if (screen === "title")
-    ui.innerHTML = `<div class="title"><h1>ナイトジャー</h1><p class="yomi">灰域残存</p>${DEMO ? '<p class="trial">体験版</p>' : ""}<p>夜鷹が一羽、凍った街に残っている。</p></div><div class="menu">${save.done.length ? btn("town", "続きから", "go") + btn("reset", "最初から") : btn("film", "はじめる", "go")}${btn("help", "操作")}${langBtn()}${desk ? btn("quit", "ゲームを終わる") : ""}</div>`;
-  if (screen === "film") ui.innerHTML = `<div class="skip">${btn("skip", "飛ばす")}</div>`;
-  if (screen === "launch") ui.innerHTML = `<div class="skip">${btn("skip", "飛ばす")}</div>`;
-  if (screen === "town") ui.innerHTML = "";
+    mount(
+      h(Title, {
+        demo: DEMO,
+        continued: save.done.length > 0,
+        language: save.set.lang,
+        changeLanguage: (lang) => updateSettings({ lang }),
+        start: ACT.film,
+        resume: ACT.town,
+        wipe: ACT.wipe,
+        help: ACT.help,
+        quit,
+      }),
+      ui,
+    );
+  if (screen === "help") mount(h(Help, { ...prefs, back: ACT.back }), ui);
   if (screen === "menu")
-    ui.innerHTML = `<div class="sheet mid"><h2>ナイトジャー</h2>${toggles()}${btn("town", "街に戻る", "go")}<div class="two">${btn("records", "記録")}${btn("help", "操作")}${langBtn()}${inp.touch ? "" : btn("keys", "キーを変える")}${desk || document.fullscreenEnabled ? btn("full", (desk ? desk.isFull() : document.fullscreenElement) ? "全画面をやめる" : "全画面にする") : ""}${btn("title", "表題へ")}${desk ? btn("quit", "ゲームを終わる") : ""}</div></div>`;
+    mount(
+      h(Menu, {
+        ...prefs,
+        town: ACT.town,
+        records: ACT.records,
+        help: ACT.help,
+        keys: ACT.keys,
+        title: ACT.title,
+        quit,
+        fullscreen: desk
+          ? desk.isFull()
+          : document.fullscreenEnabled
+            ? !!document.fullscreenElement
+            : null,
+        toggleFullscreen: ACT.full,
+      }),
+      ui,
+    );
   if (screen === "keys")
-    ui.innerHTML = `<div class="sheet mid"><h2>キーを変える</h2><p class="meta">変えたい操作を選び、新しいキーを押す。Escでやめる。</p><div class="keyset">${KEYS.map(([k, l]) => `<button data-act="key" data-id="${k}" class="${waitKey === k ? "go" : ""}"><span>${l}</span><b>${waitKey === k ? "キーを押す" : keyName(inp.bind[k])}</b></button>`).join("")}</div><div class="row">${btn("keydef", "元に戻す")}${btn("menu", "戻る", "go")}</div></div>`;
+    mount(
+      h(KeySettings, {
+        bind: inp.bind,
+        back: ACT.menu,
+        change: (keys) => {
+          updateSettings({ keys });
+          snd.play("ok");
+        },
+      }),
+      ui,
+    );
+  if (screen === "film" || screen === "launch")
+    mount(h("div", { class: "skip" }, h("button", { onClick: ACT.skip }, tr("飛ばす"))), ui);
+  if (screen === "town") mount(null, ui);
   if (screen === "hatch")
-    ui.innerHTML = `<div class="sheet mid"><h2>夜鳥三番機</h2><p>${save.wear > 0.55 ? "装甲の継ぎ目から、まだ煙が細く出ている。" : save.wear > 0.25 ? "新しい傷がいくつか増えている。動くのに支障はない。" : "傷はあらかた塞がっている。"}</p>${btn("base", "依頼を選んで出撃する", "go")}${hasEnding(save.done) ? btn("again", "もう一度、最初の冬から") : ""}${btn("range", "試し撃ちをする")}${btn("garage", "部品を替える")}<h3>塗装</h3><div class="row paint">${PAINT.map((p) => (total() >= p.need ? `<button data-act="paint" data-id="${p.id}" aria-pressed="${save.paint === p.id}"><i style="background:rgb(${p.c[0].map((v) => (v * 235) | 0).join(",")});border-color:rgb(${p.c[1].map((v) => (v * 235) | 0).join(",")})"></i>${p.name}</button>` : `<button disabled>条件の合計 +${p.need}%</button>`)).join("")}</div>${btn("town", "降りる")}</div>`;
-  if (screen === "help")
-    ui.innerHTML = `<div class="sheet"><h2>操作</h2>${help()}${toggles()}<h3>戦い方</h3><ul><li>撃ち続けると敵の衝撃がたまり、満ちるとブレイクします。ブレイク中は損傷が1.6倍です。</li><li>炉はブーストと光学兵器で減ります。使い切るとオーバーヒートし、半分戻るまでブーストできません。</li><li>赤く光る熱の漏れ口に立つと、炉の戻りが2倍になります。</li><li>建物は壊せます。壁越しの狙撃機には、榴弾か垂直誘導弾が効きます。</li></ul>${btn("back", "戻る", "go")}</div>`;
-  if (screen === "base") {
-    const fresh = recs().length - save.read;
-    ui.innerHTML = `<div class="sheet board"><header><h2>依頼一覧</h2><b class="money">${yen(save.money)}<small>クレジット</small></b></header><ul class="jobs">${MISSIONS.filter(
-      open,
-    )
-      .sort((a, b) => +save.done.includes(a.id) - +save.done.includes(b.id))
-      .map((x) => {
-        const d = save.done.includes(x.id);
-        return `<li><button data-act="brief" data-id="${x.id}" class="note ${PAPER[x.client] || "kraft"} ${d ? "done" : ""}"><small class="from">${x.client}</small><strong>${x.title}</strong><span>${x.place}</span><span class="pay">${d ? `<b class="rk">${save.rank[x.id] || ""}</b>再受注 ${yen(x.pay * 0.4)}${save.best[x.id] ? ` 条件+${save.best[x.id]}%` : ""}` : `<b>${x.pay ? yen(x.pay) : "記載なし"}</b>`}</span><i aria-label="危険度${x.danger}">${"<em></em>".repeat(x.danger)}</i>${d ? '<u class="stamp">済</u>' : ""}</button></li>`;
-      })
-      .join(
-        "",
-      )}</ul><div class="row">${fin() ? btn("trial", "体験版は、ここまで", "go", 'style="flex:1 1 100%"') : ""}${btn("garage", "機体を組む")}${btn("records", fresh > 0 ? `記録 新着${fresh}` : "記録")}${btn("town", "街に戻る")}</div></div>`;
-  }
+    mount(
+      h(Hatch, {
+        wear: save.wear,
+        paint: save.paint,
+        total: total(),
+        cleared: hasEnding(save.done),
+        base: ACT.base,
+        again: ACT.again,
+        range: ACT.range,
+        garage: ACT.garage,
+        town: ACT.town,
+        onPaint: ACT.paint,
+      }),
+      ui,
+    );
+  if (screen === "base")
+    mount(
+      h(Board, {
+        save,
+        demo: DEMO,
+        complete: fin(),
+        unread: recs().length - save.read,
+        brief: ACT.brief,
+        trial: ACT.trial,
+        garage: ACT.garage,
+        records: ACT.records,
+        town: ACT.town,
+      }),
+      ui,
+    );
   if (screen === "records") {
-    const l = recs();
-    ui.innerHTML = `<div class="sheet"><header><h2>記録</h2><b class="money">${l.length}<small>/ ${RECORDS.length}</small></b></header><div class="recs">${l.map((x, i) => `<details ${i >= save.read ? "open" : ""}><summary>${x.title}${i >= save.read ? '<b class="new">新着</b>' : ""}</summary><p>${save.flag.includes("spare") ? x.text.replace("操縦席から見つかった", "塢の扉に挟んであった") : x.text}</p></details>`).join("")}</div><h3>実績 ${save.ach.length}/${ACH.length}</h3><ul class="ach">${ACH.map((a) => `<li class="${save.ach.includes(a.id) ? "on" : ""}"><b>${a.name}</b><span>${a.text}</span></li>`).join("")}</ul><h3>映像</h3><div class="two">${btn("replay", "夜鷹", "", 'data-id="open"')}${(
-      [
-        ["azuma", "m4"],
-        ["owl", "m5"],
-        ["f1", "f1"],
-        ["f2", "f2"],
-        ["f3", "f3"],
-      ] as const
-    )
-      .filter(([, q]) => knew().includes(q))
-      .map(([k]) => btn("replay", SCENE_NAME[k], "", `data-id="${k}"`))
-      .join("")}</div>${btn("town", "街に戻る", "go")}</div>`;
-    save.read = l.length;
+    const items = recs();
+    mount(
+      h(Records, {
+        items,
+        read: save.read,
+        spared: save.flag.includes("spare"),
+        achievements: save.ach,
+        done: knew(),
+        replay: ACT.replay,
+        town: ACT.town,
+      }),
+      ui,
+    );
+    save.read = items.length;
     store();
     award();
   }
-  if (screen === "brief") {
-    const s = spec(save.lo),
-      over = s.weight > s.load,
-      d = save.done.includes(m.id);
-    ui.innerHTML = `<div class="sheet board one"><div class="paper ${PAPER[m.client] || "kraft"}"><small class="from">${m.client}</small><h2>${m.title}</h2><p class="goal"><b>達成条件</b>${m.goal}</p><p class="big"><span>報酬</span><b id="pay">${m.pay ? yen(payOf(m)) : "記載なし"}</b></p>${!d && pendingChoice(m.id, save.done) ? '<p class="either">これを果たすと、もう一方の依頼は受けられなくなります。</p>' : ""}${m.brief.map((t) => `<p>${t}</p>`).join("")}<p class="meta">作戦名 ${OP[m.id]}<br>場所 ${m.place}${ALIAS[m.id] ? "(" + ALIAS[m.id] + ")" : ""}<br>時刻 ${m.time}</p></div>${d ? `<details class="cond" ${save.cond.length ? "open" : ""}><summary>出撃条件を重ねる</summary><p class="meta">重ねるほど報酬が増え、記録の合計で塗装が増える。${save.best[m.id] ? `これまでの最高は+${save.best[m.id]}%` : ""}</p><div class="set">${COND.map((c) => `<label for="c-${c.id}"><input type="checkbox" id="c-${c.id}" data-cond="${c.id}" ${save.cond.includes(c.id) ? "checked" : ""}><span><b>${c.name}</b> ${c.kanji} +${Math.round(c.bonus * 100)}%<br>${c.text}</span></label>`).join("")}</div><p class="meta">この条件の報酬 <b id="pay2">${yen(payOf(m))}</b></p></details>` : ""}${over ? '<p class="warn">積載量を超えています。機体を軽くしてください。</p>' : ""}<div class="row sortie">${over ? "" : btn("sortie", "出撃する", "red")}${btn("garage", "機体を組む")}${btn("base", "戻る")}</div></div>`;
-  }
-  if (screen === "trial")
-    ui.innerHTML = `<div class="sheet mid"><h2>体験版は、ここまで</h2><p>この先で、ヨダカは凍った故郷へ向かいます。街の下を、長いものが泳いでいます。</p><p>製品版には、18の任務と3つの結末があります。</p><p class="meta">ここまでの記録は、製品版でそのまま続けられます。</p>${btn("town", "街に戻る", "go")}${btn("title", "表題へ")}${desk ? btn("quit", "ゲームを終わる") : ""}</div>`;
-  if (screen === "garage") garage();
-  if (screen === "result" && last) {
-    const L = last,
-      w = L.res.win,
-      net = w ? Math.max(0, L.pay - L.ammo - L.fix) : 0;
-    ui.innerHTML = `<div class="sheet"><h2>${w ? "任務完了" : "任務失敗"}</h2><p>${L.res.reason}</p>${w ? `<p class="rank"><b>${L.rank}</b><span>評価${L.res.time <= m.par ? "" : " 目安 " + Math.floor(m.par / 60) + "分" + (m.par % 60) + "秒"}<br>${L.why}<br><i>${L.next}</i></span></p>` : ""}${w && L.first ? (L.res.after ?? m.after).map((t) => `<p class="after">${t}</p>`).join("") : ""}${w ? `<dl><dt>報酬</dt><dd>${yen(L.pay)}</dd><dt>弾薬費</dt><dd>${L.ammo ? "-" : ""}${yen(L.ammo)}</dd><dt>修理費</dt><dd>${L.fix ? "-" : ""}${yen(L.fix)}</dd><dt class="sum">受取</dt><dd class="sum">${yen(net)}</dd></dl>` : `<p>回収班が機体を引き揚げた。</p>${ADVICE[m.id] ? `<p class="after">${ADVICE[m.id]}</p>` : ""}<div class="set"><label for="s-easy"><input type="checkbox" id="s-easy" data-set="easy" ${save.set.easy ? "checked" : ""}><span>受ける損傷を減らす</span></label></div>${L.pay ? `<dl><dt>残骸の買い取り</dt><dd>${yen(L.pay)}</dd></dl>` : ""}`}${L.log.length ? `<details class="cond log"><summary>無線を読み返す</summary>${L.log.map(([w, x]) => `<p><b>${w}</b>${x}</p>`).join("")}</details>` : ""}<p class="meta">撃破 ${L.res.kills}機<br>所要 ${Math.floor(L.res.time / 60)}分${Math.floor(L.res.time % 60)}秒</p><div class="row">${w ? (ENDINGS[m.id] ? btn("ending", "結末を見る", "go") : btn(fin() ? "trial" : "town", "機体を降りる", "go")) : btn("retry", m.id === "f1" && Hunt.from > 1 ? "続きの場面から再出撃する" : "再出撃する", "red")}${w && fin() ? "" : btn("garage", "機体を組む") + (w ? btn("base", "次の依頼へ") : btn("town", "機体を降りる"))}</div></div>`;
-  }
-  if (screen === "ending") {
-    const e = ENDINGS[m.id];
-    ui.innerHTML = `<div class="sheet tell"><h2>${e.title}</h2>${[
-      "r1",
-      "r2",
-      "q3",
-      "k2",
-      "spare",
-      "kill",
-      "mute",
-      "voice",
-    ]
-      .filter((k) => TAIL[m.id][k] && (save.done.includes(k) || save.flag.includes(k)))
-      .map((k) => TAIL[m.id][k])
-      .concat(m.id === "f1" ? "ツグミはその日、管制の記録に一行だけ書いた。「晴れ」。" : e.text[4])
-      .map((t) => `<p>${t}</p>`)
-      .join(
-        "",
-      )}<p class="meta">ナイトジャー 灰域残存 おわり</p><p class="meta">${save.lap < 2 ? "最初の冬から、もう一度始められます。機体と部品は残ります。" : ""}</p>${btn("town", "街に戻る", "go")}${btn("again", "もう一度、最初の冬から")}${btn("ending", "もう一度見る")}</div>`;
-  }
-  // 下のボタン列は動かさず、中身だけを送る
-  const sh = ui.querySelector<HTMLElement>(".sheet:not(.garage):not(.mid)"),
-    foot = sh?.lastElementChild;
-  if (sh && foot && sh.children.length > 1) {
-    const d = document.createElement("div");
-    d.className = "scroll";
-    while (sh.firstElementChild !== foot) d.append(sh.firstElementChild!);
-    sh.prepend(d);
-    const nx = document.createElement("button");
-    nx.className = "nx";
-    nx.textContent = "続き ▼";
-    nx.onclick = () => d.scrollBy({ top: d.clientHeight * 0.7 });
-    d.after(nx);
-    const more = () => {
-      const m = d.scrollHeight - d.clientHeight - d.scrollTop > 6;
-      d.classList.toggle("more", m);
-      nx.disabled = !m;
-      if (m) nx.hidden = false;
-      else
-        setTimeout(() => {
-          nx.hidden = !d.classList.contains("more");
-        }, 1600);
-    };
-    d.addEventListener("toggle", () => more(), true);
-    d.addEventListener("scroll", more, { passive: true });
-    more();
-    setTimeout(more, 60);
-  }
+  if (screen === "brief")
+    mount(
+      h(Brief, {
+        mission: m,
+        save,
+        condition: ACT.condition,
+        sortie: ACT.sortie,
+        garage: ACT.garage,
+        back: ACT.base,
+      }),
+      ui,
+    );
+  if (screen === "garage")
+    mount(
+      h(Garage, {
+        save,
+        slot,
+        pick,
+        brief: back === "brief",
+        onSlot: ACT.slot,
+        onPick: ACT.pick,
+        equip: ACT.equip,
+        buy: ACT.buy,
+        range: ACT.range,
+        town: ACT.town,
+        back: ACT.tobrief,
+      }),
+      ui,
+    );
+  if (screen === "trial") mount(h(Trial, { town: ACT.town, title: ACT.title, quit }), ui);
+  if (screen === "result" && last)
+    mount(
+      h(Results, {
+        report: last,
+        mission: m,
+        easy: save.set.easy,
+        complete: fin(),
+        checkpoint: m.id === "f1" && Hunt.from > 1,
+        difficulty: (easy) => updateSettings({ easy }),
+        garage: ACT.garage,
+        base: ACT.base,
+        town: ACT.town,
+        trial: ACT.trial,
+        retry: ACT.retry,
+        ending: ACT.ending,
+      }),
+      ui,
+    );
+  if (screen === "ending")
+    mount(
+      h(Ending, {
+        id: m.id,
+        done: save.done,
+        flags: save.flag,
+        lap: save.lap,
+        town: ACT.town,
+        again: ACT.again,
+        replay: ACT.ending,
+      }),
+      ui,
+    );
 }
-const help = () =>
-  inp.pad
-    ? `<dl class="keys"><dt>左スティック</dt><dd>移動</dd><dt>右スティック</dt><dd>照準。倒さなければ近い敵へ自動で合う</dd><dt>RT / LT</dt><dd>右腕 / 左腕の武器</dd><dt>RB</dt><dd>肩の武器</dd><dt>A</dt><dd>短く押すと緊急回避、押し続けると高速移動。街では話す</dd><dt>X</dt><dd>リペア(3回まで)</dd><dt>Start</dt><dd>一時停止</dd></dl>`
-    : inp.touch
-      ? `<dl class="keys"><dt>画面左をなぞる</dt><dd>移動</dd><dt>ブースト</dt><dd>短く押すと緊急回避、押し続けると高速移動</dd><dt>右腕 / 左腕 / 肩</dt><dd>攻撃。照準は近い敵へ自動で合う</dd><dt>リペア</dt><dd>装甲を${save.lo.body === "kagami" ? 5 : 4}割回復(3回まで)</dd></dl>`
-      : `<dl class="keys"><dt>${["up", "left", "down", "right"].map((k) => keyName(inp.bind[k])).join(" ")}</dt><dd>移動</dd><dt>マウス</dt><dd>照準。敵の近くに置くと追尾</dd><dt>左 / 右クリック</dt><dd>右腕 / 左腕の武器(左腕は${keyName(inp.bind.melee)}でも)</dd><dt>${keyName(inp.bind.back)}</dt><dd>肩の武器</dd><dt>${keyName(inp.bind.dash)}</dt><dd>短く押すと緊急回避、押し続けると高速移動</dd><dt>${keyName(inp.bind.fix)}</dt><dd>装甲を${save.lo.body === "kagami" ? 5 : 4}割回復(3回まで)</dd><dt>Esc / M</dt><dd>一時停止 / 消音</dd></dl>`;
-const toggles = () =>
-  `<div class="set">${(
-    [
-      ["auto", "右腕の自動射撃(タッチ操作時)"],
-      ["calm", "画面の揺れを抑える"],
-      ["easy", "受ける損傷を減らす"],
-      ["lite", "描画を軽くする"],
-      ["vibe", "コントローラーの振動"],
-      ["mute", "音を消す"],
-    ] as const
-  )
-    .filter(([k]) => k !== "auto" || inp.touch)
-    .map(
-      ([k, l]) =>
-        `<label for="s-${k}"><input type="checkbox" id="s-${k}" data-set="${k}" ${save.set[k] ? "checked" : ""}><span>${l}</span></label>`,
-    )
-    .join("")}${(
-    [
-      ["bgm", "曲"],
-      ["sfx", "効果音"],
-    ] as const
-  )
-    .map(
-      ([k, l]) =>
-        `<label class="vol" for="s-${k}"><span>${l}</span><input type="range" id="s-${k}" data-vol="${k}" min="0" max="10" step="1" value="${save.set[k]}"><b>${save.set[k]}</b></label>`,
-    )
-    .join("")}</div>`;
-const langBtn = () =>
-  (
-    [
-      ["ja", "日本語"],
-      ["en", "English"],
-      ["zh", "简体中文"],
-    ] as const
-  )
-    .filter(([k]) => k !== save.set.lang)
-    .map(([k, n]) => btn("lang", n, "", `data-id="${k}" translate="no"`))
-    .join("");
-const KEYS: [string, string][] = [
-  ["up", "上へ"],
-  ["left", "左へ"],
-  ["down", "下へ"],
-  ["right", "右へ"],
-  ["dash", "ブースト"],
-  ["melee", "左腕"],
-  ["back", "肩"],
-  ["fix", "リペア"],
-];
-const keyName = (c: string) =>
-  (
-    {
-      Space: "スペース",
-      ShiftLeft: "左Shift",
-      ShiftRight: "右Shift",
-      ControlLeft: "左Ctrl",
-      Tab: "Tab",
-      ArrowUp: "↑",
-      ArrowDown: "↓",
-      ArrowLeft: "←",
-      ArrowRight: "→",
-    } as Record<string, string>
-  )[c] || c.replace(/^Key|^Digit/, "");
-let waitKey = "";
 const applySet = () => {
-  if (lang !== save.set.lang) setLang(save.set.lang);
-  inp.bind = { ...Input.DEF, ...save.set.keys };
+  if (lang !== save.set.lang) {
+    selectLanguage(save.set.lang);
+    hintKey = "";
+    delete actEl.dataset["k"];
+  }
+  inp.bind = { ...DEFAULT_KEYS, ...save.set.keys };
   inp.vibe = save.set.vibe;
   if (R) {
     R.lite = save.set.lite;
@@ -592,87 +553,6 @@ const applySet = () => {
   snd.volume(save.set.bgm / 10, save.set.sfx / 10);
 };
 
-/** 依頼主ごとの紙 */
-const PAPER: Record<string, string> = {
-  灰拾い組合: "kraft",
-  北環熱源公社: "form",
-  公社の担当者: "memo",
-  食堂のトキ: "slip",
-  ツグミ: "memo",
-  記録番コヨミ: "ledger",
-  差出人不明: "burnt",
-  テオリア気象機構: "form",
-};
-let pick = "";
-function facts(s: Slot, id: string): [string, number, number][] {
-  if (s === "body") {
-    const b = BODIES.find((x) => x.id === id)!;
-    return [
-      ["装甲", b.ap, 7000],
-      ["安定", b.poise, 700],
-      ["重量", b.w, 60],
-    ];
-  }
-  if (s === "legs") {
-    const l = LEGS.find((x) => x.id === id)!;
-    return [
-      ["装甲", l.ap, 3500],
-      ["積載", l.load, 220],
-      ["速度", l.speed, 200],
-      ["回避", l.dash, 740],
-    ];
-  }
-  if (s === "gen") {
-    const g = GENS.find((x) => x.id === id)!;
-    return [
-      ["容量", g.en, 1600],
-      ["回復", g.regen, 560],
-      ["重量", g.w, 20],
-    ];
-  }
-  const w = LISTS[s].find((x) => x.id === id) as Weapon;
-  const dps = (w.dmg * w.n) / w.cd;
-  return [
-    ["毎秒の威力", Math.round(dps), 420],
-    ["一発", w.dmg * w.n, 1300],
-    ["射程", w.range, 820],
-    ["重量", w.w, 36],
-  ];
-}
-function garage() {
-  const list = LISTS[slot];
-  const keep = ui.querySelector(".parts")?.scrollTop ?? 0;
-  const bar = (n: string, v: number, mx: number, t = yen(v)) =>
-    `<div class="stat"><span>${n}</span><b>${t}</b><u style="--v:${Math.min(100, (v / mx) * 100)}%"></u></div>`;
-  const eqId = save.lo[slot];
-  if (!list.some((p) => p.id === pick)) pick = eqId;
-  const p = list.find((x) => x.id === pick)!,
-    own = save.own.includes(pick),
-    can = save.money >= p.price,
-    now = facts(slot, eqId),
-    nxt = spec({ ...save.lo, [slot]: pick }),
-    same = pick === eqId,
-    sgn = (d: number, low = false) =>
-      !d ? "" : `<em class="${d > 0 !== low ? "up" : "dn"}">${d > 0 ? "+" : ""}${yen(d)}</em>`;
-  const row2 = facts(slot, pick)
-    .map(([n, v, x], k) => {
-      const o = now[k][1],
-        w = n === "重量";
-      return `<div><span>${n}</span><b>${yen(v)}</b>${sgn(v - o, w)}<u style="--v:${Math.min(100, (v / x) * 100)}%;--o:${Math.min(100, (o / x) * 100)}%"></u></div>`;
-    })
-    .join("");
-  ui.innerHTML = `<div class="pins">${SLOTS.map((x) => `<button data-act="slot" data-id="${x.id}" data-pin="${x.id}" aria-pressed="${x.id === slot}">${x.name}</button>`).join("")}</div><div class="sheet garage"><header><h2>機体を組む</h2><b class="money">${yen(save.money)}<small>クレジット</small></b></header><div class="sum4">${bar("装甲", nxt.ap, 10400)}${bar("速度", nxt.speed, 220)}${bar("炉", nxt.en, 1600)}<div class="stat ${nxt.weight > nxt.load ? "over" : ""}"><span>${nxt.weight > nxt.load ? "積載超過" : "積載"}</span><b>${nxt.weight}/${nxt.load}</b><u style="--v:${Math.min(100, (nxt.weight / nxt.load) * 100)}%"></u></div></div><div class="tabs" role="group" aria-label="部位">${SLOTS.map((x) => `<button data-act="slot" data-id="${x.id}" aria-pressed="${x.id === slot}" class="${LISTS[x.id].some((p) => !save.own.includes(p.id) && p.price <= save.money) ? "can" : ""}">${x.name}</button>`).join("")}</div><div class="parts">${list
-    .map((q) => {
-      const o = save.own.includes(q.id),
-        e = q.id === eqId;
-      return `<button data-act="pick" data-id="${q.id}" aria-pressed="${q.id === pick}" class="${e ? "eq" : o ? "own" : save.money >= q.price ? "" : "far"}"><b>${q.name}<small>${ALIAS[q.id] || ""}</small></b><span>${e ? "装備中" : o ? "所持" : yen(q.price)}</span></button>`;
-    })
-    .join(
-      "",
-    )}</div><div class="cmp"><p>${p.desc}</p>${TRAIT[p.id] ? `<p class="trait">${TRAIT[p.id]}</p>` : ""}<div class="facts">${row2}</div></div><div class="row">${same ? '<span class="tag">装備中</span>' : own ? btn("equip", "装備する", "go", `data-id="${p.id}"`) : btn("buy", can ? `${yen(p.price)}で買う` : `あと${yen(p.price - save.money)}`, can ? "go" : "", `data-id="${p.id}" ${can ? "" : "disabled"}`)}${btn(back === "brief" ? "tobrief" : "range", back === "brief" ? "依頼内容へ戻る" : "試し撃ち")}${back === "brief" ? "" : btn("town", "街に戻る")}</div></div>`;
-  const q = ui.querySelector(".parts");
-  if (q) q.scrollTop = keep;
-}
 function sortie() {
   gone = true;
   hush();
@@ -699,11 +579,18 @@ function sortie() {
   R.snow = 1;
   const s = game.spec;
   (["r", "l", "b"] as const).forEach((k, i) => {
-    pad.querySelector(`[data-k=${k}] b`)!.textContent = s.wp[i].short;
+    pad.querySelector(`[data-k=${k}] b`)!.textContent = tr(s.wp[i].short);
   });
   show("play");
   const pl = $("#place");
-  pl.innerHTML = `<i>${OP[mission.id]}</i>${mission.place}<small>${ALIAS[mission.id] || ""}</small>`;
+  mount(
+    [
+      h("i", null, tr(OP[mission.id] ?? "")),
+      tr(mission.place),
+      h("small", null, ALIAS[mission.id]),
+    ],
+    pl,
+  );
   pl.classList.remove("on");
   /* 再描画を確定し、地名のアニメーションを再開する */ pl.getBoundingClientRect();
   pl.classList.add("on");
@@ -743,27 +630,6 @@ let hintKey = "",
   hintT = 0,
   tipT = 0,
   tipNow = "";
-/** 初めて起きた時に一度だけ出す説明 */
-/** 負けた後の一言。敗因が先、無ければ任務ごと */
-const ADVICE: Record<string, string> = {
-  q1: "扇の中へ入らない。見回りは角で立ち止まる。背中へ回れば、刀は音がしない",
-  q2: "灯した管どうしをつなぐように進む。残りの熱が半分を切ったら、次の袋より先に管へ",
-  q3: "列の前に敵がいると、みんな止まる。まず前を空けて、次に後ろ",
-  f3: "橙の矢印が付いた敵が、列を狙っている。戦車と狙撃から先に",
-  m1: "止まって撃ち合わない。撃ちながら横へ動くと、大半は外れる",
-  m2: "車列を先に。護衛は後からでも追いつける",
-  n1: "一つ読み出したら、敵が集まる前に次へ走る",
-  k1: "押し型の下は敵も潰れる。赤い枠が出たら離れて、追ってくる敵を下に置く",
-  k2: "縁で戦わない。留め具は片方ずつ、敵を減らしてから外す",
-  m3: "橙の矢印が付いた敵は、熱源を狙っている。そこから落とす。砕氷車は横か後ろから斬ると崩れる",
-  r1: "炉は脇から撃てる。敵を全部倒す必要はない",
-  r2: "帳簿を三冊取ったら、残りの敵は放って帰投地点へ走る",
-  n2: "柱の影が落ちたら、立ち止まらず横へ",
-  m4: "記録を三つ読んだら、残りの敵は放っておいていい",
-  m5: "張りつくと排熱が来る。斬ったら離れ、白い線が満ちた時にまた入る",
-  f1: "砲を先に潰す。炉が開いたら、斬るのが一番効く",
-  f2: "橙の矢印が付いた敵が、制御核を狙っている。南からの砕氷車は横から崩す",
-};
 const TIPS: Record<string, string> = {
   ram2: "砕氷車は列へ突っこむ。横か後ろから斬って、先に崩す",
   seen: "見られている。扇の外か、建物の陰へ",
@@ -799,10 +665,10 @@ const TIPS: Record<string, string> = {
 };
 /** キーを変えた時は、説明の文字も変わる */
 const tutKey = (i: number) => {
-  const n = (k: string) => keyName(inp.bind[k]);
+  const n = (k: Control) => keyName(inp.bind[k]);
   return (
     [
-      ["up", "left", "down", "right"].map(n).join(" ") + " で移動",
+      directions.map(n).join(" ") + " で移動",
       `${n("dash")}を短く押して緊急回避`,
       `${n("dash")}を押し続けて高速移動。炉が減る`,
       TUT[3].d,
@@ -839,14 +705,15 @@ function guide(g: Game | null) {
       hint.hidden = false;
       hint.dataset.k = "tip";
       hint.classList.add("low");
-      hint.textContent =
+      hint.textContent = tr(
         (tipNow === "fix"
           ? inp.touch
             ? "「リペア」を押す。"
             : inp.pad
               ? "Xを押す。"
               : keyName(inp.bind.fix) + "を押す。"
-          : "") + TIPS[tipNow];
+          : "") + TIPS[tipNow],
+      );
       if (tipNow === "fix" && inp.touch)
         setTimeout(() => pad.querySelector("[data-k=repair]")?.classList.add("call"), 0);
       pad.querySelectorAll(".call").forEach((e) => e.classList.remove("call"));
@@ -859,12 +726,14 @@ function guide(g: Game | null) {
       hintKey = k;
       hint.hidden = false;
       hint.dataset.k = "walk";
-      hint.textContent = inp.touch
-        ? "床や人を軽く叩くと、そこまで歩く"
-        : inp.pad
-          ? "左スティックで歩く。Aで話す"
-          : ["up", "left", "down", "right"].map((k) => keyName(inp.bind[k])).join(" ") +
-            " で歩く。クリックした場所へも歩く";
+      hint.textContent = tr(
+        inp.touch
+          ? "床や人を軽く叩くと、そこまで歩く"
+          : inp.pad
+            ? "左スティックで歩く。Aで話す"
+            : directions.map((k) => keyName(inp.bind[k])).join(" ") +
+              " で歩く。クリックした場所へも歩く",
+      );
     }
     return;
   }
@@ -888,7 +757,7 @@ function guide(g: Game | null) {
         )[s.k]
       : tutKey(save.tut);
   if (s.k === "r" && inp.touch && !save.set.auto) t = "右腕:押している間、撃ち続ける";
-  hint.textContent = t;
+  hint.textContent = tr(t ?? s.d);
   hint.dataset.k = s.k;
   if (inp.touch) pad.querySelector(`[data-k=${s.k}]`)?.classList.add("call");
 }
@@ -933,7 +802,10 @@ function finish() {
         Math.max(0, res.time / mission.par - 1) * 60 -
         (3 - g.p.kits) * 5,
       why = `${odd ? (g.alt!.kind === "sneak" ? "見つかった" : "はぐれた人") + ` -${odd} / ` : ""}被弾 -${Math.round((res.dmg / g.p.max) * 45)} / 時間 -${Math.round(Math.max(0, res.time / mission.par - 1) * 60)} / 修理剤 -${(3 - g.p.kits) * 5}。`,
-      next = `評価点 ${Math.round(pt)}${pt >= 78 ? "" : `</i><i>${pt >= 58 ? "Sは78" : pt >= 34 ? "Aは58" : "Bは34"}点から`}`,
+      next = [
+        `評価点 ${Math.round(pt)}`,
+        ...(pt >= 78 ? [] : [`${pt >= 58 ? "Sは78" : pt >= 34 ? "Aは58" : "Bは34"}点から`]),
+      ],
       rank = pt >= 78 ? "S" : pt >= 58 ? "A" : pt >= 34 ? "B" : "C";
     last = {
       res,
@@ -1019,25 +891,11 @@ function pause(v: boolean) {
 }
 function mode() {
   document.body.classList.toggle("touch", inp.touch);
-  if (screen === "help" || screen === "brief") render();
+  if (screen === "help" || screen === "menu" || (screen === "play" && paused)) render();
 }
 
-const ACT: Record<string, (id: string) => void> = {
-  keys: () => {
-    waitKey = "";
-    show("keys");
-  },
-  key: (id) => {
-    waitKey = id;
-    render();
-  },
-  keydef: () => {
-    save.set.keys = { ...Input.DEF };
-    waitKey = "";
-    applySet();
-    store();
-    render();
-  },
+const ACT = {
+  keys: () => show("keys"),
   quit: () => desk?.quit(),
   full: () => {
     if (desk) {
@@ -1056,20 +914,15 @@ const ACT: Record<string, (id: string) => void> = {
     }, 400);
   },
   ending: () => {
-    if (ENDINGS[mission.id]) play(mission.id as SceneId, () => show("ending"));
+    if (mission.id === "f1" || mission.id === "f2" || mission.id === "f3")
+      play(mission.id, () => show("ending"));
     else show("ending");
   },
-  lang: (id) => {
-    save.set.lang = (id || "ja") as Lang;
-    applySet();
-    store();
-    render();
-  },
-  replay: (id) => {
+  replay: (id: SceneId | "open") => {
     if (id === "open") {
       afterFilm = null;
       show("film");
-    } else play(id as SceneId, () => show("records"));
+    } else play(id, () => show("records"));
   },
   town: () => show("town"),
   film: () => show("film"),
@@ -1090,19 +943,14 @@ const ACT: Record<string, (id: string) => void> = {
   records: () => show("records"),
   title: () => show("title"),
   help: () => {
-    if (screen === "play") {
-      ui.innerHTML = `<div class="sheet mid"><h2>操作</h2>${help()}${btn("unhelp", "戻る", "go")}</div>`;
-      return;
-    }
     back = screen;
     show("help");
   },
-  unhelp: () => render(),
   back: () => show(back === "help" ? "title" : back),
   trial: () => show("trial"),
   again: () => {
     show("town");
-    ui.innerHTML = `<div class="sheet mid"><h2>最初の冬から</h2><p>物語は、最初の依頼まで戻ります。機体、部品、所持金、評価、記録は残ります。</p><p>街の人は、あなたのしたことを覚えていません。</p><div class="row">${btn("lap", "始める", "red")}${btn("town", "やめる")}</div></div>`;
+    mount(h(ConfirmLap, { start: ACT.lap, cancel: ACT.town }), ui);
     inp.active = false;
   },
   lap: () => {
@@ -1121,10 +969,6 @@ const ACT: Record<string, (id: string) => void> = {
     award();
     show("town");
   },
-  reset: () => {
-    ui.querySelector(".menu")!.innerHTML =
-      `<p>進行と機体をすべて消します。</p>${btn("wipe", "消してはじめる", "red")}${btn("title", "やめる")}`;
-  },
   wipe: () => {
     const s = save.set;
     save = fresh();
@@ -1135,57 +979,46 @@ const ACT: Record<string, (id: string) => void> = {
     town.y = MY + 46;
     show("film");
   },
-  brief: (id) => {
-    mission = MISSIONS.find((m) => m.id === id)!;
+  brief: (selected: Mission) => {
+    mission = selected;
     show("brief");
+  },
+  condition: (id: string, checked: boolean) => {
+    save.cond = save.cond.filter((c) => c !== id);
+    if (checked) save.cond.push(id);
+    store();
+    render();
   },
   tobrief: () => show("brief"),
   garage: () => {
     back = screen === "brief" ? "brief" : "town";
     show("garage");
   },
-  pick: (id) => {
+  pick: (id: string) => {
     pick = id;
-    garage();
-    ui.querySelector<HTMLElement>(`.parts [data-id="${id}"]`)?.focus({ preventScroll: true });
+    render();
   },
-  slot: (id) => {
-    slot = id as Slot;
+  slot: (id: Slot) => {
+    slot = id;
     pick = "";
-    const p = ui.querySelector(".parts");
-    if (p) p.scrollTop = 0;
-    garage();
+    render();
   },
-  equip: (id) => {
+  equip: (id: string) => {
     const was = { ...save.lo };
     save.lo[slot] = id;
     town.swap(slot, was, save.lo);
     store();
-    garage();
+    render();
   },
-  buy: (id) => {
-    const p = LISTS[slot].find((x) => x.id === id);
-    if (!p || save.own.includes(id) || save.money < p.price) return;
-    const bt = ui.querySelector<HTMLElement>(`[data-act=buy][data-id=${id}]`);
-    if (bt && !bt.dataset.sure) {
-      ui.querySelectorAll<HTMLElement>("[data-sure]").forEach((e) => {
-        delete e.dataset.sure;
-        e.classList.remove("red");
-        e.textContent = yen(LISTS[slot].find((x) => x.id === e.dataset.id)!.price) + "で買う";
-      });
-      bt.dataset.sure = "1";
-      bt.classList.add("red");
-      bt.textContent = "押して確定";
-      return;
-    }
+  buy: (id: string) => {
     const was = { ...save.lo };
     if (!purchase(save, slot, id)) return;
     town.swap(slot, was, save.lo);
     store();
     snd.play("ok");
-    garage();
+    render();
   },
-  paint: (id) => {
+  paint: (id: string) => {
     save.paint = id;
     store();
     town.paint = coat();
@@ -1219,67 +1052,16 @@ const ACT: Record<string, (id: string) => void> = {
     } else show("town");
   },
 };
-ui.addEventListener("click", (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>("[data-act]");
-  if (!b) return;
-  snd.unlock();
-  snd.play("ui");
-  ACT[b.dataset.act!]?.(b.dataset.id || "");
-});
-ui.addEventListener("change", (e) => {
-  const i = e.target as HTMLInputElement,
-    cd = i.dataset.cond;
-  if (cd) {
-    save.cond = save.cond.filter((c) => c !== cd);
-    if (i.checked) save.cond.push(cd);
-    store();
-    $("#pay").textContent = $("#pay2").textContent = yen(payOf(mission));
-    return;
-  }
-  const k = i.dataset.set;
-  if (k !== "auto" && k !== "calm" && k !== "easy" && k !== "lite" && k !== "vibe" && k !== "mute")
-    return;
-  save.set[k] = i.checked;
-  applySet();
-  store();
-  if (k === "mute") snd.mute(i.checked);
-  if (game) {
-    game.autoFire = save.set.auto;
-    game.calm = save.set.calm;
-  }
-});
-// 割り当て待ちの間は、押されたキーをそのまま受け取る。使用中のキーとは入れ替える
-addEventListener(
-  "keydown",
+ui.addEventListener(
+  "click",
   (e) => {
-    if (!waitKey || screen !== "keys") return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    if (e.code !== "Escape" && !["KeyP", "KeyM", "Enter", "F5", "F11", "F12"].includes(e.code)) {
-      const k = { ...inp.bind },
-        o = Object.keys(k).find((a) => k[a] === e.code);
-      if (o) k[o] = k[waitKey];
-      k[waitKey] = e.code;
-      save.set.keys = k;
-      applySet();
-      store();
-      snd.play("ok");
+    if (e.target instanceof Element && e.target.closest("button")) {
+      snd.unlock();
+      snd.play("ui");
     }
-    waitKey = "";
-    render();
   },
   true,
 );
-ui.addEventListener("input", (e) => {
-  const i = e.target as HTMLInputElement,
-    k = i.dataset.vol as "bgm" | "sfx" | undefined;
-  if (!k) return;
-  save.set[k] = +i.value;
-  (i.nextElementSibling as HTMLElement).textContent = i.value;
-  applySet();
-  store();
-  if (k === "sfx") snd.play("rifle");
-});
 // コントローラーでの画面操作。向いた方向で一番近いものへ移る
 const items = () =>
   [...ui.querySelectorAll<HTMLElement>("button:not(:disabled),input,summary")].filter(
@@ -1354,23 +1136,24 @@ addEventListener("pointerdown", () => snd.unlock(), true);
 addEventListener("keydown", () => snd.unlock(), true);
 actEl.addEventListener("click", () => {
   snd.unlock();
-  ACT.use("");
+  ACT.use();
 });
-sayEl.addEventListener("click", () => ACT.use(""));
+sayEl.addEventListener("click", () => ACT.use());
 quick.addEventListener("click", (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLElement>("[data-act]");
+  const b = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-act]") : null;
   if (!b || screen !== "town") return;
   snd.unlock();
   snd.play("ui");
-  ACT[b.dataset.act!]("");
+  const action = b.dataset["act"];
+  if (action === "base" || action === "garage" || action === "menu") ACT[action]();
 });
 inp.onUse = () => {
-  if (screen === "town") ACT.use("");
+  if (screen === "town") ACT.use();
 };
 inp.onTap = (x, y) => {
   if (screen !== "town") return;
   if (talk) {
-    ACT.use("");
+    ACT.use();
     return;
   }
   const kx = x / hud.k,
@@ -1400,7 +1183,7 @@ function nextToast() {
   toastOn = !!n;
   toastEl.hidden = !n;
   if (!n) return;
-  toastEl.innerHTML = `<small>実績</small><b>${n}</b>`;
+  mount([h("small", null, tr("実績")), h("b", null, tr(n))], toastEl);
   snd.play("ok");
   setTimeout(() => {
     toastEl.hidden = true;
@@ -1442,14 +1225,14 @@ function skip() {
     scene = null;
     R.veil = true;
     afterFilm = null;
-    $("#film").innerHTML = "";
+    mount(null, $("#film"));
     $("#film").style.background = "";
     if (f) f();
     else show("town");
   } else if (screen === "film") {
     film = null;
     mission = MISSIONS[0];
-    $("#film").innerHTML = "";
+    mount(null, $("#film"));
     if (save.done.length) show("town");
     else sortie();
   } else if (screen === "launch") {
@@ -1496,8 +1279,9 @@ addEventListener("keydown", (e) => {
     ["base", "brief", "garage", "records", "help", "menu", "hatch", "keys"].includes(screen)
   ) {
     e.preventDefault();
-    const q = ui.querySelector<HTMLElement>("[data-act=back],[data-act=tobrief]");
-    if (q) q.click();
+    if (screen === "help") ACT.back();
+    else if (screen === "keys") ACT.menu();
+    else if (screen === "garage" && back === "brief") ACT.tobrief();
     else show(screen === "brief" ? "base" : "town");
     return;
   }
@@ -1746,14 +1530,15 @@ function labels(t: number) {
   actEl.hidden = !(screen === "town" && n && !talk && inp.touch);
   if (n && actEl.dataset.k !== n.id + heard(n.id)) {
     actEl.dataset.k = n.id + heard(n.id);
-    actEl.textContent =
+    actEl.textContent = tr(
       n.id === "mech"
         ? "乗る"
         : n.id === "bench" && heard("bench")
           ? "組む"
           : n.id === "board"
             ? "読む"
-            : "話す";
+            : "話す",
+    );
   }
   if (screen !== "town") {
     if (swept) {
@@ -2071,8 +1856,21 @@ async function start(d?: { save?: unknown }) {
   try {
     R = new Renderer(view);
   } catch (e) {
-    ui.innerHTML =
-      '<div class="sheet mid"><h2>描画を始められません</h2><p>このブラウザでは WebGL2 が使えないようです。別のブラウザか、別の端末でお試しください。</p></div>';
+    mount(
+      h(
+        "div",
+        { class: "sheet mid" },
+        h("h2", null, tr("描画を始められません")),
+        h(
+          "p",
+          null,
+          tr(
+            "このブラウザでは WebGL2 が使えないようです。別のブラウザか、別の端末でお試しください。",
+          ),
+        ),
+      ),
+      ui,
+    );
     console.error(e);
     return;
   }
@@ -2126,7 +1924,7 @@ hot?.snapshot?.(() => ({ save }));
 function boot(data?: { save?: unknown }) {
   start(data).catch((error) => {
     console.error(error);
-    ui.textContent = "ゲームを起動できませんでした。";
+    ui.textContent = tr("ゲームを起動できませんでした。");
   });
 }
 if (hot?.ready) hot.ready(boot);

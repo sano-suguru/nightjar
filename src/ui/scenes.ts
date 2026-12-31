@@ -1,3 +1,4 @@
+import { caption } from "./captions";
 // 途中と結末の映像。ゲーム内の描画だけで作り、いつでも飛ばせる
 import { tr } from "../i18n/i18n";
 import type { Renderer } from "../render/gl";
@@ -138,7 +139,6 @@ export class Scene {
     private paint: [C, C],
     flags: string[],
   ) {
-    el.innerHTML = "";
     this.world = new World(id === "owl" ? 53 : 48, "tower");
     this.world.tanks = [];
     this.world.b = this.world.b.filter(
@@ -1081,17 +1081,7 @@ export class Scene {
       str = tx ? tr(tx[2]) : "";
     if (str !== this.text) {
       this.text = str;
-      if (str)
-        this.el.innerHTML = `<p>${str
-          .split("<br>")
-          .map((l) =>
-            l
-              .split("|")
-              .map((w) => `<span>${w}</span>`)
-              .join(""),
-          )
-          .join("<br>")}</p>`;
-      else this.el.firstElementChild?.classList.add("off");
+      caption(this.el, str);
     }
     r.offX = r.offY = r.speed = r.hurt = 0;
     r.cuts = [];

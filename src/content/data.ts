@@ -1,6 +1,6 @@
 // 機体パーツ・依頼・物語のデータ
 export type Slot = "body" | "legs" | "right" | "left" | "back" | "gen";
-export interface Body {
+interface Body {
   id: string;
   name: string;
   desc: string;
@@ -10,7 +10,7 @@ export interface Body {
   poise: number;
   vis: number;
 }
-export interface Legs {
+interface Legs {
   id: string;
   name: string;
   desc: string;
@@ -22,7 +22,7 @@ export interface Legs {
   dash: number;
   vis: "biped" | "hopper" | "quad" | "tank";
 }
-export interface Gen {
+interface Gen {
   id: string;
   name: string;
   desc: string;
@@ -61,7 +61,7 @@ export interface Loadout {
   gen: string;
 }
 
-export const BODIES: Body[] = [
+const BODIES: Body[] = [
   {
     id: "kagami",
     name: "カガミ",
@@ -103,7 +103,7 @@ export const BODIES: Body[] = [
     vis: 2,
   },
 ];
-export const LEGS: Legs[] = [
+const LEGS: Legs[] = [
   {
     id: "futa",
     name: "フタアシ",
@@ -165,7 +165,7 @@ export const LEGS: Legs[] = [
     vis: "biped",
   },
 ];
-export const GENS: Gen[] = [
+const GENS: Gen[] = [
   {
     id: "ro1",
     name: "七号炉",

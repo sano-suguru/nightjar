@@ -1,4 +1,23 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+
+async function pauseBackground(page: Page) {
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
+}
+
+async function continueGame(page: Page) {
+  await pauseBackground(page);
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("kaiiki-save-1"))
+      localStorage.setItem(
+        "kaiiki-save-1",
+        JSON.stringify({ done: ["m1"], own: [], lo: {}, money: 60000 }),
+      );
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "続きから" }).press("Enter");
+}
 
 test.beforeEach(async ({ page }) => {
   // 外部フォントを取得できない環境でも遊べることを確認する。
@@ -26,9 +45,7 @@ test("初回起動から戦闘を開始し、一時停止して再開できる",
 
 test("言語設定を保存し、再読み込み後も使える", async ({ page }) => {
   // 言語設定は DOM と保存データを検証する。背景の WebGL 描画は進めない。
-  const now = Date.now();
-  await page.clock.install({ time: now });
-  await page.clock.pauseAt(now + 1000);
+  await pauseBackground(page);
   await page.goto("/");
   await page.getByRole("button", { name: "English" }).press("Enter");
   await expect(page.getByRole("button", { name: "Begin" })).toBeVisible();
@@ -36,4 +53,89 @@ test("言語設定を保存し、再読み込み後も使える", async ({ page 
   await expect(page.getByRole("heading", { name: "NIGHTJAR" })).toBeVisible();
   await page.getByRole("button", { name: "简体中文" }).press("Enter");
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-Hans");
+});
+
+test("設定を操作してもフォーカスが残り、再起動時も音量と軽量描画が保存される", async ({ page }) => {
+  await pauseBackground(page);
+  await page.goto("/");
+  const help = page.getByRole("button", { name: "操作", exact: true });
+  await help.press("Enter");
+  const volume = page.getByRole("slider", { name: /効果音/ });
+  await volume.press("ArrowLeft");
+  await expect(volume).toHaveValue("7");
+  await expect(volume).toBeFocused();
+  const lite = page.getByRole("checkbox", { name: "描画を軽くする" });
+  await lite.press("Space");
+  await expect(lite).toBeChecked();
+  await expect(lite).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(help).toBeVisible();
+  await page.reload();
+  await help.press("Enter");
+  await expect(volume).toHaveValue("7");
+  await expect(lite).toBeChecked();
+});
+
+test("割り当て済みキーは入れ替え、Escape で再割り当てだけを取り消せる", async ({ page }) => {
+  const keys = async () => {
+    await page.getByRole("button", { name: "設定を開く" }).press("Enter");
+    await page.getByRole("button", { name: "キーを変える" }).press("Enter");
+  };
+  await continueGame(page);
+  await keys();
+  const up = page.getByRole("button", { name: /上へ/ });
+  const left = page.getByRole("button", { name: /左へ/ });
+  await up.press("Enter");
+  await expect(up).toContainText("キーを押す");
+  await page.keyboard.press("a");
+  await expect(up).toContainText("A");
+  await expect(left).toContainText("W");
+  await up.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(up).toContainText("A");
+  await page.reload();
+  await page.getByRole("button", { name: "続きから" }).press("Enter");
+  await keys();
+  await expect(left).toContainText("W");
+  await page.getByRole("button", { name: "元に戻す" }).press("Enter");
+  await expect(up).toContainText("W");
+});
+
+test("部品ごとに購入確認を行い、支払いと装備を保存する", async ({ page }) => {
+  await continueGame(page);
+  const garage = page.getByRole("button", { name: "機体", exact: true });
+  await garage.press("Enter");
+  const machineGun = page.getByRole("button", { name: /砕氷機関砲/ });
+  await machineGun.press("Enter");
+  await page.getByRole("button", { name: "26,000で買う" }).press("Enter");
+  const confirm = page.getByRole("button", { name: "押して確定" });
+  await expect(confirm).toBeVisible();
+  await page.getByRole("button", { name: /解体散弾砲/ }).press("Enter");
+  await expect(confirm).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "34,000で買う" })).toBeVisible();
+  await machineGun.press("Enter");
+  await page.getByRole("button", { name: "26,000で買う" }).press("Enter");
+  await confirm.press("Enter");
+  await expect(machineGun).toContainText("装備中");
+  await page.reload();
+  await page.getByRole("button", { name: "続きから" }).press("Enter");
+  await garage.press("Enter");
+  await expect(machineGun).toContainText("装備中");
+  await expect(page.locator(".money")).toContainText("34,000");
+});
+
+test("再受注の条件を変えると報酬が更新され、整備から戻っても引き継がれる", async ({ page }) => {
+  await continueGame(page);
+  await page.getByRole("button", { name: "依頼", exact: true }).press("Enter");
+  await page.getByRole("button", { name: /配管区の無人機/ }).press("Enter");
+  const pay = page.locator(".big b");
+  await expect(pay).toHaveText("20,800");
+  await page.locator("details.cond summary").press("Enter");
+  const cold = page.getByRole("checkbox", { name: /ディープフリーズ/ });
+  await cold.press("Space");
+  await expect(pay).toHaveText("40,560");
+  await page.getByRole("button", { name: "機体を組む" }).press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(cold).toBeChecked();
+  await expect(pay).toHaveText("40,560");
 });
