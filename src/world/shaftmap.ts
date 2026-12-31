@@ -2,6 +2,7 @@ import { itemAt } from "../core/collections";
 import type { UV } from "../render/gl";
 // 大竪坑の地形。橋・街・壁の位置はすべて手で決め、乱数は肌の凹凸だけに使う
 import type { Renderer } from "../render/gl";
+type ShaftRenderer = Pick<Renderer, "box" | "glyph" | "l" | "s" | "far" | "mid">;
 export interface Rect {
   x0: number;
   y0: number;
@@ -237,7 +238,7 @@ export function atlas() {
 }
 
 const G = (t: number, c = 1): [number, number, number] => [t * c, t * 1.01 * c, t * 1.05 * c];
-export function far(r: Renderer) {
+export function far(r: ShaftRenderer) {
   const b = r.far,
     q = rng(821);
   b.n = 0;
@@ -432,15 +433,17 @@ export const BRIDGES: [number, number, number, number, number][] = [
 ];
 
 /** 座標をずらして描く */
-export function shifted(r: Renderer): Renderer {
-  const o = Object.create(r) as Renderer;
-  o.box = (b, x, y, ...a) => r.box(b, x + OX, y + OY, ...a);
-  o.glyph = (u, x, y, ...a) => r.glyph(u, x + OX, y + OY, ...a);
-  o.l = (x, y, ...a) => r.l(x + OX, y + OY, ...a);
-  o.s = (k, x, y, ...a) => r.s(k, x + OX, y + OY, ...a);
-  return o;
+export function shifted(r: Renderer): ShaftRenderer {
+  return {
+    mid: r.mid,
+    far: r.far,
+    box: (b, x, y, ...a) => r.box(b, x + OX, y + OY, ...a),
+    glyph: (u, x, y, ...a) => r.glyph(u, x + OX, y + OY, ...a),
+    l: (x, y, ...a) => r.l(x + OX, y + OY, ...a),
+    s: (k, x, y, ...a) => r.s(k, x + OX, y + OY, ...a),
+  };
 }
-export function paint(r: Renderer, uv: AtlasUV) {
+export function paint(r: ShaftRenderer, uv: AtlasUV) {
   const P: [number, number, number] = [0.74, 0.78, 0.79];
   r.glyph(false, 60, -3110, 0.3, 520, 173, uv.number821, ...P, 0, 0, 0.42);
   r.glyph(false, 0, -1812, 0.3, 120, 120, uv.north, ...P, 0, 0, 0.4);
@@ -452,7 +455,7 @@ export function paint(r: Renderer, uv: AtlasUV) {
 }
 /** 建設機。こちらには関心を持たない */
 export function builder(
-  r: Renderer,
+  r: ShaftRenderer,
   x: number,
   y: number,
   z: number,
@@ -542,7 +545,12 @@ export function builder(
   );
 }
 /** 床板を置いて進む門型の部分 */
-export function gantry(r: Renderer, y: number, t: number, hold: { x: number; w: number } | null) {
+export function gantry(
+  r: ShaftRenderer,
+  y: number,
+  t: number,
+  hold: { x: number; w: number } | null,
+) {
   const b = (
     x: number,
     yy: number,

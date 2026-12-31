@@ -107,9 +107,9 @@ describe("実績と多言語", () => {
     heard: [],
   };
   it("いずれかの周で達成した実績を二重付与しない", () => {
-    const unlocked = earnedAchievements(c, ["NJ_FIRST"]).map((a) => a.id);
-    expect(unlocked).toEqual(["NJ_SKY", "NJ_LIGHT", "NJ_BOTH", "NJ_S"]);
-    expect(earnedAchievements(c, ["NJ_FIRST", ...unlocked])).toEqual([]);
+    const earned = earnedAchievements(c, ["NJ_FIRST"]).map((a) => a.id);
+    expect(earned).toEqual(["NJ_SKY", "NJ_LIGHT", "NJ_BOTH", "NJ_S"]);
+    expect(earnedAchievements(c, ["NJ_FIRST", ...earned])).toEqual([]);
   });
   it("被弾1000以下の実績は軽減なしの勝利でのみ達成", () => {
     const run = { id: "m1", win: true, dmg: 1000, time: 22, kits: 3, press: 0, easy: false };
@@ -129,24 +129,21 @@ describe("実績と多言語", () => {
       .slice(1);
     expect(new Set(ACH.map((a) => a.id)).size).toBe(ACH.length);
     expect(csv).toHaveLength(ACH.length);
-    for (const a of ACH) {
+    const missing = ACH.filter((a) => {
       const row = [a.id, a.name, a.text].map((s) => '"' + s.replaceAll('"', '""') + '"').join(",");
-      expect(
-        csv.some((r) => r.startsWith(row + ",")),
-        a.id,
-      ).toBe(true);
-    }
+      return !csv.some((line) => line.startsWith(row + ","));
+    });
+    expect(missing).toEqual([]);
   });
   it("任務、部品、実績に英語と簡体字の訳がある", () => {
-    for (const text of [
+    const texts = [
       ...MISSIONS.map((m) => m.title),
       ...Object.values(LISTS)
         .flat()
         .map((p) => p.name),
       ...ACH.flatMap((a) => [a.name, a.text]),
-    ]) {
-      expect(EN[text] ?? PINYIN[text], text).toBeTruthy();
-      expect(ZH[text] ?? HANZI[text], text).toBeTruthy();
-    }
+    ];
+    expect(texts.filter((text) => !(EN[text] ?? PINYIN[text]))).toEqual([]);
+    expect(texts.filter((text) => !(ZH[text] ?? HANZI[text]))).toEqual([]);
   });
 });

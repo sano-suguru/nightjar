@@ -1,4 +1,10 @@
 import { DEFAULT_KEYS, KEYS } from "./keys";
+const deadZone = (x = 0, y = 0): [number, number] => {
+  const l = Math.hypot(x, y);
+  if (l < 0.2) return [0, 0];
+  const k = Math.min(1, (l - 0.2) / 0.75) / l;
+  return [x * k, y * k];
+};
 export class Input {
   mx = 0;
   my = 0;
@@ -76,16 +82,10 @@ export class Input {
       }
       return;
     }
-    const dz = (x = 0, y = 0): [number, number] => {
-        const l = Math.hypot(x, y);
-        if (l < 0.2) return [0, 0];
-        const k = Math.min(1, (l - 0.2) / 0.75) / l;
-        return [x * k, y * k];
-      },
-      b = g.buttons.map((q) => q.pressed || q.value > 0.4),
+    const b = g.buttons.map((q) => q.pressed || q.value > 0.4),
       hit = (i: number) => b[i] && !this.was[i];
-    [this.gx, this.gy] = dz(g.axes[0], g.axes[1]);
-    [this.rx, this.ry] = dz(g.axes[2], g.axes[3]);
+    [this.gx, this.gy] = deadZone(g.axes[0], g.axes[1]);
+    [this.rx, this.ry] = deadZone(g.axes[2], g.axes[3]);
     if (!this.pad && (b.some(Boolean) || this.gx || this.gy || this.rx || this.ry)) {
       this.pad = true;
       if (this.touch) this.touch = false;

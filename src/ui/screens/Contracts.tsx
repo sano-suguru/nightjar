@@ -37,7 +37,7 @@ export function Board({
   records,
   town,
 }: BoardProps) {
-  const missions = MISSIONS.filter((m) => unlocked(m, save.done, demo)).sort(
+  const missions = MISSIONS.filter((m) => unlocked(m, save.done, demo)).toSorted(
     (a, b) => Number(save.done.includes(a.id)) - Number(save.done.includes(b.id)),
   );
   const buttons = (

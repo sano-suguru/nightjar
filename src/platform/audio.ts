@@ -176,11 +176,15 @@ export class Sound {
       this.ctx = null;
     }
   }
+  private get context() {
+    if (!this.ctx) throw new Error("音声の初期化が必要です");
+    return this.ctx;
+  }
   private async get(name: string) {
     if (this.buf[name]) return this.buf[name];
     const r = await fetch(`snd/${name}.mp3`);
     if (!r.ok) throw new Error(name);
-    const b = await this.ctx!.decodeAudioData(await r.arrayBuffer());
+    const b = await this.context.decodeAudioData(await r.arrayBuffer());
     return (this.buf[name] = b);
   }
   /** 先に短い音、次に環境音、曲は使う直前に読む */
@@ -207,7 +211,7 @@ export class Sound {
     ] as const)
       try {
         const b = await this.get(n),
-          c = this.ctx!,
+          c = this.context,
           s = c.createBufferSource(),
           g = c.createGain();
         s.buffer = b;
@@ -299,12 +303,12 @@ export class Sound {
     const k = s + (n > 1 ? Math.floor(Math.random() * n) : 0),
       b = this.buf[k];
     if (!b) return false;
-    const c = this.ctx!,
+    const c = this.context,
       src = c.createBufferSource(),
       g = c.createGain();
     src.buffer = b;
     src.playbackRate.value = 0.94 + Math.random() * 0.12;
-    g.gain.value = (VOL[s] ?? 0.5) * v;
+    g.gain.value = VOL[s] * v;
     if (pan) {
       const p = c.createStereoPanner();
       p.pan.value = Math.max(-0.7, Math.min(0.7, pan));
@@ -335,7 +339,7 @@ export class Sound {
     type: BiquadFilterType = "lowpass",
     q = 0.8,
   ) {
-    const c = this.ctx!,
+    const c = this.context,
       s = c.createBufferSource();
     s.buffer = this.nz;
     const b = c.createBiquadFilter();
@@ -360,7 +364,7 @@ export class Sound {
     to: AudioNode = this.busS,
     at = 0.002,
   ) {
-    const c = this.ctx!,
+    const c = this.context,
       s = c.createOscillator();
     s.type = type;
     s.frequency.setValueAtTime(f0, t);
@@ -545,7 +549,7 @@ export class Sound {
     }
   }
   private lp(t: number, f: number, d: number) {
-    const b = this.ctx!.createBiquadFilter();
+    const b = this.context.createBiquadFilter();
     b.type = "lowpass";
     b.frequency.setValueAtTime(f, t);
     b.frequency.linearRampToValueAtTime(f * 0.5, t + d);

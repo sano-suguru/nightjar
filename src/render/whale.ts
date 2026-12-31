@@ -268,25 +268,25 @@ const joint = (o: Seg, w: number, d: number) => {
   o.b(-L / 2 - 4, 0, -d + 50, 12, w * 0.7, d - 90, OR, 3, 0.45);
 };
 /** 殻。真ん中の一段高い背が歩ける所、両脇は低い肩 */
-function hull(o: Seg, d: number, k: number, bay: boolean) {
+function hull(o: Seg, d: number, k: number, hasBay: boolean) {
   const w = o.w,
     L = o.L - 30,
     D = Math.min(SIDE * 2, w * 0.74);
-  if (!bay) {
+  if (!hasBay) {
     o.b(0, 0, -54, L, D, 54, G(k * 1.2), 1);
     o.b(0, 0, -122, L - 6, w * 0.97, 70, G(k * 0.86), 1);
     o.b(0, 0, -d, L, w, d - 120, G(k * 0.66), 1);
   }
   for (const s of [-1, 1]) {
     for (let j = 0; j < 5; j++) {
-      if (!bay)
+      if (!hasBay)
         o.b(((j - 2) * L) / 5, s * (w * 0.5 + 3), -d * 0.62, L / 7, 8, d * 0.3, G(k * 0.5), 3);
-      if (!bay) o.b(((j - 2) * L) / 5, s * (w * 0.5 + 8), -d * 0.5, 12, 3, 9, OR, 3, 0.9);
+      if (!hasBay) o.b(((j - 2) * L) / 5, s * (w * 0.5 + 8), -d * 0.5, 12, 3, 9, OR, 3, 0.9);
     }
     for (let j = 0; j < 4; j++)
       o.b(((j - 1.5) * L) / 4, s * (D / 2 - 9), 0, 18, 5, 2.4, OR, 3, 0.85);
     o.b(0, s * (D / 2 - 2), 0, L, 3, 5, G(0.22), 3);
-    if (!bay) {
+    if (!hasBay) {
       o.b(0, s * (D / 2 + 16), -52, L, 14, 14, G(0.5, 0.06), 0);
       o.b(0, s * (D / 2 + 36), -52, L * 0.9, 9, 9, G(0.34), 0);
     }

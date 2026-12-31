@@ -98,6 +98,13 @@ const PITS: Record<MapKind, [number, number, number, number, number, number][]> 
 /** 倒れていく建物の一段。足元の縁を軸に、輪切りにして回す */
 const TOPT = 1.35,
   slices = 6;
+const shaftRect = (q: Rect): Rect => ({
+  x0: q.x0 + S.OX,
+  y0: q.y0 + S.OY,
+  x1: q.x1 + S.OX,
+  y1: q.y1 + S.OY,
+});
+const rect = (x0: number, y0: number, x1: number, y1: number) => ({ x0, y0, x1, y1 });
 export class World {
   b: Building[] = [];
   vents: Vent[] = [];
@@ -172,7 +179,7 @@ export class World {
     for (let i = 0; i < 5; i++)
       for (let j = 0; j < 5; j++) {
         const q = { x0: lo(i), y0: lo(j), x1: hi(i), y1: hi(j) },
-          p = pits.find((p) => p.x0 < q.x1 && p.x1 > q.x0 && p.y0 < q.y1 && p.y1 > q.y0);
+          p = pits.find((pit) => pit.x0 < q.x1 && pit.x1 > q.x0 && pit.y0 < q.y1 && pit.y1 > q.y0);
         if (!p) {
           this.decks.push(q);
           continue;
@@ -337,13 +344,7 @@ export class World {
     this.buildNav();
   }
   private shaft(R: Rng) {
-    const m = (q: Rect): Rect => ({
-      x0: q.x0 + S.OX,
-      y0: q.y0 + S.OY,
-      x1: q.x1 + S.OX,
-      y1: q.y1 + S.OY,
-    });
-    this.decks = S.DECKS.map(m);
+    this.decks = S.DECKS.map(shaftRect);
     const add = (q: Rect, h: number, hp: number, prop: number) => {
       const w = q.x1 - q.x0,
         d = q.y1 - q.y0;
@@ -365,10 +366,15 @@ export class World {
     };
     for (const s of S.SOLIDS)
       if (s !== S.GATE)
-        add(m(s), s.h, s.brk ? 380 + ((s.x1 - s.x0) * (s.y1 - s.y0)) / 60 : 1e9, s.brk ? 0 : 8);
-    for (const [x, y, w, d, h] of S.CRATES) add(m(S.R(x, y, w, d)), h, 60, 1);
+        add(
+          shaftRect(s),
+          s.h,
+          s.brk ? 380 + ((s.x1 - s.x0) * (s.y1 - s.y0)) / 60 : 1e9,
+          s.brk ? 0 : 8,
+        );
+    for (const [x, y, w, d, h] of S.CRATES) add(shaftRect(S.R(x, y, w, d)), h, 60, 1);
     for (const s of S.SHOPS)
-      add(m(S.R(-430 + s.w / 2 - 12, s.y + 6, s.w * 0.62, s.d * 0.66)), s.h + 34, 1e8, 9);
+      add(shaftRect(S.R(-430 + s.w / 2 - 12, s.y + 6, s.w * 0.62, s.d * 0.66)), s.h + 34, 1e8, 9);
     this.tanks = S.TANKS.map(([x, y]) => ({ x: x + S.OX, y: y + S.OY, hp: 60, t: -1 }));
     this.beams = [
       [S.OX, S.OY - 9140, 170, 1],
@@ -389,23 +395,22 @@ export class World {
   press: { x: number; y: number; s: number; per: number; t: number; z: number }[] = [];
   run = 0;
   private mill(R: Rng) {
-    const q = (x0: number, y0: number, x1: number, y1: number) => ({ x0, y0, x1, y1 });
     this.rooms = [
-      q(960, 2000, 1440, 2360),
-      q(640, 1240, 1760, 1920),
-      q(120, 1160, 560, 1960),
-      q(1840, 1160, 2280, 1960),
-      q(560, 320, 1840, 1080),
-      q(1120, 1920, 1280, 2000),
-      q(560, 1480, 640, 1640),
-      q(1760, 1480, 1840, 1640),
-      q(1120, 1080, 1280, 1240),
-      q(240, 760, 400, 1160),
-      q(240, 640, 560, 760),
-      q(2000, 760, 2160, 1160),
-      q(1840, 640, 2160, 760),
+      rect(960, 2000, 1440, 2360),
+      rect(640, 1240, 1760, 1920),
+      rect(120, 1160, 560, 1960),
+      rect(1840, 1160, 2280, 1960),
+      rect(560, 320, 1840, 1080),
+      rect(1120, 1920, 1280, 2000),
+      rect(560, 1480, 640, 1640),
+      rect(1760, 1480, 1840, 1640),
+      rect(1120, 1080, 1280, 1240),
+      rect(240, 760, 400, 1160),
+      rect(240, 640, 560, 760),
+      rect(2000, 760, 2160, 1160),
+      rect(1840, 640, 2160, 760),
     ];
-    this.decks = [q(0, 0, 2400, 2400)];
+    this.decks = [rect(0, 0, 2400, 2400)];
     this.start = [1200, 2250];
     const N = 60,
       g = new Uint8Array(N * N);
@@ -491,10 +496,10 @@ export class World {
       add(x, y, 15 + R() * 6, 11 + R() * 4, 7 + R() * 4, 40, 1, 0.5 + R() * 0.16);
     }
     this.belts = [
-      { ...q(640, 1520, 1760, 1600), vx: 1, vy: 0, z: 0 },
-      { ...q(1160, 320, 1240, 1080), vx: 0, vy: 1, z: 0 },
-      { ...q(400, 1160, 470, 1960), vx: 0, vy: -1, z: 1 },
-      { ...q(1930, 1160, 2000, 1960), vx: 0, vy: -1, z: 2 },
+      { ...rect(640, 1520, 1760, 1600), vx: 1, vy: 0, z: 0 },
+      { ...rect(1160, 320, 1240, 1080), vx: 0, vy: 1, z: 0 },
+      { ...rect(400, 1160, 470, 1960), vx: 0, vy: -1, z: 1 },
+      { ...rect(1930, 1160, 2000, 1960), vx: 0, vy: -1, z: 2 },
     ];
     (
       [
@@ -541,16 +546,15 @@ export class World {
   alcove: [number, number][] = [];
   vats: { x: number; y: number; n: number; on: boolean }[] = [];
   private belly(R: Rng) {
-    const q = (x0: number, y0: number, x1: number, y1: number) => ({ x0, y0, x1, y1 });
     this.alcove = [
       [755, 1760],
       [1645, 1210],
       [755, 660],
     ];
-    this.decks = [{ ...q(0, 0, 2400, 2400), own: true }];
+    this.decks = [{ ...rect(0, 0, 2400, 2400), own: true }];
     this.start = [1330, 2190];
     this.run = 1;
-    this.belts = [{ ...q(1166, 260, 1234, 2300), vx: 0, vy: -1, z: 0 }];
+    this.belts = [{ ...rect(1166, 260, 1234, 2300), vx: 0, vy: -1, z: 0 }];
     const wall = (x0: number, y0: number, x1: number, y1: number) =>
       this.b.push({
         x: (x0 + x1) / 2,
@@ -573,7 +577,7 @@ export class World {
       let y = 270;
       for (const [, ay] of this.alcove
         .filter((a) => (a[0] > 1200 ? 1 : 0) === s)
-        .sort((a, b) => a[1] - b[1])) {
+        .toSorted((a, b) => a[1] - b[1])) {
         wall(s ? 1540 : 0, y, s ? 2400 : 860, ay - 85);
         wall(s ? 1720 : 0, ay - 85, s ? 2400 : 680, ay + 85);
         y = ay + 85;
@@ -1463,9 +1467,8 @@ export class World {
   holes = 0;
   lit = true;
   quiet: [number, number, number] = [0, 0, 0];
-  private toppled(r: Renderer, b: Building) {
-    const q = b.top!,
-      k = Math.min(1, q.t / TOPT),
+  private toppled(r: Renderer, b: Building, q: NonNullable<Building["top"]>) {
+    const k = Math.min(1, q.t / TOPT),
       th = (Math.PI / 2) * k ** 2.6,
       c = Math.cos(th),
       s = Math.sin(th),
@@ -1757,7 +1760,7 @@ export class World {
         continue;
       }
       if (b.top && b.dead) {
-        this.toppled(r, b);
+        this.toppled(r, b, b.top);
         if (b.top.t < TOPT) continue;
       }
       if (b.dead) {

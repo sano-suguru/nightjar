@@ -119,6 +119,38 @@ function tower(
         );
     }
 }
+const fallingSnow = (r: Renderer, x: number, y: number, f: number) => {
+  const S: [number, number, number, number, number, number][] = [
+    [0, -5, 30, 10, 7, 2.4],
+    [-13, 0, 33, 8, 9, 2.2],
+    [19, 1, 41, 14, 12, 2.6],
+    [0, 1, 35, 6, 6, 1.8],
+    [6, -10, 40, 9, 8, 1.8],
+  ];
+  S.forEach(([a, b, h, sx, sy, sz], i) => {
+    const q = cl(f - i * 0.14) * 1.5,
+      z = h - 6 - q * q * 50;
+    if (z > 0) r.addBox(x + a * (1 + q * 0.7), y + b, z, sx, sy, sz, q, 0.25, 0.8, 0.82, 0.86, 3);
+    else if (f < 2.4)
+      r.addSpr(
+        0,
+        x + a * 1.8,
+        y + b + 6,
+        4,
+        10 + f * 9,
+        10 + f * 9,
+        i,
+        0.8,
+        0.82,
+        0.86,
+        0.35 * cl(2.4 - f),
+        i * 0.17,
+      );
+  });
+};
+function liftArm(u: number, i: number) {
+  return cl((u - 3 - i * 0.2) / 0.6) * 1.1;
+}
 export class Scene {
   t = 0;
   px = PX;
@@ -347,36 +379,6 @@ export class Scene {
   }
   // ---- 途中: 雪の広場で二番機が待っている
   private owl(): Shot[] {
-    const snow = (r: Renderer, x: number, y: number, f: number) => {
-      const S: [number, number, number, number, number, number][] = [
-        [0, -5, 30, 10, 7, 2.4],
-        [-13, 0, 33, 8, 9, 2.2],
-        [19, 1, 41, 14, 12, 2.6],
-        [0, 1, 35, 6, 6, 1.8],
-        [6, -10, 40, 9, 8, 1.8],
-      ];
-      S.forEach(([a, b, h, sx, sy, sz], i) => {
-        const q = cl(f - i * 0.14) * 1.5,
-          z = h - 6 - q * q * 50;
-        if (z > 0)
-          r.addBox(x + a * (1 + q * 0.7), y + b, z, sx, sy, sz, q, 0.25, 0.8, 0.82, 0.86, 3);
-        else if (f < 2.4)
-          r.addSpr(
-            0,
-            x + a * 1.8,
-            y + b + 6,
-            4,
-            10 + f * 9,
-            10 + f * 9,
-            i,
-            0.8,
-            0.82,
-            0.86,
-            0.35 * cl(2.4 - f),
-            i * 0.17,
-          );
-      });
-    };
     return [
       {
         d: 8,
@@ -387,7 +389,7 @@ export class Scene {
         draw: (_u, k, r) => {
           this.cam(r, PX + 6, 620 + k * 8, mix(330, 170, ez(k)), 0.96, [0.56, 0.59, 0.68], 0.5);
           this.m(r, PX, 630, Math.PI / 2, { owl: true, lit: 0, dip: 9 });
-          snow(r, PX, 630, 0);
+          fallingSnow(r, PX, 630, 0);
           this.heap(r, PX, 630, 14, 40);
         },
       },
@@ -405,7 +407,7 @@ export class Scene {
           const y = 1080 - 40 * Math.min(u, 4.3);
           this.cam(r, PX, 768, mix(660, 600, ez(k)), 0.86, [0.56, 0.59, 0.68], 0.55);
           this.m(r, PX, 630, Math.PI / 2, { owl: true, lit: 0, dip: 9 });
-          snow(r, PX, 630, 0);
+          fallingSnow(r, PX, 630, 0);
           this.m(r, PX, y, -Math.PI / 2, { phase: Math.min(u, 4.3) * 3.5 });
         },
       },
@@ -423,7 +425,7 @@ export class Scene {
             up = ez((u - 1.9) / 1.6);
           this.cam(r, PX + 3, 622, mix(150, 128, ez(k)), 0.98, [0.5, 0.53, 0.62], 0.6);
           this.m(r, PX, 630, Math.PI / 2 - 0.12 * up, { owl: true, lit: e, dip: 9 * (1 - up) });
-          snow(r, PX, 630, Math.max(0, u - 2.1));
+          fallingSnow(r, PX, 630, Math.max(0, u - 2.1));
           this.heap(r, PX, 630, 12, 38);
           if (e > 0.05) r.addSpr(1, PX, 636, 33 - 9 * (1 - up), 12, 12, 0, 1, 0.2, 0.1, 0.6 * e);
         },
@@ -612,12 +614,12 @@ export class Scene {
           if (s < 1) continue;
           const c: C = [mix(0.4, 0.26, d), mix(0.42, 0.43, d), mix(0.46, 0.66, d)];
           for (let j = -4; j <= 4; j++) {
-            const w = Math.sqrt(1 - (j / 4.6) ** 2) * (0.86 + rnd(i, j + 5) * 0.28);
+            const width = Math.sqrt(1 - (j / 4.6) ** 2) * (0.86 + rnd(i, j + 5) * 0.28);
             r.addBox(
               x + (rnd(i, j + 9) - 0.5) * s * 0.3,
               Y + j * s * 0.13,
               0.05,
-              s * 2 * w,
+              s * 2 * width,
               s * 0.135,
               0.2,
               0,
@@ -817,16 +819,14 @@ export class Scene {
               hood: itemAt(CLOTH, (i + 2) % 6),
               sit: true,
               h: i === 4 || i === 7 ? 0.8 : 1.2,
-              arm: q2(u, i),
+              arm: liftArm(u, i),
             });
           }
           r.addLight(PX, PY, 40, 220, 0.95, 0.62, 0.34);
         },
       },
     ];
-    function q2(u: number, i: number) {
-      return cl((u - 3 - i * 0.2) / 0.6) * 1.1;
-    }
+
     if (spare)
       l.push({
         d: 6.5,

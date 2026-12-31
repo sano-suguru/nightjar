@@ -32,6 +32,22 @@ interface Gen {
   en: number;
   regen: number;
 }
+export const fireSounds = {
+  rifle: "rifle",
+  mg: "mg",
+  sg: "sg",
+  bz: "bz",
+  laser: "laser",
+  dmr: "dmr",
+  blade: "blade",
+  pile: "dash",
+  nata: "blade",
+  ms: "ms",
+  vt: "ms",
+  hg: "bz",
+  ray: "ray",
+  fan: "sg",
+} as const;
 export interface Weapon {
   id: string;
   name: string;
@@ -51,7 +67,7 @@ export interface Weapon {
   cost: number;
   en: number;
   splash: number;
-  vis: string;
+  vis: keyof typeof fireSounds;
 }
 export interface Loadout {
   body: string;
@@ -560,8 +576,8 @@ export const weaponSlots = [
   [2, "b"],
 ] as const;
 export type WeaponIndex = (typeof weaponSlots)[number][0];
-export function fullAmmo(spec: Spec): [number, number, number] {
-  return [spec.wp[0].ammo, spec.wp[1].ammo, spec.wp[2].ammo];
+export function fullAmmo(equipment: Spec): [number, number, number] {
+  return [equipment.wp[0].ammo, equipment.wp[1].ammo, equipment.wp[2].ammo];
 }
 
 export interface Spec {

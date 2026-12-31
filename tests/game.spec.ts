@@ -39,12 +39,30 @@ test("初回起動から戦闘を開始し、一時停止して再開できる",
   await page.getByRole("button", { name: "飛ばす" }).press("Enter");
   await expect(page.locator("body")).toHaveAttribute("data-s", "play");
   await page.clock.runFor(36);
-  await expect(page.locator("#pad [data-k=r] small")).toHaveText("260");
+  await expect(page.locator("#pause")).toBeVisible();
+  await expect(page.locator("#pad")).toBeHidden();
   expect((await music).headers()["content-type"]).toContain("audio/mpeg");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "戦闘に戻る" }).press("Enter");
   await expect(page.locator("body")).not.toHaveClass(/paused/);
   expect(errors).toEqual([]);
+});
+
+test.describe("タッチ操作", () => {
+  test.use({ hasTouch: true, isMobile: true });
+  test("戦闘中の弾数表示とタップでの一時停止", async ({ page }) => {
+    await pauseBackground(page);
+    await page.goto("/");
+    await page.getByRole("button", { name: "はじめる" }).tap();
+    await page.getByRole("button", { name: "飛ばす" }).tap();
+    await page.clock.runFor(36);
+    const ammo = page.locator("#pad [data-k=r] small");
+    await expect(ammo).toBeVisible();
+    await expect(ammo).toHaveText("260");
+    await page.locator("#pause").tap();
+    await expect(ammo).toBeHidden();
+    await expect(page.getByRole("button", { name: "戦闘に戻る" })).toBeVisible();
+  });
 });
 
 test("言語設定を保存し、再読み込み後も使える", async ({ page }) => {

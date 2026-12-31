@@ -1,3 +1,4 @@
+import { nearest } from "../core/geometry";
 import { itemAt } from "../core/collections";
 // 遊び方の違う任務。潜入・熱が尽きる探索・撤退戦・戦わずに歩く
 import { tr, lang } from "../i18n/i18n";
@@ -204,7 +205,7 @@ export class Odd {
       ];
     const go = (k: FoeKind, l: number, i: number, back = false) => {
       const route = itemAt(L, l);
-      const p = back ? [...route].reverse() : route;
+      const p = back ? route.toReversed() : route;
       const [x, y] = itemAt(p, i);
       const next = (i + 1) % p.length;
       const [nx, ny] = itemAt(p, next);
@@ -331,8 +332,7 @@ export class Odd {
     {
       const g = this.g,
         l = this.eyes(),
-        d = (u: Unit) => hypot(u.x - g.p.x, u.y - g.p.y),
-        u = (l.length ? l : g.foes()).sort((a, b) => d(a) - d(b))[0];
+        u = nearest(g.p, l.length ? l : g.foes());
       this.caught = u ? { u, t: 3.2 } : null;
     }
     const g = this.g;
@@ -731,7 +731,7 @@ export class Odd {
   private stepMarch(dt: number) {
     const g = this.g,
       p = g.p,
-      c = g.core!,
+      c = g.objectiveCore,
       big = g.m.id === "f3",
       L = this.pathLength,
       [hx, hy] = this.along(this.s),
@@ -804,12 +804,12 @@ export class Odd {
         at = [cl(x + cos(a) * 420, 60, 2340), cl(y + sin(a) * 420, 60, 2340)];
       }
       squads(l).forEach((q, i) => {
-        for (const k of q) {
-          const u = g.at(k, at[0], at[1], 70, {
+        for (const kind of q) {
+          const u = g.at(kind, at[0], at[1], 70, {
             awake: true,
-            obj: k !== "drone" && (k === "plow" || i % 2 === 0),
+            obj: kind !== "drone" && (kind === "plow" || i % 2 === 0),
           });
-          if (k === "plow") {
+          if (kind === "plow") {
             g.boss = u;
             u.t = 3;
             g.snd.play("quake");

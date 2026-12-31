@@ -17,12 +17,29 @@ import {
 import { tr, lang } from "../i18n/i18n";
 import { TILT, CUT_R } from "../render/gl";
 import type { Renderer, Cut } from "../render/gl";
-import { SLABS, OX, OY, builder, gantry, shifted, paint, Y as SY } from "../world/shaftmap";
+import {
+  SLABS,
+  OX,
+  OY,
+  builder,
+  gantry,
+  shifted,
+  paint as paintShaft,
+  Y as SY,
+} from "../world/shaftmap";
 import type { AtlasUV, Rect } from "../world/shaftmap";
-import { ROADS } from "../world/roads";
+import { ROADS, blockEdge } from "../world/roads";
 import { World, rng } from "../world/world";
 import type { Building, Rng } from "../world/world";
-import { spec, KANJI, CALM, weaponSlots, fullAmmo, type WeaponIndex } from "../content/data";
+import {
+  spec,
+  KANJI,
+  CALM,
+  weaponSlots,
+  fireSounds,
+  fullAmmo,
+  type WeaponIndex,
+} from "../content/data";
 import { Hunt } from "./hunt";
 import type { Loadout, Mission, Spec, Weapon } from "../content/data";
 import { mech, foe, surveyor, linked, sitter, person, setWear, setHusk } from "../render/models";
@@ -260,7 +277,7 @@ export class Game {
   entry = 0;
   folk: Folk[] = [];
   fires: [number, number][] = [];
-  fallB: Building[] = [];
+  fallB: (Building & Required<Pick<Building, "top">>)[] = [];
   pit: { r: Rect; t: number }[] = [];
   hv: [number, number] = [0, -1];
   last5 = 0;
@@ -586,12 +603,11 @@ export class Game {
       [bx, by] = this.w.near(x + 90, y, 20, this.R),
       a = this.spawn("link", ax, ay, o),
       b = this.spawn("link", bx, by, o);
-    a.mate = b;
     b.mate = a;
     a.sd = 1;
     b.sd = -1;
     b.t = a.t = 1.2;
-    return a;
+    return Object.assign(a, { mate: b });
   }
   setup() {
     this.m.open.forEach((l) => this.say(l[0], l[1]));
@@ -622,9 +638,9 @@ export class Game {
           break;
         }
         for (let i = 0; i < 5; i++) {
-          const tr = this.spawn("truck", -60 - i * 150, 300, { aim: 0, way: 1, awake: true });
-          this.at("drone", 300 + i * 90, 380, 60, { parent: tr });
-          if (i % 2 === 0) this.at("walker", 380 + i * 120, 300, 50, { parent: tr });
+          const truck = this.spawn("truck", -60 - i * 150, 300, { aim: 0, way: 1, awake: true });
+          this.at("drone", 300 + i * 90, 380, 60, { parent: truck });
+          if (i % 2 === 0) this.at("walker", 380 + i * 120, 300, 50, { parent: truck });
         }
         this.at("walker", 1900, 1500);
         this.at("walker", 2100, 700, 80);
@@ -994,6 +1010,14 @@ export class Game {
       for (const k of q) this.at(k, x, y, q.length > 1 ? 60 : 30, { awake: true, obj: o });
     }
   }
+  get activeBoss() {
+    if (!this.boss) throw new Error(`${this.m.id}: ボスが出現していません`);
+    return this.boss;
+  }
+  get objectiveCore() {
+    if (!this.core) throw new Error(`${this.m.id}: 護衛対象が未設定です`);
+    return this.core;
+  }
   script(dt: number) {
     const T = "ツグミ",
       left = this.foes().length;
@@ -1039,18 +1063,18 @@ export class Game {
           }
         } else if (this.ph === 2) {
           this.objText =
-            this.boss!.stun > 0
+            this.activeBoss.stun > 0
               ? "今だ。むき出しの砕氷車を叩く"
               : "砕氷車グラインダーを建物にぶつける";
-          if (this.boss!.dead) {
+          if (this.activeBoss.dead) {
             for (const u of this.foes()) this.hurt(u, 1e5, 0, u.x + 5, u.y, this.p);
             this.end(true, "配管区が静かになった");
           }
         }
         break;
       case "convoy": {
-        const tr = this.u.filter((u) => u.kind === "truck" && !u.dead),
-          dead = 5 - tr.length - this.lost;
+        const trucks = this.u.filter((u) => u.kind === "truck" && !u.dead),
+          dead = 5 - trucks.length - this.lost;
         if (this.ph) {
           this.objText = `公社の追手を退ける ${this.nu && this.said.has("w2") ? 2 : 1}/2組 残り${left}機`;
           for (const u of this.u) if (u.kind === "truck" && !u.dead) u.stun = 9;
@@ -1107,7 +1131,7 @@ export class Game {
       case "defend":
       case "last": {
         const last = this.m.type === "last",
-          c = this.core!;
+          c = this.objectiveCore;
         this.objText = `${c.name}を守る`;
         if (!last && this.ph === 0) {
           if (this.timer < 68)
@@ -1210,7 +1234,7 @@ export class Game {
                 });
               return;
             }
-            if (!last && this.boss && !this.boss.dead) {
+            if (this.boss && !this.boss.dead) {
               if (left < 9) this.wave(["drone", "walker"], 0.45, true);
               return;
             }
@@ -1218,12 +1242,7 @@ export class Game {
             if (n > 0.3) l.push("shield");
             if (n > 0.42) l.push("tank");
             if (n > 0.6) l.push("sniper", "drone");
-            if (last && n > 0.3) l.push("walker");
-            if (left < (last ? 15 : 12)) this.wave(l, 0.45, true);
-            if (last && n > 0.5)
-              this.once("pair", () => {
-                this.pair(1200, 760, { awake: true });
-              });
+            if (left < 12) this.wave(l, 0.45, true);
           }
           if (this.timer < 50)
             this.once("h", () => {
@@ -1291,7 +1310,7 @@ export class Game {
         } else {
           this.objText = "最後の2機を退ける";
           const a = this.u.filter((x) => x.kind === "ace" && !x.dead && x.team === 1);
-          if (this.ph === 1 && this.boss!.hp < this.boss!.max * 0.4) {
+          if (this.ph === 1 && this.activeBoss.hp < this.activeBoss.max * 0.4) {
             this.ph = 2;
             this.mid(2);
             this.resupply();
@@ -1432,7 +1451,7 @@ export class Game {
         break;
       }
       case "duel": {
-        const b = this.boss!;
+        const b = this.activeBoss;
         this.objText = "ミミズクを撃破する";
         if (b.hp < b.max * 0.72)
           this.once("a", () => {
@@ -1512,7 +1531,8 @@ export class Game {
         break;
       }
       case "boss": {
-        this.wh!.step(dt);
+        if (!this.wh) throw new Error("追跡戦が未設定です");
+        this.wh.step(dt);
         break;
       }
       case "range":
@@ -1529,7 +1549,8 @@ export class Game {
       case "cold":
       case "march":
       case "quiet":
-        this.alt!.step(dt);
+        if (!this.alt) throw new Error("特殊任務が未設定です");
+        this.alt.step(dt);
         break;
       case "cross":
         this.cross(dt);
@@ -1802,7 +1823,7 @@ export class Game {
         this.lead = 2;
         this.wait(0.8, () => {
           const a = this.pair(OX, OY - 3230, { awake: true, drop: 420 });
-          a.mate!.drop = 440;
+          a.mate.drop = 440;
           dropIn("survey", 220, -3340, 540);
           dropIn("drone", -160, -3380, 0);
           this.lead = 3;
@@ -1892,7 +1913,7 @@ export class Game {
         this.lead = 2;
         this.wait(0.8, () => {
           const a = this.pair(OX + 60, OY - 9330, { awake: true, drop: 440 });
-          a.mate!.drop = 460;
+          a.mate.drop = 460;
           dropIn("survey", -240, -9200, 520);
           dropIn("sniper", 300, -9450, 560);
           dropIn("drone", 0, -9400, 0);
@@ -2535,20 +2556,22 @@ export class Game {
   topple(b: Building) {
     const [hx, hy] = this.hv,
       hz = Math.abs(hx) * b.d > Math.abs(hy) * b.w;
-    b.top = { ax: hz ? Math.sign(hx) || 1 : 0, ay: hz ? 0 : Math.sign(hy) || -1, t: 0, hit: false };
+    const falling = Object.assign(b, {
+      top: { ax: hz ? Math.sign(hx) || 1 : 0, ay: hz ? 0 : Math.sign(hy) || -1, t: 0, hit: false },
+    });
     for (const q of this.w.b)
       if (q.prop === 9 && Math.abs(q.x - b.x) < b.w / 2 && Math.abs(q.y - b.y) < b.d / 2)
         q.dead = true;
     const v = this.vol(b.x, b.y);
     this.snd.play("fell", v);
     this.shake = Math.min(12, this.shake + 4 * v);
-    this.dust(b.x + (b.top.ax * b.w) / 2, b.y + (b.top.ay * b.d) / 2, 8, 22, 0.5);
+    this.dust(b.x + (falling.top.ax * b.w) / 2, b.y + (falling.top.ay * b.d) / 2, 8, 22, 0.5);
     this.chips(b.x, b.y, b.h * 0.6, 10, 150);
-    this.fallB.push(b);
+    this.fallB.push(falling);
   }
   stepFall(dt: number) {
     for (const b of this.fallB) {
-      const q = b.top!;
+      const q = b.top;
       q.t += dt;
       if (!q.hit && Math.random() < dt * 30)
         this.dust(
@@ -2639,20 +2662,11 @@ export class Game {
         }
       this.tanksAt(cx, cy, Math.min(hw, hd), 99);
       // 床が保つかどうか。道と、任務に要る場所は抜けない
-      const j = (n: number, up: boolean) => {
-          const e = [0, ...ROADS, 2400];
-          for (const [i, lo] of e.entries()) {
-            const hi = e[i + 1];
-            if (hi !== undefined && n >= lo && n <= hi)
-              return up ? hi - (i < 4 ? 58 : 14) : lo + (i ? 58 : 14);
-          }
-          return n;
-        },
-        r: Rect = {
-          x0: Math.max(cx - hw * 0.82, j(cx, false)),
-          x1: Math.min(cx + hw * 0.82, j(cx, true)),
-          y0: Math.max(cy - hd * 0.82, j(cy, false)),
-          y1: Math.min(cy + hd * 0.82, j(cy, true)),
+      const r: Rect = {
+          x0: Math.max(cx - hw * 0.82, blockEdge(cx, false)),
+          x1: Math.min(cx + hw * 0.82, blockEdge(cx, true)),
+          y0: Math.max(cy - hd * 0.82, blockEdge(cy, false)),
+          y1: Math.min(cy + hd * 0.82, blockEdge(cy, true)),
         },
         near = (x: number, y: number, m: number) =>
           x > r.x0 - m && x < r.x1 + m && y > r.y0 - m && y < r.y1 + m;
@@ -2696,7 +2710,7 @@ export class Game {
         );
       }
     }
-    this.fallB = this.fallB.filter((b) => b.top!.t < 2.2);
+    this.fallB = this.fallB.filter((b) => b.top.t < 2.2);
     for (const q of this.pit) {
       q.t -= dt;
       const r = q.r,
@@ -2922,7 +2936,7 @@ export class Game {
       this.hurtV = Math.min(1, this.hurtV + d / 500);
       this.shake = Math.min(14, this.shake + d / 60);
       this.snd.play("hurt", cl(d / 200, 0.35, 1));
-      this.inp.rumble?.(cl(d / 500, 0.15, 1), 90 + Math.min(260, d * 0.4));
+      this.inp.rumble(cl(d / 500, 0.15, 1), 90 + Math.min(260, d * 0.4));
       if (this.p.hp > this.p.max * 0.3 && this.p.hp - d <= this.p.max * 0.3) {
         this.snd.play("alert");
         this.once("low", () =>
@@ -3144,7 +3158,7 @@ export class Game {
     if (w.kind === "melee") {
       const far = !!tgt && Math.hypot(tgt.x - u.x, tgt.y - u.y) > tgt.r + 34;
       u.mel = { t: 0, w, a, hit: new Set(), far };
-      this.snd.play(w.vis === "pile" ? "dash" : "blade", this.vol(u.x, u.y));
+      this.snd.play(fireSounds[w.vis], this.vol(u.x, u.y));
       return;
     }
     if (w.ammo > 0) u.ammo[i] -= w.kind === "missile" ? w.n : 1;
@@ -3157,7 +3171,7 @@ export class Game {
       y = u.y + s * fw + c * sd,
       v = this.vol(u.x, u.y),
       red = u.team === 1;
-    this.snd.play((w.vis === "vt" ? "ms" : w.vis === "hg" ? "bz" : w.vis) as "rifle", v);
+    this.snd.play(fireSounds[w.vis], v);
     if (pl) this.shake = Math.min(12, this.shake + Math.min(5, (w.dmg * w.n) / 170));
     if (w.kind === "beam") {
       this.src = pl ? w.id : "";
@@ -3390,7 +3404,8 @@ export class Game {
 
   // ================= 人型機の挙動(自機・敵エース共通) =================
   stepMech(u: Unit, c: Ctl, dt: number) {
-    const s = u.sp!;
+    const s = u.sp;
+    if (!s) throw new Error("機体の装備が未設定です");
     let mx = c.mx,
       my = c.my;
     const ml = Math.hypot(mx, my);
@@ -3560,10 +3575,10 @@ export class Game {
           fx = Math.cos(d),
           fy = Math.sin(d);
         if (s.legs.vis !== "tank")
-          for (const k of [-8, 8]) {
-            this.pend.push([u.x - fy * k, u.y + fx * k, 9, 2.2, d, 0, 0.5]);
+          for (const offset of [-8, 8]) {
+            this.pend.push([u.x - fy * offset, u.y + fx * offset, 9, 2.2, d, 0, 0.5]);
             if (Math.random() < dt * 40)
-              this.sparks(u.x - fy * k, u.y + fx * k, 2, 2, d, 0.7, false);
+              this.sparks(u.x - fy * offset, u.y + fx * offset, 2, 2, d, 0.7, false);
           }
         if (Math.random() < dt * 34)
           this.part(0, u.x + fx * 8, u.y + fy * 8, 3, {
@@ -3814,7 +3829,8 @@ export class Game {
     if (b && m.t < 0.2) this.hitB(b, m.w.dmg * 0.25);
   }
   sever(q: Unit, x: number, y: number) {
-    const e = q.mate!;
+    const e = q.mate;
+    if (!e) return;
     q.mate = e.mate = null;
     q.stun = e.stun = 5;
     this.snd.play("cutwire");
@@ -3909,7 +3925,7 @@ export class Game {
   control(r: Renderer, dt: number): Ctl {
     const i = this.inp,
       p = this.p,
-      B = i.buf || { r: 0, l: 0, b: 0 };
+      B = i.buf;
     i.read();
     for (const [n, k] of weaponSlots) {
       B[k] = Math.max(0, B[k] - dt);
@@ -3959,9 +3975,6 @@ export class Game {
           }
         }
       this.target = tgt;
-      if (tgt && bs > 26) {
-        /* 照準から遠い敵は誘導弾だけが追う */
-      }
     }
     const far =
       tgt &&
@@ -4021,6 +4034,7 @@ export class Game {
 
   // ================= 敵の思考 =================
   aceCtl(u: Unit, dt: number): Ctl {
+    if (!u.sp) throw new Error("エース機の装備が未設定です");
     let t = this.p;
     if (u.team === 0) {
       let bd = 1e9;
@@ -4038,7 +4052,7 @@ export class Game {
       d = Math.hypot(dx, dy),
       see = this.w.los(u.x, u.y, t.x, t.y),
       a = Math.atan2(dy, dx),
-      w = u.sp!.wp;
+      w = u.sp.wp;
     u.t -= dt;
     u.t2 -= dt;
     if (u.t2 <= 0) {
@@ -4159,11 +4173,11 @@ export class Game {
         this.ring(u.x, u.y, 150, 1, 0.2, 0.1);
         if (this.u.filter((q) => q.kind === "drone" && !q.dead).length < 5)
           for (let i = 0; i < 2; i++) {
-            const a = Math.random() * TAU;
+            const angle = Math.random() * TAU;
             this.spawn(
               "drone",
-              cl(u.x + Math.cos(a) * 240, 40, 2360),
-              cl(u.y + Math.sin(a) * 240, 40, 2360),
+              cl(u.x + Math.cos(angle) * 240, 40, 2360),
+              cl(u.y + Math.sin(angle) * 240, 40, 2360),
               { awake: true },
             );
           }
@@ -5013,7 +5027,7 @@ export class Game {
           this.fall = 0;
           p.z = 0;
           p.vx = p.vy = 0;
-          const g = this.slabs.filter((q) => q.s === 3).sort((a, b) => a.y - b.y),
+          const g = this.slabs.filter((q) => q.s === 3).toSorted((a, b) => a.y - b.y),
             k = this.ph === 4 ? g[1] || g[0] : null;
           if (k) {
             p.x = k.x;
@@ -5058,7 +5072,7 @@ export class Game {
       (u) => !u.dead || u === p || u === this.core || u === this.boss || u.kind === "sit",
     );
     for (const l of this.late) l[0] -= dt;
-    for (const l of this.late.filter((l) => l[0] <= 0)) this.boom(l[1], l[2], 24, l[3]);
+    for (const l of this.late.filter((blast) => blast[0] <= 0)) this.boom(l[1], l[2], 24, l[3]);
     this.late = this.late.filter((l) => l[0] > 0);
     for (const q of this.parts) {
       q.t += dt;
@@ -5330,7 +5344,7 @@ export class Game {
     this.w.render(r, this.t, dt);
     if (this.w.kind === "shaft") {
       const o = shifted(r);
-      if (this.uv) paint(o, this.uv);
+      if (this.uv) paintShaft(o, this.uv);
       for (const s of this.slabs)
         if (s.s !== 3 && r.vis(s.x, s.y, 220))
           r.box(

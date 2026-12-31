@@ -1,3 +1,5 @@
+import { nearest } from "./core/geometry";
+import { element } from "./ui/elements";
 import { itemAt } from "./core/collections";
 // 画面の切り替え、保存、毎フレームの進行
 import { tr, lang, missing, face } from "./i18n/i18n";
@@ -58,7 +60,7 @@ const DEMO = document.documentElement.hasAttribute("data-demo");
 const knew = () => [...new Set([...save.past, ...save.done])],
   recs = () =>
     RECORDS.filter((x) => (x.need.match(/[a-z]\d/g) || []).every((q) => knew().includes(q))),
-  $ = (s: string) => document.querySelector(s) as HTMLElement;
+  $ = (s: string) => element(s, HTMLElement);
 const defaults = () =>
   fresh(navigator.language || "ja", matchMedia("(prefers-reduced-motion:reduce)").matches);
 const saves = openSave(desk ?? webStorage(() => window.localStorage, DEMO), defaults());
@@ -80,15 +82,26 @@ const store = () => {
 };
 
 const ui = $("#ui"),
-  hudEl = $("#hud") as HTMLCanvasElement,
-  view = $("#gl") as HTMLCanvasElement,
+  hudEl = element("#hud", HTMLCanvasElement),
+  view = element("#gl", HTMLCanvasElement),
   pad = $("#pad");
+const weaponButtons = weaponSlots.map(([index, key]) => {
+  const button = element(`[data-k=${key}]`, HTMLButtonElement, pad);
+  return {
+    index,
+    button,
+    label: element("b", HTMLElement, button),
+    ammo: element("small", HTMLElement, button),
+  };
+});
+const kits = element("[data-k=repair] small", HTMLElement, pad);
+
 const snd = new Sound(),
   inp = new Input(hudEl),
   hud = new Hud(hudEl),
   town = new Town(snd),
   sayEl = $("#say"),
-  actEl = $("#act") as HTMLButtonElement,
+  actEl = element("#act", HTMLButtonElement),
   quick = $("#quick");
 let film: Film | null = null,
   scene: Scene | null = null,
@@ -123,7 +136,7 @@ let A: ReturnType<typeof atlas>,
   last: Report | null = null,
   back: Screen = "title";
 
-const payOf = (mission: Mission) => contract(mission, save).pay;
+const payOf = (job: Mission) => contract(job, save).pay;
 const total = () => Object.values(save.best).reduce((a, b) => a + b, 0),
   coat = () => (PAINT.find((p) => p.id === save.paint && p.need <= total()) || PAINT[0]).c;
 
@@ -205,7 +218,7 @@ const heard = (id: string) => {
   return !t || save.heard.includes(id + ":" + t.need);
 };
 function arrive() {
-  quick.querySelector("[data-act=base]")!.classList.toggle("new", !heard("guild"));
+  element("[data-act=base]", HTMLButtonElement, quick).classList.toggle("new", !heard("guild"));
 }
 /** 体験版で遊べる任務を、すべて終えたか */
 const fin = () => DEMO && TRIAL.every((x) => save.done.includes(x));
@@ -214,7 +227,8 @@ function hush() {
   sayEl.hidden = true;
 }
 function line() {
-  const t = talk!;
+  const t = talk;
+  if (!t) return;
   if (t.i >= t.lines.length) {
     const f = t.onFinish;
     hush();
@@ -320,7 +334,7 @@ function render() {
         demo: DEMO,
         continued: save.done.length > 0,
         language: save.set.lang,
-        changeLanguage: (lang) => updateSettings({ lang }),
+        changeLanguage: (language) => updateSettings({ lang: language }),
         start: ACT.film,
         resume: ACT.town,
         wipe: ACT.wipe,
@@ -515,9 +529,7 @@ function sortie() {
   R.hurt = 0;
   R.snow = 1;
   const s = game.spec;
-  for (const [i, k] of weaponSlots) {
-    pad.querySelector(`[data-k=${k}] b`)!.textContent = tr(s.wp[i].short);
-  }
+  for (const { index, label } of weaponButtons) label.textContent = tr(s.wp[index].short);
   show("play");
   const pl = $("#place");
   mount(
@@ -601,15 +613,15 @@ const TIPS: Record<string, string> = {
   break: "敵がブレイクした。今なら損傷が1.6倍になる",
 };
 /** キーを変えた時は、説明の文字も変わる */
+const controlName = (key: Control) => keyName(inp.bind[key]);
 const tutKey = (i: number, fallback: string) => {
-  const n = (k: Control) => keyName(inp.bind[k]);
   return (
     [
-      directions.map(n).join(" ") + " で移動",
-      `${n("dash")}を短く押して緊急回避`,
-      `${n("dash")}を押し続けて高速移動。炉が減る`,
+      directions.map(controlName).join(" ") + " で移動",
+      `${controlName("dash")}を短く押して緊急回避`,
+      `${controlName("dash")}を押し続けて高速移動。炉が減る`,
       fallback,
-      `敵を照準に入れて ${n("back")} で誘導弾`,
+      `敵を照準に入れて ${controlName("back")} で誘導弾`,
       fallback,
     ][i] ?? fallback
   );
@@ -618,12 +630,11 @@ const via = () => (inp.touch ? "t" : inp.pad ? "p" : "k");
 function guide(g: Game | null) {
   let s = g && !paused && !g.result && mission.id === "m1" ? TUT[save.tut] : undefined;
   if (s && hintKey !== s.k + save.tut + via()) hintT = T;
-  while (s && g && s.ok(g) && T - hintT > 2.2) {
+  if (s && g && s.ok(g) && T - hintT > 2.2) {
     save.tut++;
     store();
     s = TUT[save.tut];
     hintT = T;
-    if (hintKey) break;
   }
   if (g?.tip) {
     const k = g.tip;
@@ -668,7 +679,7 @@ function guide(g: Game | null) {
           ? "床や人を軽く叩くと、そこまで歩く"
           : inp.pad
             ? "左スティックで歩く。Aで話す"
-            : directions.map((k) => keyName(inp.bind[k])).join(" ") +
+            : directions.map((direction) => keyName(inp.bind[direction])).join(" ") +
               " で歩く。クリックした場所へも歩く",
       );
     }
@@ -725,8 +736,9 @@ function finish() {
     show("garage");
     return;
   }
-  const g = game!,
-    res = g.result!,
+  const g = game;
+  if (!g?.result) return;
+  const res = g.result,
     first = !save.done.includes(mission.id),
     pay = Math.round(payOf(mission) * (res.share ?? 1)),
     cb = Math.round((contract(mission, save).bonus - 1) * 100);
@@ -738,7 +750,7 @@ function finish() {
         (res.dmg / g.p.max) * 45 -
         Math.max(0, res.time / mission.par - 1) * 60 -
         (3 - g.p.kits) * 5,
-      why = `${odd ? (g.alt!.kind === "sneak" ? "見つかった" : "はぐれた人") + ` -${odd} / ` : ""}被弾 -${Math.round((res.dmg / g.p.max) * 45)} / 時間 -${Math.round(Math.max(0, res.time / mission.par - 1) * 60)} / 修理剤 -${(3 - g.p.kits) * 5}。`,
+      why = `${odd ? (g.alt?.kind === "sneak" ? "見つかった" : "はぐれた人") + ` -${odd} / ` : ""}被弾 -${Math.round((res.dmg / g.p.max) * 45)} / 時間 -${Math.round(Math.max(0, res.time / mission.par - 1) * 60)} / 修理剤 -${(3 - g.p.kits) * 5}。`,
       next = [
         `評価点 ${Math.round(pt)}`,
         ...(pt >= 78 ? [] : [`${pt >= 58 ? "Sは78" : pt >= 34 ? "Aは58" : "Bは34"}点から`]),
@@ -995,9 +1007,9 @@ const items = () =>
   );
 inp.onNav = (x, y) => {
   const l = items(),
-    c = document.activeElement as HTMLElement;
+    c = document.activeElement;
   if (!l[0]) return;
-  if (!l.includes(c)) {
+  if (!(c instanceof HTMLElement) || !l.includes(c)) {
     l[0].focus();
     return;
   }
@@ -1040,9 +1052,9 @@ inp.onOk = () => {
     skip();
     return;
   }
-  const c = document.activeElement as HTMLElement,
+  const c = document.activeElement,
     l = items();
-  (l.includes(c)
+  (c instanceof HTMLElement && l.includes(c)
     ? c
     : l.find((e) => e.classList.contains("go") || e.classList.contains("red")) || l[0]
   )?.click();
@@ -1050,7 +1062,7 @@ inp.onOk = () => {
 addEventListener("keydown", (e) => {
   const y = { PageDown: 1, PageUp: -1, ArrowDown: 0.25, ArrowUp: -0.25 }[e.code],
     s = ui.querySelector<HTMLElement>(".scroll") || ui.querySelector<HTMLElement>(".sheet");
-  if (y && s && !inp.active && !(e.target as HTMLElement).matches?.("input")) {
+  if (y && s && !inp.active && !(e.target instanceof HTMLInputElement)) {
     s.scrollBy({ top: s.clientHeight * 0.8 * y });
     e.preventDefault();
   }
@@ -1423,15 +1435,16 @@ const PIN: Record<string, [number, number, number, number, number]> = {
 function pins() {
   if (screen !== "garage") return;
   const k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ui")) || 1;
+  const edge =
+    R.w > 700 ? element(".garage", HTMLElement, ui).getBoundingClientRect().right + 34 : 0;
   ui.querySelectorAll<HTMLElement>("[data-pin]").forEach((e) => {
     const location = PIN[e.dataset["pin"] ?? ""];
     if (!location) return;
-    const [a, b, c, sx, sy] = location,
+    const [a, b, c, dx, dy] = location,
       [x, y] = R.toScreen(MX + a, MY + b, c),
       u = Math.min(R.w, R.h) * 0.26,
-      L = R.w > 700 ? ui.querySelector(".garage")!.getBoundingClientRect().right + 34 : 0,
-      X = Math.max(L, x + sx * u),
-      Y = y + sy * u * 0.8;
+      X = Math.max(edge, x + dx * u),
+      Y = y + dy * u * 0.8;
     e.style.left = X / k + "px";
     e.style.top = Y / k + "px";
     e.style.setProperty("--a", Math.atan2(y - Y, x - X) + "rad");
@@ -1439,19 +1452,13 @@ function pins() {
   });
 }
 let air = 34;
-const h2 = hudEl.getContext("2d")!;
+const h2 = hud.g;
 let tags: { x: number; y: number; w: number; s: (typeof town.spots)[number] }[] = [];
 /** いま用のある相手。新しい話を持つ人がいなければ、機体 */
 const aim2 = () => {
   if (!heard("guild")) return "guild";
-  const l = save.done.length
-    ? town.spots
-        .filter((s) => s.id !== "mech" && !heard(s.id))
-        .sort(
-          (a, b) => Math.hypot(a.x - town.x, a.y - town.y) - Math.hypot(b.x - town.x, b.y - town.y),
-        )
-    : [];
-  return l[0]?.id || "mech";
+  if (!save.done.length) return "mech";
+  return nearest(town, town.spots, (s) => s.id !== "mech" && !heard(s.id))?.id ?? "mech";
 };
 /** 人の名前と、話しかけるための合図 */
 function labels(t: number) {
@@ -1727,19 +1734,18 @@ function frame(now: number) {
     g.render(R, dt);
     R.draw(T, dt, g.p.x, g.p.y);
     hud.draw(g, R, inp.touch, raw);
-    for (const [i, k] of weaponSlots) {
-      const e = pad.querySelector<HTMLElement>(`[data-k=${k}]`)!,
-        w = g.spec.wp[i],
-        s = e.querySelector("small")!,
-        tx = w.ammo > 0 ? String(g.p.ammo[i]) : "∞";
-      if (s.textContent !== tx) s.textContent = tx;
-      e.style.setProperty(
-        "--c",
-        String(w.cd > 0.5 ? Math.round(Math.min(1, g.p.cd[i] / w.cd) * 100) : 0),
-      );
+    if (inp.touch) {
+      for (const { index: i, button: e, ammo: s } of weaponButtons) {
+        const w = g.spec.wp[i],
+          tx = w.ammo > 0 ? String(g.p.ammo[i]) : "∞";
+        if (s.textContent !== tx) s.textContent = tx;
+        e.style.setProperty(
+          "--c",
+          String(w.cd > 0.5 ? Math.round(Math.min(1, g.p.cd[i] / w.cd) * 100) : 0),
+        );
+      }
+      if (kits.textContent !== String(g.p.kits)) kits.textContent = String(g.p.kits);
     }
-    const kit = pad.querySelector("[data-k=repair] small")!;
-    if (kit.textContent !== String(g.p.kits)) kit.textContent = String(g.p.kits);
     if (g.result && g.ended <= 0) finish();
   } else if (scene && screen === "film") {
     if (scene.render(R, T, raw)) skip();
@@ -1863,7 +1869,9 @@ const debug = {
   use,
   FOLK,
   go(id: string) {
-    mission = id === "range" ? RANGE : MISSIONS.find((m) => m.id === id)!;
+    const selected = id === "range" ? RANGE : MISSIONS.find((m) => m.id === id);
+    if (!selected) throw new Error(`不明な任務: ${id}`);
+    mission = selected;
     sortie();
   },
 };

@@ -25,7 +25,7 @@ it("PC 版は体験版の控えを引き継ぎ、自分のファイルだけを�
   expect(openSave(full, profile).active.done).toEqual(["m1", "m2"]);
   writeFileSync(join(dir, "profile.json"), "{}");
   expect(openSave(full, profile).active.done).toEqual(["m1"]);
-  expect(() => full.save("not json", "{}")).toThrow();
-  expect(() => full.save("x".repeat(1000001), "{}")).toThrow();
+  expect(() => full.save("not json", "{}")).toThrow(SyntaxError);
+  expect(() => full.save("x".repeat(1000001), "{}")).toThrow("Invalid save");
   expect(openSave(full, profile).active.done).toEqual(["m1"]);
 });

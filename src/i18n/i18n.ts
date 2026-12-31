@@ -35,7 +35,7 @@ export function tr(s: string): string {
     frag ??= new RegExp(
       Object.keys(book())
         .filter((k) => k.length > 1 || k === "炉")
-        .sort((a, b) => b.length - a.length)
+        .toSorted((a, other) => other.length - a.length)
         .map((k) => k.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"))
         .join("|"),
       "g",

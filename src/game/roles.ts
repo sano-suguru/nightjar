@@ -470,7 +470,8 @@ function perched(g: Game, u: Unit, dt: number, d: number, a: number, live: boole
     return;
   }
   if (u.st === 3) {
-    const h = u.hop!;
+    const h = u.hop;
+    if (!h) throw new Error("跳躍先がありません");
     h.t += dt / 0.95;
     const k = min(1, h.t),
       e = k * k * (3 - 2 * k);
@@ -646,10 +647,11 @@ function kick(g: Game) {
   }
 }
 function flung(g: Game, u: Unit, dt: number) {
-  u.fly = max(0, u.fly! - dt);
+  if (u.fly === undefined || u.fa === undefined) return;
+  u.fly = max(0, u.fly - dt);
   const v = 330 + (520 * u.fly) / 0.5,
-    c = cos(u.fa!),
-    s = sin(u.fa!),
+    c = cos(u.fa),
+    s = sin(u.fa),
     end = (hp: number) => {
       u.fly = 0;
       u.vx = c * -60;
@@ -679,7 +681,7 @@ function flung(g: Game, u: Unit, dt: number) {
         hypot(o.x - u.x, o.y - u.y) < o.r + u.r + 4
       ) {
         g.snd.play("clash", 0.8);
-        g.sparks(o.x, o.y, 24, 16, u.fa!, 1.4, false);
+        g.sparks(o.x, o.y, 24, 16, u.fa, 1.4, false);
         g.src = "nata";
         g.hurt(o, 380, 330, u.x, u.y, g.p);
         g.src = "";

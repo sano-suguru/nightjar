@@ -10,3 +10,13 @@ export const districts = {
   nine: { plazas: [landing, [1200, 640, 150]], paving: 160 },
 } as const;
 export type District = keyof typeof districts;
+
+const edges = [0, ...ROADS, CITY_SIZE];
+export function blockEdge(n: number, upper: boolean) {
+  for (const [i, lo] of edges.entries()) {
+    const hi = edges[i + 1];
+    if (hi !== undefined && n >= lo && n <= hi)
+      return upper ? hi - (i < ROADS.length ? 58 : 14) : lo + (i ? 58 : 14);
+  }
+  return n;
+}

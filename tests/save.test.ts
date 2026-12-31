@@ -62,8 +62,7 @@ describe("セーブの検証", () => {
       { set: { ...set, keys: { ...set.keys, up: set.keys.left } } },
       { set: { ...set, keys: { ...set.keys, up: "Escape" } } },
     ];
-    for (const patch of invalid)
-      expect(parseSave(JSON.stringify({ ...p, ...patch })), JSON.stringify(patch)).toBeNull();
+    for (const patch of invalid) expect(parseSave(JSON.stringify({ ...p, ...patch }))).toBeNull();
   });
 });
 describe("保存先", () => {
@@ -111,7 +110,7 @@ describe("保存先", () => {
     });
     await expect(session.write(session.active)).rejects.toThrow("quota");
     await session.write({ ...session.active, money: 200 });
-    await expect(session.write({ ...session.active, money: -1 })).rejects.toThrow();
+    await expect(session.write({ ...session.active, money: -1 })).rejects.toThrow(/Invalid/);
     expect(open().active.money).toBe(200);
   });
   it("ブラウザの保存領域を使えなくても起動できる", () => {

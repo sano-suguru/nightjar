@@ -1,3 +1,4 @@
+import { nearest } from "../core/geometry";
 import { weaponSlots } from "../content/data";
 // 戦闘中の計器。2Dキャンバスに描く
 import { tr, lang, face } from "../i18n/i18n";
@@ -9,19 +10,18 @@ let JP = JP0;
 const INK = "#f1f2f3",
   RED = "#ff4433",
   DIM = "rgba(14,15,18,.62)";
-/** 座標をk分の一に縮めて見せる窓 */
-export function scaled(r: Renderer, k: number): Renderer {
+type Viewport = Pick<Renderer, "w" | "h" | "zoom" | "toScreen">;
+export function scaled(r: Viewport, k: number): Viewport {
   if (k === 1) return r;
-  const o = Object.create(r, {
-    w: { value: r.w / k },
-    h: { value: r.h / k },
-    zoom: { value: r.zoom / k },
-  }) as Renderer;
-  o.toScreen = (x, y, z) => {
-    const [a, b] = r.toScreen(x, y, z);
-    return [a / k, b / k];
+  return {
+    w: r.w / k,
+    h: r.h / k,
+    zoom: r.zoom / k,
+    toScreen(x, y, z) {
+      const [a, b] = r.toScreen(x, y, z);
+      return [a / k, b / k];
+    },
   };
-  return o;
 }
 export class Hud {
   g: CanvasRenderingContext2D;
@@ -33,7 +33,9 @@ export class Hud {
   private h = 0;
   ins = { t: 0, r: 0, b: 0, l: 0 };
   constructor(public cv: HTMLCanvasElement) {
-    this.g = cv.getContext("2d")!;
+    const context = cv.getContext("2d");
+    if (!context) throw new Error("HUD の描画を開始できません");
+    this.g = context;
   }
   clear() {
     this.g.setTransform(1, 0, 0, 1, 0, 0);
@@ -122,7 +124,7 @@ export class Hud {
     return out;
   }
   /** 大きな画面では表示ごと拡大する */ k = 1;
-  draw(G: Game, r: Renderer, touch: boolean, dt: number) {
+  draw(G: Game, r: Viewport, touch: boolean, dt: number) {
     JP = face(JP0);
     this.touch = touch;
     r = scaled(r, this.k);
@@ -194,12 +196,11 @@ export class Hud {
     {
       const cold = G.alt?.kind === "cold",
         by = (l: { x: number; y: number; p: number; done: boolean }[], n: number) => {
-          const q = l.filter((s) => !s.done);
-          return cold
-            ? q
-                .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))
-                .slice(0, n)
-            : q;
+          if (!cold) return l.filter((s) => !s.done);
+          const first = nearest(p, l, (s) => !s.done);
+          if (!first) return [];
+          const second = n > 1 ? nearest(p, l, (s) => !s.done && s !== first) : null;
+          return second ? [first, second] : [first];
         };
       const vb = G.alt?.verb() || "";
       if (!G.alt?.hide()) for (const s of by(G.spots, 1)) this.goal(r, s.x, s.y, s.p, G, vb);
@@ -221,17 +222,17 @@ export class Hud {
     {
       const o = G.alt,
         C = o?.caught,
-        L = o
+        watchers = o
           ? [
               ...o.eyes().map((u) => ({ u, v: 0, s: o.how(u) })),
               ...o.ears().map((u) => ({ u, v: 0, s: "音" })),
             ]
           : [];
-      if (C && !C.u.dead) L.push({ u: C.u, v: Math.min(1, C.t), s: "" });
-      if (o && L.length) {
+      if (C && !C.u.dead) watchers.push({ u: C.u, v: Math.min(1, C.t), s: "" });
+      if (o && watchers.length) {
         const [px, py] = r.toScreen(p.x, p.y, 14),
-          sus = o.meter()![1];
-        for (const { u, v, s } of L) {
+          sus = o.meter()?.[1] ?? 0;
+        for (const { u, v, s } of watchers) {
           const [x, y] = r.toScreen(u.x, u.y, u.z + 18),
             on = x > 30 && y > 30 && x < W - 30 && y < H - 30,
             c = v ? RED : sus > 0.5 ? RED : "#ffcf9a",
@@ -499,8 +500,8 @@ export class Hud {
         my = T + (narrow ? 52 : 0),
         un = (o: { x: number; y: number } | null | undefined, z = 0, e = 26) => {
           if (!o) return false;
-          const [x, y] = r.toScreen(o.x, o.y, z);
-          return x > mx - e && x < mx + ms + e && y > my - e && y < my + ms + e;
+          const [x, screenY] = r.toScreen(o.x, o.y, z);
+          return x > mx - e && x < mx + ms + e && screenY > my - e && screenY < my + ms + e;
         };
       const cover =
         un(p, 14, 40) ||
@@ -544,7 +545,7 @@ export class Hud {
           (u === p || u.team === 1) &&
           !u.dead &&
           u.drop <= 60 &&
-          (([a, b]) => a > x - 16 && a < x + w + 16 && b > yy - 16 && b < yy + h + 16)(
+          (([a, py]) => a > x - 16 && a < x + w + 16 && py > yy - 16 && py < yy + h + 16)(
             r.toScreen(u.x, u.y, u.z + 14),
           ),
       );
@@ -563,8 +564,8 @@ export class Hud {
       g.globalAlpha = 1;
     }
     if (!touch && t && !t.dead) {
-      const [x, y] = r.toScreen(t.x, t.y, 16);
-      if (x > W - 250 && y > H - 150) g.globalAlpha = 0.35;
+      const [x, screenY] = r.toScreen(t.x, t.y, 16);
+      if (x > W - 250 && screenY > H - 150) g.globalAlpha = 0.35;
     }
     if (G.supT > 0) {
       g.globalAlpha = Math.min(1, G.supT);
@@ -665,7 +666,7 @@ export class Hud {
     g.fill();
     g.restore();
   }
-  private goal(r: Renderer, wx: number, wy: number, prog: number, G: Game, verb = "", c = "#fff") {
+  private goal(r: Viewport, wx: number, wy: number, prog: number, G: Game, verb = "", c = "#fff") {
     const [x, y] = r.toScreen(wx, wy, 0),
       g = this.g;
     if (x < 20 || y < 20 || x > this.w - 20 || y > this.h - 20) {
