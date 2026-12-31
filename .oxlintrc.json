@@ -9,5 +9,6 @@
     "typescript/no-unnecessary-type-assertion": "error",
     "typescript/no-misused-promises": "error",
     "typescript/consistent-type-imports": "error"
-  }
+  },
+  "options": { "typeAware": true, "denyWarnings": true, "reportUnusedDisableDirectives": "error" }
 }
