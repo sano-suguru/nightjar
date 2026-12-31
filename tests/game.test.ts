@@ -1,20 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { MISSIONS, RANGE, START, type Mission, type Loadout } from "../src/content/data";
 import { Game } from "../src/game/game";
 import { Sound } from "../src/platform/audio";
 import { DEFAULT_KEYS } from "../src/platform/keys";
 import { World, type Building } from "../src/world/world";
-
-beforeEach(() => {
-  vi.stubGlobal("document", {
-    createElement() {
-      return {
-        getContext: () => ({ fillRect() {}, scale() {}, arc() {}, beginPath() {}, fill() {} }),
-      };
-    },
-  });
-});
-afterEach(() => vi.unstubAllGlobals());
 
 function game(mission: Mission = RANGE, conditions: string[] = [], parts: Partial<Loadout> = {}) {
   return new Game(

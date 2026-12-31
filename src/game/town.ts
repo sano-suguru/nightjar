@@ -87,7 +87,6 @@ const FLOORS: Floor[] = [
   [486, 280, 604, 330],
 ];
 export class Town {
-  ground: HTMLCanvasElement;
   scar = new Scar(W, H);
   W = W;
   H = H;
@@ -157,13 +156,7 @@ export class Town {
     a: number;
   }[] = [];
   bow = 0;
-  constructor(private snd: Sound) {
-    const c = (this.ground = document.createElement("canvas"));
-    c.width = c.height = 8;
-    const g = c.getContext("2d", { alpha: false })!;
-    g.fillStyle = "#00f";
-    g.fillRect(0, 0, 8, 8);
-  }
+  constructor(private snd: Sound) {}
   has(n: string) {
     return !n || (n.match(/[a-z]\d/g) || []).every((x) => this.done.includes(x));
   }

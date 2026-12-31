@@ -265,7 +265,7 @@ function place(k: "shaft" | "town") {
   set3 = k;
   gone = false;
   if (k === "town") {
-    R.setGround(town.ground, town.W, town.H, town.scar);
+    R.setGround(null, town.W, town.H, town.scar);
     town.far(R);
     R.zoom = 0;
   } else {

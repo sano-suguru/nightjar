@@ -1,3 +1,5 @@
+import { groundMask, MASK_SIZE } from "./ground";
+import type { District } from "../world/roads";
 import { itemAt } from "../core/collections";
 import { program, type Uniforms } from "./program";
 type Vec3 = [number, number, number];
@@ -323,6 +325,7 @@ export class Renderer {
   atlas!: WebGLTexture;
   private scarT!: WebGLTexture;
   private mask!: WebGLTexture;
+  private district: District | null = null;
   private decal!: Tgt;
   private dec: number[] = [];
   private fade = 0;
@@ -477,7 +480,7 @@ export class Renderer {
     this.decal = this.target(1, 1);
   }
   /** 新しい戦場を受け取る */
-  setGround(c: HTMLCanvasElement, W: number, H: number, scar: Scar) {
+  setGround(district: District | null, W: number, H: number, scar: Scar) {
     const gl = this.gl;
     this.W = W;
     this.H = H;
@@ -486,9 +489,13 @@ export class Renderer {
     scar.hi = scar.ny - 1;
     this.dec.length = 0;
     this.cuts = [];
-    gl.deleteTexture(this.mask);
-    this.mask = this.tex(1, 1, null, false);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    if (this.district !== district) {
+      const data = district ? groundMask(district) : new Uint8Array([0, 0, 255, 255]);
+      const size = district ? MASK_SIZE : 1;
+      gl.bindTexture(gl.TEXTURE_2D, this.mask);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      this.district = district;
+    }
     gl.deleteTexture(this.scarT);
     this.scarT = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.scarT);

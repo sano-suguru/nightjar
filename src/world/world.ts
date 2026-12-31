@@ -1,3 +1,4 @@
+import { ROADS, ROAD_WIDTH as RW, CITY_SIZE, districts, type District } from "./roads";
 import { itemAt } from "../core/collections";
 // 戦場の生成・当たり判定・経路。街は奈落の上に載っている
 import type { Renderer } from "../render/gl";
@@ -27,16 +28,7 @@ export interface Vent {
   r: number;
 }
 export type Rng = () => number;
-export type MapKind =
-  | "city"
-  | "plant"
-  | "tower"
-  | "nine"
-  | "shaft"
-  | "deep"
-  | "mill"
-  | "lift"
-  | "belly";
+type MapKind = District | "shaft" | "mill" | "lift" | "belly";
 export const rng =
   (s: number): Rng =>
   () => {
@@ -46,8 +38,6 @@ export const rng =
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-export const ROADS: [number, number, number, number] = [300, 900, 1500, 2100];
-const RW = 96;
 const CELL = 40,
   EDGE = [0, ...ROADS, 2400];
 const lo = (i: number) => itemAt(EDGE, i) + (i ? RW / 2 : 0),
@@ -113,9 +103,9 @@ export class World {
   vents: Vent[] = [];
   tanks: { x: number; y: number; hp: number; t: number }[] = [];
   decks: Rect[] = [];
-  ground: HTMLCanvasElement;
-  W = 2400;
-  H = 2400;
+  readonly ground: District | null = null;
+  W: number = CITY_SIZE;
+  H: number = CITY_SIZE;
   N: number;
   M: number;
   nav: Uint8Array;
@@ -140,16 +130,8 @@ export class World {
     this.nav = new Uint8Array(this.N * this.M);
     this.queue = new Int32Array(this.nav.length);
     this.scar = new Scar(this.W, this.H);
-    const c = (this.ground = document.createElement("canvas"));
-    const g = (
-      (c.width = 1024),
-      (c.height = kind === "shaft" ? 2048 : 1024),
-      c.getContext("2d", { alpha: false })!
-    );
     if (kind === "shaft") {
       this.shaft(R);
-      g.fillStyle = "#00f";
-      g.fillRect(0, 0, 1024, 2048);
       this.buildNav();
       return;
     }
@@ -168,15 +150,11 @@ export class World {
         ] as const)
           this.curb.push([x, y, w, d]);
       }
-      g.fillStyle = "#00f";
-      g.fillRect(0, 0, 1024, 1024);
       this.buildNav();
       return;
     }
-    const plaza: [number, number, number][] = [[1200, 2250, 170]];
-    if (kind === "plant") plaza.push([1200, 1200, 300]);
-    if (kind === "tower") plaza.push([1200, 620, 420]);
-    if (kind === "nine") plaza.push([1200, 640, 150]);
+    this.ground = kind;
+    const plaza = districts[kind].plazas;
     // 床
     const pits: Rect[] = PITS[kind].map(([i, j, a, b, e, f]) => {
       const x = lo(i),
@@ -356,43 +334,6 @@ export class World {
       )
         this.tanks.push({ x, y, hp: 60, t: -1 });
     }
-    // 路面図
-    const q = 1024 / 2400;
-    g.fillStyle = "#000";
-    g.fillRect(0, 0, 1024, 1024);
-    g.scale(q, q);
-    g.globalCompositeOperation = "lighter";
-    g.filter = "blur(1px)";
-    g.fillStyle = "#00f";
-    for (const p of plaza) {
-      g.beginPath();
-      g.arc(p[0], p[1], p[2] * 0.95, 0, 7);
-      g.fill();
-    }
-    if (kind === "nine" || kind === "plant") {
-      g.fillStyle = kind === "nine" ? "#0000a0" : "#000070";
-      g.fillRect(0, 0, 2400, 2400);
-    }
-    for (const r of ROADS) {
-      g.globalCompositeOperation = "lighten";
-      g.fillStyle = "#f00";
-      g.fillRect(r - RW / 2, 0, RW, 2400);
-      g.fillRect(0, r - RW / 2, 2400, RW);
-    }
-    g.fillStyle = "#0f0";
-    g.globalCompositeOperation = "lighter";
-    for (const r of ROADS)
-      for (let z = 0; z < 2400; z += 44) {
-        if (ROADS.some((k) => Math.abs(k - z - 12) < 70)) continue;
-        g.fillRect(r - 2, z, 4, 24);
-        g.fillRect(z, r - 2, 24, 4);
-      }
-    for (const x of ROADS)
-      for (const y of ROADS)
-        for (let k = -36; k <= 36; k += 12) {
-          g.fillRect(x + k - 3, y + 56, 6, 18);
-          g.fillRect(x + k - 3, y - 74, 6, 18);
-        }
     this.buildNav();
   }
   private shaft(R: Rng) {
