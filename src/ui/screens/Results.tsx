@@ -1,20 +1,9 @@
 import { type Mission } from "../../content/missions";
 import { ENDINGS } from "../../content/story";
-import type { Result } from "../../game/entities";
+import type { Report } from "../../game/missions/settlement";
 import { tr } from "../../i18n/i18n";
 import { Sheet, credits } from "./Sheet";
 
-export interface Report {
-  res: Result;
-  pay: number;
-  ammo: number;
-  log: [string, string][];
-  fix: number;
-  first: boolean;
-  rank: string;
-  why: string;
-  next: string[];
-}
 interface Props {
   report: Report;
   mission: Mission;
@@ -44,8 +33,9 @@ export function Results({
   retry,
   ending,
 }: Props) {
-  const { res, pay, ammo, fix, rank, why, next, first, log } = report;
-  const net = Math.max(0, pay - ammo - fix);
+  const { res, pay, net, fix, rank, penalty, score, next, first, log } = report;
+  const { ammo } = res;
+  const why = `${penalty.objective ? (penalty.sneak ? "見つかった" : "はぐれた人") + ` -${penalty.objective} / ` : ""}被弾 -${penalty.damage} / 時間 -${penalty.time} / 修理剤 -${penalty.repair}。`;
   const advice = ADVICE[m.id];
   const buttons = (
     <div class="row">
@@ -89,9 +79,8 @@ export function Results({
               <br />
               {tr(why)}
               <br />
-              {next.map((label) => (
-                <i key={label}>{tr(label)}</i>
-              ))}
+              <i>{tr(`評価点 ${score}`)}</i>
+              {next && <i>{tr(`${next.rank}は${next.minimum}点から`)}</i>}
             </span>
           </p>
           {first &&
