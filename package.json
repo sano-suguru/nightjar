@@ -1,5 +1,5 @@
 {
-  "name": "nightjar",
+  "name": "nightjar-workspace",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,18 +10,18 @@
     "lint:fix": "oxlint --fix .",
     "fmt": "oxfmt --write .",
     "fmt:check": "oxfmt --check .",
-    "check": "npm run typecheck && npm run lint && npm run fmt:check && npm run knip",
-    "build": "npm run typecheck && vite build",
-    "test": "npm run test:unit && npm run build && npm run test:e2e",
-    "desktop:prepare": "npm run build && npm --prefix desktop run stage",
-    "desktop:build": "npm run desktop:prepare && npm --prefix desktop run package",
+    "check": "pnpm typecheck && pnpm lint && pnpm fmt:check && pnpm knip",
+    "build": "pnpm typecheck && vite build",
+    "test": "pnpm test:unit && pnpm build && pnpm test:e2e",
+    "desktop:prepare": "pnpm build && pnpm --dir desktop run stage",
+    "desktop:build": "pnpm desktop:prepare && pnpm --dir desktop run package",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
     "knip": "knip --treat-config-hints-as-errors"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
-    "@types/node": "24.19.5",
+    "@types/node": "26.6.12",
     "knip": "6.59.0",
     "lefthook": "2.3.3",
     "oxfmt": "0.85.0",
@@ -32,9 +32,7 @@
     "vitest": "5.1.2"
   },
   "engines": {
-    "node": ">=24"
+    "node": "26.x"
   },
-  "allowScripts": {
-    "lefthook": true
-  }
+  "packageManager": "pnpm@12.31.0"
 }

@@ -1,0 +1,9 @@
+packages:
+  - desktop
+  - desktop/app
+
+allowBuilds:
+  lefthook: true
+
+minimumReleaseAgeExclude:
+  - "@fontsource/noto-serif-tc@6.0.2"
