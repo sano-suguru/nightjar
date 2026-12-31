@@ -25,8 +25,12 @@ test("初回起動から戦闘を開始し、一時停止して再開できる",
 });
 
 test("言語設定を保存し、再読み込み後も使える", async ({ page }) => {
+  // 言語設定は DOM と保存データを検証する。背景の WebGL 描画は進めない。
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
   await page.goto("/");
-  await page.getByRole("button", { name: "English" }).click();
+  await page.getByRole("button", { name: "English" }).press("Enter");
   await expect(page.getByRole("button", { name: "Begin" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "NIGHTJAR" })).toBeVisible();

@@ -3,6 +3,8 @@ import { defineConfig } from "@playwright/test";
 const baseURL = "http://127.0.0.1:4173";
 export default defineConfig({
   testDir: "tests",
+  fullyParallel: true,
+  workers: 2,
   timeout: 90_000,
   expect: { timeout: 20_000 },
   use: {
