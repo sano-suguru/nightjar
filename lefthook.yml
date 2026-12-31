@@ -1,0 +1,9 @@
+pre-commit:
+  parallel: true
+  jobs:
+    - name: format
+      glob: "*.{js,mjs,cjs,ts,css,html,json,md,yml,yaml}"
+      run: npm exec -- oxfmt --check {staged_files}
+    - name: lint
+      glob: "*.{js,mjs,cjs,ts}"
+      run: npm exec -- oxlint {staged_files}

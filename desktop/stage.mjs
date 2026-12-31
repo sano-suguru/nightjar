@@ -1,6 +1,7 @@
 // 同じ Vite ビルドを PC 版でも使い、外部フォントだけをローカルに置き換える。
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const dir = import.meta.dirname;
 const dist = path.resolve(dir, "../dist");
@@ -19,15 +20,16 @@ if (!html.includes("./fonts/fonts.css") || /(?:href|src)="https?:/.test(html)) {
 fs.rmSync(web, { recursive: true, force: true });
 fs.cpSync(dist, web, { recursive: true });
 fs.mkdirSync(fonts);
-const families = {
-  "dela-gothic-one": [400],
-  "zen-kaku-gothic-new": [500, 700],
-  "saira-condensed": [500, 600],
-  "noto-serif-tc": [900],
-};
+const families = [
+  [import.meta.resolve("@fontsource/dela-gothic-one"), [400]],
+  [import.meta.resolve("@fontsource/zen-kaku-gothic-new"), [500, 700]],
+  [import.meta.resolve("@fontsource/saira-condensed"), [500, 600]],
+  [import.meta.resolve("@fontsource/noto-serif-tc"), [900]],
+];
 let css = "";
-for (const [family, weights] of Object.entries(families)) {
-  const source = path.join(dir, "node_modules/@fontsource", family);
+for (const [font, weights] of families) {
+  const source = path.dirname(fileURLToPath(font));
+  const family = path.basename(source);
   fs.copyFileSync(path.join(source, "LICENSE"), path.join(fonts, family + "-LICENSE.txt"));
   for (const weight of weights) {
     css += fs

@@ -223,7 +223,7 @@ const W = (
   vis: "rifle",
   ...o,
 });
-export const RIGHT: Weapon[] = [
+const RIGHT: Weapon[] = [
   W({
     id: "rifle",
     name: "五三式小銃",
@@ -340,7 +340,7 @@ export const RIGHT: Weapon[] = [
     vis: "rifle",
   }),
 ];
-export const LEFT: Weapon[] = [
+const LEFT: Weapon[] = [
   W({
     id: "blade",
     name: "溶断刀",
@@ -441,7 +441,7 @@ export const LEFT: Weapon[] = [
     vis: "bz",
   }),
 ];
-export const BACK: Weapon[] = [
+const BACK: Weapon[] = [
   W({
     id: "ms4",
     name: "四連誘導弾",
@@ -595,7 +595,7 @@ export function spec(lo: Loadout): Spec {
   };
 }
 
-export type MType =
+type MType =
   | "sweep"
   | "convoy"
   | "defend"

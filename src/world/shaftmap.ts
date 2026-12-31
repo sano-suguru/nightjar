@@ -94,7 +94,7 @@ for (const [x, y, w, d, h] of COVER) S(x - w / 2, y - d / 2, x + w / 2, y + d / 
 // 熱槽。撃てば周りごと吹き飛ぶ
 export const OX = 640,
   OY = 10560; // 本編の座標へのずれ
-export { SHOPS, COVER };
+export { SHOPS };
 export const TANKS: [number, number][] = [
   [118, -1720],
   [-120, -1890],

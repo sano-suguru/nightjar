@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "automerge": false,
+  "rangeStrategy": "pin",
+  "packageRules": [
+    { "matchPackageNames": ["@types/node"], "allowedVersions": "24.x" },
+    { "matchPackageNames": ["vite", "vitest"], "groupName": "Vite and Vitest" },
+    { "matchPackageNames": ["oxlint", "oxlint-tsgolint", "oxfmt"], "groupName": "Oxc" }
+  ]
+}

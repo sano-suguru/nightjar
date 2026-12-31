@@ -2,15 +2,15 @@
 import type { Scar } from "../world/scar";
 import { MESH } from "./whale";
 export const TILT = 0.5;
-export const D = 1100; // 視点の高さ
+const D = 1100; // 視点の高さ
 const ZA = -0.7283,
   ZB = 1.0809; // 奥行きの割り当て(高さ+700 から -8800 まで)
 const BF = 16,
   SF = 12,
   LF = 8,
   GF = 16;
-export const CUT_R = 34,
-  CUT_Z = 22; // 「一線」が穿つ半径と高さ
+export const CUT_R = 34;
+const CUT_Z = 22; // 「一線」が穿つ半径と高さ
 const HEAD = `#version 300 es
 precision highp float;precision highp int;precision highp sampler2D;
 uniform vec2 uCam,uS;uniform float uTilt;
@@ -31,7 +31,7 @@ void main(){vec3 s=i1.xyz;float tp=1.-i1.w*aP.z;vec3 l=vec3(aP.xy*s.xy*tp,aP.z*s
 const F_SHD = `#version 300 es
 precision mediump float;void main(){}`;
 /** 影の中かどうか。1で光が届く */
-export const SHADE = `uniform highp sampler2DShadow uShd;uniform vec3 uSh;uniform float uTx;
+const SHADE = `uniform highp sampler2DShadow uShd;uniform vec3 uSh;uniform float uTx;
 float sunlit(vec3 P){vec2 q=(P.xy+${SUN}*P.z-uSh.xy)*uSh.z*.5+.5;if(q.x<.002||q.y<.002||q.x>.998||q.y>.998||P.z<-850.)return 1.;float d=.5-P.z/${SZ * 2}.-.0009;vec2 t=vec2(uTx,0.);
  return (texture(uShd,vec3(q+t.xy*.9+t.yx*.4,d))+texture(uShd,vec3(q-t.xy*.4+t.yx*.9,d))+texture(uShd,vec3(q-t.xy*.9-t.yx*.4,d))+texture(uShd,vec3(q+t.xy*.4-t.yx*.9,d)))*.25;}
 /** 面の荒れを光の当たりに移す */

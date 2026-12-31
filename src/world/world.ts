@@ -45,8 +45,8 @@ export const rng =
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-export const ROADS = [300, 900, 1500, 2100],
-  RW = 96;
+export const ROADS = [300, 900, 1500, 2100];
+const RW = 96;
 const CELL = 40,
   EDGE = [0, ...ROADS, 2400];
 const lo = (i: number) => EDGE[i] + (i ? RW / 2 : 0),

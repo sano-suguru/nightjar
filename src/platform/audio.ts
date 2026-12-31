@@ -590,4 +590,3 @@ export class Sound {
     return b;
   }
 }
-export type SoundName = Snd;

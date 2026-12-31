@@ -1,5 +1,5 @@
 // 傷の地図。攻撃が壁や床に残した跡を、描画と当たり判定の両方が見る
-export const CS = 8;
+const CS = 8;
 export class Scar {
   nx: number;
   ny: number;

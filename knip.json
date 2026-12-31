@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "workspaces": {
+    ".": { "entry": ["src/main.ts"] },
+    "desktop": {},
+    "desktop/app": { "entry": ["preload.js"] }
+  },
+  "rules": { "cycles": "error" }
+}

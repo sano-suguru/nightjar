@@ -17,7 +17,7 @@ const df = (a: number, b: number) => {
     return d;
   },
   turn = (a: number, b: number, m: number) => a + cl(df(a, b), -m, m);
-/** 盾が守る角度の半分 */ export const ARC = 0.95;
+/** 盾が守る角度の半分 */ const ARC = 0.95;
 /** 向き直る速さ(1秒あたりのラジアン) */ const TURN = {
   shield: 1.22,
   tank: 0.95,
@@ -44,7 +44,7 @@ export function thru<T>(b: Building | null | undefined, f: () => T): T {
   b.dead = false;
   return v;
 }
-export const bond = (a: Unit, b: Unit) => {
+const bond = (a: Unit, b: Unit) => {
   a.buddy = b;
   b.buddy = a;
   a.sd = 1;
@@ -598,7 +598,7 @@ const sink = (g: Game, u: Unit) => {
 
 // ================= 蹴り =================
 const LIGHT = new Set(["walker", "shield", "sniper"]);
-export function kick(g: Game) {
+function kick(g: Game) {
   const p = g.p;
   if (p.dashT <= 0 || p.dead) return;
   for (const u of g.u) {
@@ -712,7 +712,7 @@ function flung(g: Game, u: Unit, dt: number) {
   }
 }
 /** ぎりぎりで避けた */
-export function juke(g: Game, k: number) {
+function juke(g: Game, k: number) {
   if (g.juked || g.t < g.jukeT) return;
   g.juked = true;
   g.jukeT = g.t + (k > 150 ? 0.5 : 1.4);

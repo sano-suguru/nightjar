@@ -4,5 +4,8 @@
   "private": true,
   "description": "ナイトジャー 灰域残存",
   "main": "main.js",
+  "optionalDependencies": {
+    "steamworks.js": "0.4.0"
+  },
   "productName": "ナイトジャー"
 }

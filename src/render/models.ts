@@ -680,30 +680,6 @@ export function surveyor(
   k.b(0, 0, 58, 1.4, 1.4, 32, ST);
   k.b(0, 0, 55, 4, 4, 4, MG, 0.6, 0.5);
 }
-/** 巡回機: ごく普通の相手。低く構えて遅い弾を撃つ */
-export function mite(
-  r: Renderer,
-  x: number,
-  y: number,
-  aim: number,
-  ph: number,
-  fl: number,
-  hot: number,
-  z: number,
-) {
-  const k = new Kit(r, x, y, z, aim, fl, 1.15);
-  for (const s of [-1, 1])
-    for (const q of [-1, 1]) {
-      const st = Math.sin(ph + (s * q > 0 ? 0 : 3.14)) * 4;
-      k.b(q * 9 + st, s * 11, 0, 8, 3, 3, DK);
-      k.b(q * 8 + st * 0.5, s * 10, 2, 3, 3, 9, ST, 0.2, 0, 0, -q * 2);
-    }
-  k.b(0, 0, 9, 19, 14, 7, DK, 0.25);
-  k.b(-3, 0, 16, 11, 11, 5, BONE, 0.35);
-  k.b(14, 0, 12, 14, 3.4, 3.4, ST);
-  k.b(21.5, 0, 12.4, 1.4, 2.4, 2.4, MG, 0, 0.35 + hot);
-  k.b(4, 4.5, 18, 2, 2.4, 1.6, MG, 0, 0.9);
-}
 /** 継ぎ手: 一本の索で結ばれた二体。片方だけでは立っていられない */
 export function linked(
   r: Renderer,
