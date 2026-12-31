@@ -1,34 +1,27 @@
-import { itemAt } from "../core/collections";
-// 敵の役割。照らす・組む・かばう・落とす・移る・見張る
-import type { Game, Unit, FoeKind } from "./game";
-import type { Building } from "../world/world";
-import type { Renderer } from "../render/gl";
-/** 狙う相手。熱源を狙う者は、自機が近くにいなければ熱源へ向かう */
+import { TAU, angleDelta, turn } from "../../core/geometry";
+import type { Building } from "../../world/world";
+import { thru, ARC } from "../combat/cover";
+import { areaDamage, damageUnit } from "../combat/damage";
+import { moveUnit } from "../combat/mech";
+import { damageBuilding, debris, digGround, hitTanks } from "../combat/terrain";
+import { fireShot } from "../combat/weapons";
+import { dust, explosion, flashLight, particle, shockRing, sparks, volumeAt } from "../effects";
+import type { Unit } from "../entities";
+import type { BattleView, Game } from "../game";
+
+type EnemyView = Pick<BattleView, "w" | "h" | "toScreen">;
 const mark = (g: Game, u: Unit): Unit => {
   const c = g.core;
   return c && !c.dead && ((u.obj && hypot(g.p.x - u.x, g.p.y - u.y) > 170) || g.p.dead) ? c : g.p;
 };
-const TAU = Math.PI * 2,
-  cl = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v),
-  { sin, cos, atan2, hypot, abs, min, max, random } = Math;
-const df = (a: number, b: number) => {
-    let d = (b - a) % TAU;
-    if (d > Math.PI) d -= TAU;
-    if (d < -Math.PI) d += TAU;
-    return d;
-  },
-  turn = (a: number, b: number, m: number) => a + cl(df(a, b), -m, m);
-/** 盾が守る角度の半分 */ const ARC = 0.95;
+const { sin, cos, atan2, hypot, abs, min, max, random } = Math;
 /** 向き直る速さ(1秒あたりのラジアン) */ const TURN = {
   shield: 1.22,
   tank: 0.95,
   turret: 1.3,
   walker: 5,
 };
-/** 見張りの扇 */ const EYE = { r: 360, h: 0.62 };
-const MELEE = new Set(["blade", "pile", "nata"]),
-  GUN = new Set(["rifle", "mg", "mgL", "dmr", "burst", "laser"]),
-  MIS = new Set(["ms4", "vt8"]);
+/** 見張りの扇 */ export const EYE = { r: 360, h: 0.62 };
 export interface Rain {
   x: number;
   y: number;
@@ -37,21 +30,6 @@ export interface Rain {
   s: number;
   own: Unit;
 }
-/** 建物を無いものとして確かめる(屋根の上の相手に使う) */
-export function thru<T>(b: Building | null | undefined, f: () => T): T {
-  if (!b || b.dead) return f();
-  b.dead = true;
-  const v = f();
-  b.dead = false;
-  return v;
-}
-const bond = (a: Unit, b: Unit) => {
-  a.buddy = b;
-  b.buddy = a;
-  a.sd = 1;
-  b.sd = -1;
-};
-
 const drive = (u: Unit, a: number, v: number, dt: number) => {
   const k = 1 - Math.exp(-dt * 5);
   u.vx += (cos(a) * v - u.vx) * k;
@@ -71,7 +49,7 @@ function tread(g: Game, u: Unit, dt: number) {
         u.y += (ey / l) * (m - l) * 0.4;
       }
     }
-  g.move(u, dt);
+  moveUnit(g, u, dt);
   const v = hypot(u.vx, u.vy);
   if (v < 8 || fly) return;
   u.leg = turn(u.leg, atan2(u.vy, u.vx), dt * (u.kind === "tank" ? 2 : 5));
@@ -99,7 +77,7 @@ function tread(g: Game, u: Unit, dt: number) {
 const way = (g: Game, u: Unit, see: boolean, a: number, p: Unit = g.p) =>
   see ? a : g.w.dir(p === g.core ? g.fC : g.fP, u.x, u.y, p.x, p.y);
 
-export function role(g: Game, u: Unit, dt: number): boolean {
+export function role(g: Game, u: Unit, dt: number, view: EnemyView): boolean {
   const p = u.kind === "drone" ? g.p : mark(g, u),
     dx = p.x - u.x,
     dy = p.y - u.y,
@@ -125,7 +103,7 @@ export function role(g: Game, u: Unit, dt: number): boolean {
     }
   }
   if (u.kind === "sniper") {
-    perched(g, u, dt, d, a, live);
+    perched(g, u, dt, d, a, live, view);
     return true;
   }
   if (u.stun > 0) {
@@ -133,7 +111,7 @@ export function role(g: Game, u: Unit, dt: number): boolean {
     u.vy *= 0.9;
     u.st = 0;
     u.look = 0;
-    if (u.kind !== "turret") g.move(u, dt);
+    if (u.kind !== "turret") moveUnit(g, u, dt);
     return true;
   }
   const see = g.w.los(u.x, u.y, p.x, p.y),
@@ -186,8 +164,8 @@ export function role(g: Game, u: Unit, dt: number): boolean {
         if (!lone) g.tip = "lit";
       }
       if (lone && u.look >= 1 && u.t <= 0) {
-        g.shoot(u, a + (random() - 0.5) * 0.12, 330, 58, 16);
-        g.snd.play("mg", g.vol(u.x, u.y) * 0.7);
+        fireShot(g, u, a + (random() - 0.5) * 0.12, 330, 58, 16);
+        g.snd.play("mg", volumeAt(g, u.x, u.y) * 0.7);
         u.t = ++u.way % 3 ? 0.15 : 2.1;
       }
       tread(g, u, dt);
@@ -201,7 +179,7 @@ export function role(g: Game, u: Unit, dt: number): boolean {
         open = see && d < 420;
       if (flank && see) {
         const ba = atan2(b.y - p.y, b.x - p.x),
-          side = Math.sign(df(ba, a + Math.PI)) || u.sd,
+          side = Math.sign(angleDelta(ba, a + Math.PI)) || u.sd,
           A = ba + side * 1.9,
           X = p.x + cos(A) * 200 - u.x,
           Y = p.y + sin(A) * 200 - u.y,
@@ -228,8 +206,8 @@ export function role(g: Game, u: Unit, dt: number): boolean {
         u.t = 0.42;
         u.way = 0;
       } else if (u.st && u.t <= 0) {
-        g.shoot(u, u.aim + (random() - 0.5) * sp, 410, 80, 26, { side: 9, off: 32 });
-        g.snd.play("rifle", g.vol(u.x, u.y) * 0.6);
+        fireShot(g, u, u.aim + (random() - 0.5) * sp, 410, 80, 26, { side: 9, off: 32 });
+        g.snd.play("rifle", volumeAt(g, u.x, u.y) * 0.6);
         if (++u.way < (g.m.danger > 3 ? 6 : 4)) u.t = 0.16;
         else {
           u.st = 0;
@@ -243,10 +221,10 @@ export function role(g: Game, u: Unit, dt: number): boolean {
       // 味方の前に立ち、撃つ前後は向きを変えられない
       u.lagT = max(0, (u.lagT || 0) - dt);
       if (p.dashT > 0.13 && d < 260 && u.lagT <= 0 && !u.st) u.lagT = 0.27;
-      if (abs(df(u.aim, a)) > ARC && d < 260 && !u.guard) {
+      if (abs(angleDelta(u.aim, a)) > ARC && d < 260 && !u.guard) {
         u.guard = 1;
         u.lagT = max(u.lagT, 0.5);
-      } else if (abs(df(u.aim, a)) < 0.3) u.guard = 0;
+      } else if (abs(angleDelta(u.aim, a)) < 0.3) u.guard = 0;
       if (!u.st && u.lagT <= 0) u.aim = turn(u.aim, a, dt * TURN.shield);
       if (u.t2 <= 0 || u.ward?.dead) {
         u.t2 = 0.6;
@@ -286,13 +264,14 @@ export function role(g: Game, u: Unit, dt: number): boolean {
       if (u.st) v = 0;
       v *= 0.45 + 1.1 * abs(sin(g.t * 3.4 + u.ox));
       drive(u, m, v, dt);
-      if (!u.st && u.t <= 0 && d < 215 && see && ready && abs(df(u.aim, a)) < 0.5) {
+      if (!u.st && u.t <= 0 && d < 215 && see && ready && abs(angleDelta(u.aim, a)) < 0.5) {
         u.st = 1;
         u.t = 0.42;
-        g.snd.play("measure", g.vol(u.x, u.y) * 0.8);
+        g.snd.play("measure", volumeAt(g, u.x, u.y) * 0.8);
       } else if (u.st === 1 && u.t <= 0) {
         for (let i = 0; i < 7; i++)
-          g.shoot(
+          fireShot(
+            g,
             u,
             u.aim + (i - 3) * 0.115 + (random() - 0.5) * 0.04,
             400 + random() * 50,
@@ -300,7 +279,7 @@ export function role(g: Game, u: Unit, dt: number): boolean {
             28,
             { side: 4, off: 30, range: 270 },
           );
-        g.snd.play("sg", g.vol(u.x, u.y) * 0.8);
+        g.snd.play("sg", volumeAt(g, u.x, u.y) * 0.8);
         u.st = 2;
         u.t = 0.32;
       } else if (u.st === 2 && u.t <= 0) {
@@ -321,8 +300,8 @@ export function role(g: Game, u: Unit, dt: number): boolean {
         if (!near && d < 700 && (see || lit)) {
           u.st = 1;
           u.t = 0.55;
-          g.snd.play("clamp", g.vol(u.x, u.y) * 0.8);
-        } else if (near && see && abs(df(u.aim, a)) < 0.3) {
+          g.snd.play("clamp", volumeAt(g, u.x, u.y) * 0.8);
+        } else if (near && see && abs(angleDelta(u.aim, a)) < 0.3) {
           u.st = 3;
           u.t = 0.95;
           g.snd.play("alert", 0.5);
@@ -344,15 +323,15 @@ export function role(g: Game, u: Unit, dt: number): boolean {
           });
         }
         g.tip = "rain";
-        g.snd.play("bz", g.vol(u.x, u.y));
-        g.flash(u.x, u.y, 40, 200, 1, 0.5, 0.3, 0.2);
-        g.dust(u.x, u.y, 8, 18);
+        g.snd.play("bz", volumeAt(g, u.x, u.y));
+        flashLight(g, u.x, u.y, 40, 200, 1, 0.5, 0.3, 0.2);
+        dust(g, u.x, u.y, 8, 18);
         u.rec[0] = 1;
         u.st = 0;
         u.t = 4.4;
       } else if (u.st === 3 && u.t <= 0) {
-        g.shoot(u, u.aim, 480, 360, 190, { splash: 50, off: 48, big: 3, range: 420 });
-        g.snd.play("bz", g.vol(u.x, u.y));
+        fireShot(g, u, u.aim, 480, 360, 190, { splash: 50, off: 48, big: 3, range: 420 });
+        g.snd.play("bz", volumeAt(g, u.x, u.y));
         u.st = 0;
         u.t = 2.6;
       }
@@ -364,13 +343,13 @@ export function role(g: Game, u: Unit, dt: number): boolean {
       if (!u.st) {
         const goal = u.guard + sin(g.t * 0.55 + u.ox) * 0.5;
         u.aim = turn(u.aim, goal, dt * 1.1);
-        if (on && ((d < EYE.r && abs(df(u.aim, a)) < EYE.h) || (lit && d < 460))) {
+        if (on && ((d < EYE.r && abs(angleDelta(u.aim, a)) < EYE.h) || (lit && d < 460))) {
           u.st = 1;
           u.t = 0.55;
           u.way = 0;
           u.look = 0;
           g.tip = "zone";
-          g.snd.play("alert", g.vol(u.x, u.y) * 0.8);
+          g.snd.play("alert", volumeAt(g, u.x, u.y) * 0.8);
         }
         return true;
       }
@@ -380,12 +359,12 @@ export function role(g: Game, u: Unit, dt: number): boolean {
         u.st = 0;
         return true;
       }
-      if (u.t <= 0 && on && abs(df(u.aim, a)) < 0.22 && d < 450) {
-        g.shoot(u, u.aim + (random() - 0.5) * (lit ? 0.03 : 0.1), 430, 78, 24, {
+      if (u.t <= 0 && on && abs(angleDelta(u.aim, a)) < 0.22 && d < 450) {
+        fireShot(g, u, u.aim + (random() - 0.5) * (lit ? 0.03 : 0.1), 430, 78, 24, {
           side: u.way % 2 ? 4 : -4,
           off: 32,
         });
-        g.snd.play("rifle", g.vol(u.x, u.y) * 0.6);
+        g.snd.play("rifle", volumeAt(g, u.x, u.y) * 0.6);
         u.t = ++u.way % 6 ? 0.15 : 1.8;
       }
       return true;
@@ -393,15 +372,20 @@ export function role(g: Game, u: Unit, dt: number): boolean {
   }
   return false;
 }
-/** 撃つ側が画面に映っているか。映っていない相手からは撃たれない */
-const onView = (g: Game, u: Unit) => {
-  const r = g.ren;
-  if (!r) return true;
+const onView = (r: EnemyView, u: Unit) => {
   const [x, y] = r.toScreen(u.x, u.y, u.z);
   return x > 24 && y > 40 && x < r.w - 24 && y < r.h - 10;
 };
 /** 屋根の狙撃手。一発ごとに別の屋根へ跳ぶ。足場が崩れれば落ちる */
-function perched(g: Game, u: Unit, dt: number, d: number, a: number, live: boolean) {
+function perched(
+  g: Game,
+  u: Unit,
+  dt: number,
+  d: number,
+  a: number,
+  live: boolean,
+  view: EnemyView,
+) {
   const p = mark(g, u),
     pick = (far: boolean) => {
       let best: Building | null = null,
@@ -450,7 +434,7 @@ function perched(g: Game, u: Unit, dt: number, d: number, a: number, live: boole
     u.st = 4;
     u.vy2 = 0;
     u.vx = u.vy = 0;
-    g.sparks(u.x, u.y, u.z, 8, 0, TAU, true);
+    sparks(g, u.x, u.y, u.z, 8, 0, TAU, true);
   }
   if (u.st === 4) {
     u.vy2 = (u.vy2 || 0) + 620 * dt;
@@ -459,14 +443,14 @@ function perched(g: Game, u: Unit, dt: number, d: number, a: number, live: boole
     u.z = 0;
     u.st = 0;
     u.t = 2.5;
-    g.dust(u.x, u.y, 8, 18);
-    g.snd.play("slab", g.vol(u.x, u.y) * 0.8);
+    dust(g, u.x, u.y, 8, 18);
+    g.snd.play("slab", volumeAt(g, u.x, u.y) * 0.8);
     if (!g.w.onDeck(u.x, u.y)) {
       sink(g, u);
       return;
     }
     u.stag = 0;
-    g.hurt(u, 130, 1e6, u.x + 6, u.y, p);
+    damageUnit(g, u, 130, 1e6, u.x + 6, u.y, p);
     return;
   }
   if (u.st === 3) {
@@ -489,8 +473,8 @@ function perched(g: Game, u: Unit, dt: number, d: number, a: number, live: boole
       u.perch = h.b;
       u.st = 0;
       u.t = 1.1 + random() * 0.5;
-      g.dust(u.x, u.y, 4, 12);
-      g.snd.play("step", g.vol(u.x, u.y) * 2);
+      dust(g, u.x, u.y, 4, 12);
+      g.snd.play("step", volumeAt(g, u.x, u.y) * 2);
     }
     return;
   }
@@ -498,7 +482,7 @@ function perched(g: Game, u: Unit, dt: number, d: number, a: number, live: boole
     u.st = 0;
     u.vx *= 0.9;
     u.vy *= 0.9;
-    if (!u.perch) g.move(u, dt);
+    if (!u.perch) moveUnit(g, u, dt);
     return;
   }
   if (!u.awake || !live) {
@@ -510,8 +494,8 @@ function perched(g: Game, u: Unit, dt: number, d: number, a: number, live: boole
       u.perch = null;
       u.st = 3;
       u.aim = atan2(b.y - u.y, b.x - u.x);
-      g.dust(u.x, u.y, 4, 12);
-      g.snd.play("dash", g.vol(u.x, u.y) * 0.7);
+      dust(g, u.x, u.y, 4, 12);
+      g.snd.play("dash", volumeAt(g, u.x, u.y) * 0.7);
     },
     see = thru(u.perch, () => g.w.los(u.x, u.y, p.x, p.y));
   if (u.st === 1) {
@@ -530,12 +514,12 @@ function perched(g: Game, u: Unit, dt: number, d: number, a: number, live: boole
       q = abs(-(p.x - u.x) * s + (p.y - u.y) * c);
     if (hit[1]) {
       g.hv = [c, s];
-      g.hitB(hit[1], 200);
-      g.dig(u.x + c * (L + 5), u.y + s * (L + 5), 13, 200);
+      damageBuilding(g, hit[1], 200);
+      digGround(g, u.x + c * (L + 5), u.y + s * (L + 5), 13, 200);
     }
     for (let i = 0; i < 9; i++) {
       const k = ((i + 0.5) / 9) * L;
-      g.part(2, u.x + c * k, u.y + s * k, u.z + 20 - u.z * min(1, k / max(60, d)), {
+      particle(g, 2, u.x + c * k, u.y + s * k, u.z + 20 - u.z * min(1, k / max(60, d)), {
         len: L / 18 + 3,
         wid: 3.6,
         rot: u.aim,
@@ -545,11 +529,11 @@ function perched(g: Game, u: Unit, dt: number, d: number, a: number, live: boole
         b: 0.16,
         drag: 0,
       });
-      g.flash(u.x + c * k, u.y + s * k, 20, 90, 1, 0.3, 0.16, 0.14);
+      flashLight(g, u.x + c * k, u.y + s * k, 20, 90, 1, 0.3, 0.16, 0.14);
     }
-    if (f > 0 && f < L + p.r + 8 && q < p.r + 5) g.hurt(p, 520, 170, u.x, u.y, u);
+    if (f > 0 && f < L + p.r + 8 && q < p.r + 5) damageUnit(g, p, 520, 170, u.x, u.y, u);
     else if (f > 0 && q < 78 && p === g.p && g.dashAgo < 0.5) juke(g, 240);
-    g.snd.play("snipe", max(0.3, g.vol(u.x, u.y)));
+    g.snd.play("snipe", max(0.3, volumeAt(g, u.x, u.y)));
     u.rec[0] = 1;
     u.st = 2;
     u.t = 0.55;
@@ -564,13 +548,13 @@ function perched(g: Game, u: Unit, dt: number, d: number, a: number, live: boole
     return;
   }
   u.aim = turn(u.aim, a, dt * 3);
-  if (see && onView(g, u)) {
+  if (see && onView(view, u)) {
     u.look = 0;
     if (u.t <= 0 && g.t > 4) {
       u.st = 1;
       u.t = 1.45;
       g.tip = u.perch ? "perch" : "";
-      g.snd.play("alert", max(0.4, g.vol(u.x, u.y)));
+      g.snd.play("alert", max(0.4, volumeAt(g, u.x, u.y)));
     }
   } else if ((u.look += dt) > 2.2 && d < 1000) {
     u.look = 0;
@@ -598,7 +582,6 @@ const sink = (g: Game, u: Unit) => {
   g.snd.play("dash", 0.7);
 };
 
-// ================= 蹴り =================
 const LIGHT = new Set(["walker", "shield", "sniper"]);
 function kick(g: Game) {
   const p = g.p;
@@ -615,7 +598,7 @@ function kick(g: Game) {
     )
       continue;
     let A = atan2(p.vy, p.vx);
-    if (abs(df(A, atan2(u.y - p.y, u.x - p.x))) > 1.3) continue;
+    if (abs(angleDelta(A, atan2(u.y - p.y, u.x - p.x))) > 1.3) continue;
     // 飛ばす先に敵がいれば、少しだけそちらへ寄せる
     let bs = 0.5;
     const A0 = A;
@@ -623,7 +606,7 @@ function kick(g: Game) {
       if (q !== u && q.team === 1 && !q.dead && !q.perch && q.kind !== "drone") {
         const l = hypot(q.x - u.x, q.y - u.y),
           e = atan2(q.y - u.y, q.x - u.x),
-          k = abs(df(A0, e));
+          k = abs(angleDelta(A0, e));
         if (l < 330 && k < bs) {
           bs = k;
           A = e;
@@ -639,9 +622,9 @@ function kick(g: Game) {
     g.stop = 0.07;
     g.shake += 6;
     g.snd.play("pile", 0.8);
-    g.ring(u.x, u.y, 64, 1, 0.95, 0.9);
-    g.dust(u.x, u.y, 6, 14);
-    g.sparks(u.x, u.y, 22, 12, A, 0.8, false);
+    shockRing(g, u.x, u.y, 64, 1, 0.95, 0.9);
+    dust(g, u.x, u.y, 6, 14);
+    sparks(g, u.x, u.y, 22, 12, A, 0.8, false);
     g.kicks++;
     return;
   }
@@ -659,18 +642,18 @@ function flung(g: Game, u: Unit, dt: number) {
       u.stun = max(u.stun, 1.4);
       g.stop = Math.max(g.stop, 0.05);
       g.shake += 5;
-      g.ring(u.x, u.y, 56, 1, 0.9, 0.8);
-      g.hurt(u, hp, 0, u.x - c * 9, u.y - s * 9, g.p);
+      shockRing(g, u.x, u.y, 56, 1, 0.9, 0.8);
+      damageUnit(g, u, hp, 0, u.x - c * 9, u.y - s * 9, g.p);
     };
   for (let i = 0; i < 2; i++) {
     u.x += (c * v * dt) / 2;
     u.y += (s * v * dt) / 2;
-    if (random() < 0.5) g.dust(u.x, u.y, 1, 9, 0.4);
+    if (random() < 0.5) dust(g, u.x, u.y, 1, 9, 0.4);
     if (!g.w.onDeck(u.x, u.y)) {
       sink(g, u);
       return;
     }
-    g.tanksAt(u.x, u.y, 16, 99);
+    hitTanks(g, u.x, u.y, 16, 99);
     for (const o of g.u)
       if (
         o !== u &&
@@ -681,9 +664,9 @@ function flung(g: Game, u: Unit, dt: number) {
         hypot(o.x - u.x, o.y - u.y) < o.r + u.r + 4
       ) {
         g.snd.play("clash", 0.8);
-        g.sparks(o.x, o.y, 24, 16, u.fa, 1.4, false);
+        sparks(g, o.x, o.y, 24, 16, u.fa, 1.4, false);
         g.src = "nata";
-        g.hurt(o, 380, 330, u.x, u.y, g.p);
+        damageUnit(g, o, 380, 330, u.x, u.y, g.p);
         g.src = "";
         if (!o.dead && LIGHT.has(o.kind)) {
           o.vx += c * 260;
@@ -699,9 +682,9 @@ function flung(g: Game, u: Unit, dt: number) {
         continue;
       }
       g.hv = [c, s];
-      g.hitB(b, 620);
-      g.dig(u.x + c * (u.r + 6), u.y + s * (u.r + 6), 26, 255);
-      g.chips(u.x, u.y, 24, 8, 180);
+      damageBuilding(g, b, 620);
+      digGround(g, u.x + c * (u.r + 6), u.y + s * (u.r + 6), 26, 255);
+      debris(g, u.x, u.y, 24, 8, 180);
       g.snd.play("crush", 0.9);
       u.x -= c * 8;
       u.y -= s * 8;
@@ -723,7 +706,7 @@ function juke(g: Game, k: number) {
   p.en = min(g.spec.en, p.en + k);
   g.jukes++;
   g.tip = "juke";
-  g.ring(p.x, p.y, k > 150 ? 62 : 42, 0.8, 0.95, 1);
+  shockRing(g, p.x, p.y, k > 150 ? 62 : 42, 0.8, 0.95, 1);
   g.snd.play("charge", k > 150 ? 0.7 : 0.4);
 }
 /** 自機の側の新しい決まりと、降ってくる砲弾 */
@@ -743,7 +726,7 @@ export function rules(g: Game, dt: number) {
     q.t -= dt;
     if (q.t > 0) {
       if (q.t < 0.3)
-        g.part(2, q.x + 30 * q.t, q.y - 20 * q.t, 24 + q.t * 1500, {
+        particle(g, 2, q.x + 30 * q.t, q.y - 20 * q.t, 24 + q.t * 1500, {
           vz: -1500,
           len: 5,
           wid: 26,
@@ -758,378 +741,10 @@ export function rules(g: Game, dt: number) {
     }
     const l = hypot(p.x - q.x, p.y - q.y);
     g.cause = "曲射の砲弾";
-    g.boom(q.x, q.y, 10, 64);
-    g.splash(q.x, q.y, q.s, 320, 170, 1, q.own);
-    g.shake += 4 * g.vol(q.x, q.y);
+    explosion(g, q.x, q.y, 10, 64);
+    areaDamage(g, q.x, q.y, q.s, 320, 170, 1, q.own);
+    g.shake += 4 * volumeAt(g, q.x, q.y);
     if (l > q.s && l < q.s + 60 && g.dashAgo < 0.45) juke(g, 240);
   }
   g.rain = g.rain.filter((q) => q.t > 0);
-}
-/** 損傷の決まり。盾の向き、砲台の背中、武器の役割 */
-export function wound(
-  g: Game,
-  u: Unit,
-  d: number,
-  imp: number,
-  x: number,
-  y: number,
-): [number, number] {
-  if (u.sp || u.kind === "sit" || u.kind === "plow") return [d, imp];
-  const w = g.src,
-    side = abs(df(u.aim, atan2(y - u.y, x - u.x))),
-    mel = MELEE.has(w);
-  if (GUN.has(w)) imp *= 0.7;
-  if (mel) {
-    imp *= 1.35;
-    if (u.stun <= 0 && u.poise < 1e8) d *= 0.62;
-  }
-  if (MIS.has(w) && u.poise < 1e4 && u.kind !== "drone") {
-    if (u.st === 1 || (u.st === 3 && u.kind === "tank")) {
-      u.st = u.kind === "turret" ? 1 : 0;
-      u.t = max(u.t, 1.4);
-      g.ring(u.x, u.y, 34, 1, 1, 1);
-    } else u.t = max(u.t, 0.7);
-  }
-  if (u.stun <= 0 && u.kind === "shield") {
-    if (side < ARC && w !== "nata" && w !== "hg" && w !== "ray") {
-      g.sparks(x, y, 20, 3, u.aim, 2, false);
-      if (!mel) {
-        g.tip = "guard";
-        d *= 0.16;
-        imp *= 0.5;
-      } else {
-        d *= 0.3;
-        g.snd.play("clash", 0.5);
-      }
-    } else {
-      d *= 1.3;
-      imp *= 1.7;
-    }
-  }
-  if (u.stun <= 0 && u.kind === "turret" && side > 1.9) {
-    d *= 2;
-    imp *= 1.6;
-  }
-  return [d, imp];
-}
-/** 盾の板は体より広く、後ろの味方への弾も止める */
-export const plate = (u: Unit, x: number, y: number, pad: number) => {
-  const c = cos(u.aim),
-    s = sin(u.aim),
-    dx = x - u.x,
-    dy = y - u.y,
-    f = dx * c + dy * s,
-    q = -dx * s + dy * c;
-  return f > 4 && f < 22 + pad && abs(q) < 31;
-};
-
-/** 床に描く扇と輪。暗い縁を敷いて、雪の上でも読めるようにする */
-export function fan(
-  r: Renderer,
-  x: number,
-  y: number,
-  a: number,
-  h: number,
-  L: number,
-  k: number,
-  C: [number, number, number],
-) {
-  const seg = (X: number, Y: number, l: number, q: number) => {
-    r.addSpr(4, X, Y, 1.5, l, 2, q, 0.16, 0.06, 0.03, k * 0.6);
-    r.addSpr(5, X, Y, 2, l, 1.3, q, ...C, k);
-  };
-  for (const e of [-h, h])
-    seg(x + (cos(a + e) * (L + 22)) / 2, y + (sin(a + e) * (L + 22)) / 2, (L - 22) / 2, a + e);
-  for (let i = 0; i <= 10; i++) {
-    const q = a - h + (i / 10) * h * 2;
-    seg(x + cos(q) * L, y + sin(q) * L, (L * h) / 10, q + 1.571);
-  }
-}
-export function loop(
-  r: Renderer,
-  x: number,
-  y: number,
-  s: number,
-  w: number,
-  k: number,
-  C: [number, number, number],
-) {
-  const n = max(16, (s * 0.5) | 0);
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * TAU,
-      X = x + cos(a) * s,
-      Y = y + sin(a) * s,
-      l = ((s * Math.PI) / n) * 1.04;
-    r.addSpr(4, X, Y, 1.5, l, w * 1.5, a + 1.571, 0.16, 0.05, 0.03, k * 0.7);
-    r.addSpr(5, X, Y, 2, l, w, a + 1.571, ...C, k);
-  }
-}
-
-// ================= 前ぶれ。赤い線はまっすぐ、赤い輪はそこに落ちる =================
-export function draw(g: Game, r: Renderer) {
-  const p = g.p,
-    R: [number, number, number] = [1, 0.15, 0.08],
-    ln = (x: number, y: number, a: number, L: number, w: number, k: number, z = 2) => {
-      r.addSpr(
-        4,
-        x + (cos(a) * L) / 2,
-        y + (sin(a) * L) / 2,
-        z - 0.5,
-        L / 2,
-        w * 1.5,
-        a,
-        0.16,
-        0.02,
-        0.02,
-        k * 0.8,
-      );
-      r.addSpr(5, x + (cos(a) * L) / 2, y + (sin(a) * L) / 2, z, L / 2, w, a, ...R, k);
-    };
-  const ring = (x: number, y: number, s: number, w: number, k: number, C = R) => {
-    const n = max(16, (s * 0.5) | 0);
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU;
-      r.addSpr(
-        4,
-        x + cos(a) * s,
-        y + sin(a) * s,
-        1.5,
-        ((s * Math.PI) / n) * 1.04,
-        w * 1.5,
-        a + 1.571,
-        0.16,
-        0.02,
-        0.02,
-        k * 0.8,
-      );
-      r.addSpr(
-        5,
-        x + cos(a) * s,
-        y + sin(a) * s,
-        2,
-        ((s * Math.PI) / n) * 1.04,
-        w,
-        a + 1.571,
-        ...C,
-        k,
-      );
-    }
-  };
-  for (const q of g.rain) {
-    const k = 1 - q.t / q.max;
-    const next = !g.rain.some((o) => o.own === q.own && o.t < q.t);
-    ring(q.x, q.y, q.s, next ? 2.1 : 1.1, next ? 1 : 0.5);
-    if (next) {
-      ring(q.x, q.y, max(3, q.s * k), 1.6, 0.9);
-      r.addLight(q.x, q.y, 8, 100, 0.3 * k, 0.03, 0.02);
-    }
-  }
-  if (g.lit > 0) ring(p.x, p.y, 27, 1.3, 0.9);
-  for (const u of g.u) {
-    if (
-      u.dead ||
-      u.team !== 1 ||
-      !r.vis(u.x, u.y, 460) ||
-      (g.alt && !u.awake && g.alt.kind === "sneak") ||
-      g.alt?.frozen.has(u)
-    )
-      continue;
-    const c = cos(u.aim),
-      s = sin(u.aim);
-    if (u.kind === "drone" && u.look > 0.02) {
-      const L = hypot(p.x - u.x, p.y - u.y),
-        a = atan2(p.y - u.y, p.x - u.x),
-        k = u.look;
-      for (const e of [-1, 1])
-        for (let i = 0; i < 5; i++) {
-          const q = (i + 0.5) / 5,
-            w = e * q * (30 - k * 8);
-          r.addSpr(
-            5,
-            u.x + cos(a) * L * q - sin(a) * w,
-            u.y + sin(a) * L * q + cos(a) * w,
-            40 - 38 * q,
-            L / 10,
-            0.9,
-            a,
-            1,
-            0.45,
-            0.34,
-            0.22 + k * 0.4,
-          );
-        }
-      r.addLight(p.x, p.y, 16, 80, 0.26 * k, 0.08 * k, 0.05 * k);
-    } else if (u.kind === "walker" && u.st)
-      ln(u.x + c * 34 - s * 9, u.y + s * 34 + c * 9, u.aim, 150, 1.1, 0.75, 14);
-    else if (u.kind === "shield" && u.stun <= 0) {
-      for (let i = -4; i <= 4; i++) {
-        const a = u.aim + (i * ARC) / 4.5;
-        r.addSpr(
-          5,
-          u.x + cos(a) * 45,
-          u.y + sin(a) * 45,
-          2,
-          4.4,
-          1.3,
-          a + 1.571,
-          0.92,
-          0.9,
-          0.86,
-          0.5,
-        );
-      }
-      if (u.st === 1)
-        for (const e of [-0.36, 0.36])
-          ln(u.x + cos(u.aim + e) * 34, u.y + sin(u.aim + e) * 34, u.aim + e, 210, 1.5, 0.85);
-    } else if (u.kind === "tank" && u.st === 3)
-      for (const e of [-7, 7])
-        ln(u.x + c * 46 - s * e, u.y + s * 46 + c * e, u.aim, 330, 1.7, u.t < 0.3 ? 1 : 0.6);
-    else if (u.kind === "turret" && u.stun <= 0) {
-      const on = u.st === 1,
-        h = on ? 0.2 : EYE.h,
-        k = on ? 0.7 : 0.42;
-      for (const e of [-h, h])
-        ln(u.x + cos(u.aim + e) * 26, u.y + sin(u.aim + e) * 26, u.aim + e, EYE.r - 26, 1.3, k);
-      const n = on ? 4 : 11;
-      for (let i = 0; i <= n; i++) {
-        const a = u.aim - h + (i / n) * h * 2;
-        r.addSpr(
-          5,
-          u.x + cos(a) * EYE.r,
-          u.y + sin(a) * EYE.r,
-          2,
-          ((EYE.r * h) / n) * 0.72,
-          1.3,
-          a + 1.571,
-          ...R,
-          k,
-        );
-      }
-    } else if (u.kind === "sniper" && u.st === 1) {
-      const L = 820 * thru(u.perch, () => g.w.ray(u.x, u.y, u.x + c * 820, u.y + s * 820))[0],
-        D = max(60, hypot(p.x - u.x, p.y - u.y)),
-        k = u.t < 0.38 ? ((g.t * 24) % 1 > 0.5 ? 1 : 0.3) : 0.6;
-      for (let i = 0; i < 14; i++) {
-        const q = ((i + 0.5) / 14) * L;
-        r.addSpr(
-          2,
-          u.x + c * q,
-          u.y + s * q,
-          u.z + 20 - u.z * min(1, q / D),
-          L / 27,
-          4.4,
-          u.aim,
-          ...R,
-          k,
-        );
-      }
-      ln(u.x + c * D * 0.55, u.y + s * D * 0.55, u.aim, D * 0.4, 2.6, k);
-      ring(p.x, p.y, 20 + (46 * max(0, u.t)) / 1.45, 2, 0.9);
-    }
-  }
-}
-/** 増援を、役割の合う組に分ける */
-export function squads(list: FoeKind[]): FoeKind[][] {
-  const l = [...list],
-    out: FoeKind[][] = [],
-    take = (k: FoeKind) => {
-      const i = l.indexOf(k);
-      return i < 0 ? null : l.splice(i, 1)[0];
-    };
-  while (l.length) {
-    const q: FoeKind[] = [],
-      big = take("tank") || take("sniper") || take("plow");
-    if (big) {
-      q.push(big);
-      const s = big === "tank" ? take("shield") : null;
-      if (s) q.push(s);
-    } else {
-      const s = take("shield");
-      if (s) q.push(s);
-      for (let i = 0; i < 2; i++) {
-        const w = take("walker");
-        if (w) q.push(w);
-      }
-    }
-    const d = take("drone");
-    if (d) q.push(d);
-    if (!q.length) {
-      const first = l.shift();
-      if (first) q.push(first);
-    }
-    out.push(q);
-  }
-  return out;
-}
-/** 相方のいない歩兵を、近い者どうしで組ませる */
-export function mate(g: Game) {
-  const l = g.u.filter(
-    (u) => u.kind === "walker" && !u.dead && u.team === 1 && !(u.buddy && !u.buddy.dead),
-  );
-  for (const a of l) {
-    if (a.buddy && !a.buddy.dead) continue;
-    let b: Unit | null = null,
-      bs = 260;
-    for (const q of l)
-      if (q !== a && !(q.buddy && !q.buddy.dead)) {
-        const d = hypot(q.x - a.x, q.y - a.y);
-        if (d < bs) {
-          bs = d;
-          b = q;
-        }
-      }
-    if (b) bond(a, b);
-  }
-}
-/** 二つ目の任務の置き方。一組ずつ、解き方の違う相手を置く */
-export function convoy(g: Game) {
-  // 一組ごとに間を空けて来る。二機組、盾、屋根の狙撃の順に覚えられる
-  const T = [0, 170, 760, 930, 1560].map((q) =>
-    g.spawn("truck", -60 - q, 300, { aim: 0, way: 1, awake: true }),
-  );
-  const by = (k: "walker" | "drone" | "shield", i: number, dx: number, dy: number) => {
-    const parent = itemAt(T, i);
-    return g.spawn(k, parent.x + dx, 300 + dy, { parent, aim: 0 });
-  };
-  bond(by("walker", 0, 60, -34), by("walker", 0, 60, 34));
-  by("drone", 1, 0, 40);
-  by("shield", 2, 40, 44);
-  by("drone", 3, 0, 40);
-  g.at("turret", 1010, 390, 24, { guard: -1.9, aim: -1.9 });
-  bond(by("walker", 4, 60, -34), by("walker", 4, 60, 34));
-  by("drone", 4, 0, 40);
-  g.at("sniper", 1090, 560, 40);
-  g.at("turret", 1990, 860, 30, { guard: -1.2, aim: -1.2 });
-  g.at("drone", 2000, 1180, 50);
-}
-/** 追手。盾に守られた戦車と、屋根の狙撃に守られた二機。二組に分けて来る */
-export function chase(g: Game, n: number) {
-  const p = g.p,
-    a = g.R() * TAU;
-  let bx = 1200,
-    by = 1200;
-  for (let i = 0; i < 24; i++) {
-    const q = a + (i / 24) * TAU,
-      x = p.x + cos(q) * 600,
-      y = p.y + sin(q) * 600;
-    if (x > 120 && y > 120 && x < 2280 && y < 2280 && g.w.free(x, y, 40)) {
-      bx = x;
-      by = y;
-      break;
-    }
-  }
-  const o = { awake: true },
-    rest = g.foes().filter((u) => !u.dead).length;
-  if (!n) {
-    if (rest < 3) g.at("tank", bx, by, 30, o);
-    if (rest < 5) g.at("shield", bx, by, 70, o);
-    g.at("drone", bx, by, 60, o);
-  } else {
-    bond(g.at("walker", bx, by, 40, o), g.at("walker", bx, by, 80, o));
-    g.at("sniper", bx, by, 60, o);
-    g.at("drone", bx, by, 60, o);
-    g.cut();
-    g.say("ツグミ", "もう一組来る。屋根の上にもいるよ。");
-  }
-  g.snd.play("alert");
 }

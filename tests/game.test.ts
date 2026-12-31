@@ -1,6 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { MISSIONS, RANGE, START, type Mission, type Loadout } from "../src/content/data";
+
+import { START, type Loadout } from "../src/content/equipment";
+import { MISSIONS, RANGE, type Mission } from "../src/content/missions";
+import { role } from "../src/game/ai/roles";
+import { thru } from "../src/game/combat/cover";
+import { damageUnit } from "../src/game/combat/damage";
+import { repair, updateMech } from "../src/game/combat/mech";
+import { fireWeapon } from "../src/game/combat/weapons";
+import type { MechControl } from "../src/game/entities";
 import { Game } from "../src/game/game";
+import { advanceMission } from "../src/game/missions/objectives";
+import { spawnEnemy } from "../src/game/units";
 import { Sound } from "../src/platform/audio";
 import { DEFAULT_KEYS } from "../src/platform/keys";
 import { World, type Building } from "../src/world/world";
@@ -60,8 +70,42 @@ describe("任務", () => {
     const g = game();
     g.p.x = 1200;
     g.p.y = 2330;
-    g.script(1 / 60);
+    advanceMission(g, 1 / 60);
     expect(g.result?.win).toBe(true);
+  });
+});
+
+describe("射線と画面の境界", () => {
+  it("狙撃手が画面の外から狙い始めず、内側に入ると予告する", () => {
+    const g = game();
+    g.w.b = [];
+    g.t = 5;
+    const sniper = spawnEnemy(g, "sniper", g.p.x, g.p.y - 110, { awake: true, t: 0 });
+    const tick = (x: number, y: number) =>
+      role(g, sniper, 1 / 60, { w: 800, h: 450, toScreen: () => [x, y] });
+    for (const [x, y] of [
+      [24, 90],
+      [776, 90],
+      [230, 40],
+      [230, 440],
+    ] as const) {
+      tick(x, y);
+      expect(sniper.st).toBe(0);
+    }
+    tick(25, 41);
+    expect(sniper.st).toBe(1);
+    expect(sniper.t).toBeGreaterThan(0);
+  });
+  it("射線判定で一時的に除外した建物を例外時にも戻す", () => {
+    const building = game().w.b.find((b) => !b.dead);
+    if (!building) throw new Error("建物がありません");
+    expect(() =>
+      thru(building, () => {
+        if (!building.dead) throw new Error("除外に失敗");
+        throw new Error("判定を中断");
+      }),
+    ).toThrow("判定を中断");
+    expect(building.dead).toBe(false);
   });
 });
 
@@ -70,36 +114,36 @@ describe("被弾と修理", () => {
     const m = MISSIONS.find((candidate) => candidate.id === "m1");
     if (!m) throw Error("m1");
     const g = game(m);
-    g.hurt(g.p, 100, 10, 0, 0, null);
+    damageUnit(g, g.p, 100, 10, 0, 0, null);
     expect(g.taken).toBe(62);
     expect(g.p.stag).toBe(7);
   });
   it("精鋭と難易度緩和は乗算される", () => {
     const g = game(RANGE, ["elite"]);
     g.easy = true;
-    g.hurt(g.p, 100, 0, 0, 0, null);
+    damageUnit(g, g.p, 100, 0, 0, 0, null);
     expect(g.taken).toBe(81);
   });
   it("ヨロイの被弾軽減は正面のみ", () => {
     const g = game(RANGE, [], { body: "yoroi" });
     const p = g.p;
     p.aim = 0;
-    g.hurt(p, 100, 0, p.x + 10, p.y, null);
+    damageUnit(g, p, 100, 0, p.x + 10, p.y, null);
     expect(p.max - p.hp).toBe(80);
-    g.hurt(p, 100, 0, p.x - 10, p.y, null);
+    damageUnit(g, p, 100, 0, p.x - 10, p.y, null);
     expect(p.max - p.hp).toBe(180);
   });
   it("ブレイク中だけダメージが増え、復帰直後の再ブレイクを防ぐ", () => {
     const g = game();
     const p = g.p;
-    g.hurt(p, 0, p.poise, 0, 0, null);
+    damageUnit(g, p, 0, p.poise, 0, 0, null);
     expect(p.stun).toBe(1);
     expect(p.stag).toBe(0);
-    g.hurt(p, 100, 0, 0, 0, null);
+    damageUnit(g, p, 100, 0, 0, 0, null);
     expect(g.taken).toBe(160);
     p.stun = 0;
     g.t = 2;
-    g.hurt(p, 100, p.poise, 0, 0, null);
+    damageUnit(g, p, 100, p.poise, 0, 0, null);
     expect(g.taken).toBe(260);
     expect(p.stun).toBe(0);
   });
@@ -107,24 +151,24 @@ describe("被弾と修理", () => {
     const g = game();
     const p = g.p;
     p.hp = 100;
-    g.repair(p);
+    repair(g, p);
     expect(p.hp).toBe(2900);
-    g.repair(p);
-    g.repair(p);
+    repair(g, p);
+    repair(g, p);
     expect(p.hp).toBe(p.max);
     expect(p.kits).toBe(1);
   });
   it("無修理条件では修理できない", () => {
     const g = game(RANGE, ["nokit"]);
     g.p.hp = 600;
-    g.repair(g.p);
+    repair(g, g.p);
     expect(g.p.hp).toBe(600);
     expect(g.p.kits).toBe(0);
   });
 });
 
 describe("武装と炉", () => {
-  const idle: Parameters<Game["stepMech"]>[1] = {
+  const idle: MechControl = {
     mx: 0,
     my: 0,
     dash: false,
@@ -136,13 +180,13 @@ describe("武装と炉", () => {
   it("扇撃筒で散弾の発射音が鳴る", () => {
     const g = game(RANGE, [], { back: "fan" });
     const play = vi.spyOn(g.snd, "play");
-    g.fire(g.p, 2, 0, null);
+    fireWeapon(g, g.p, 2, 0, null);
     expect(play).toHaveBeenCalledWith("sg", expect.any(Number));
   });
   it("小銃の発射間隔と残弾を守り、補給で弾が戻る", () => {
     const g = game();
     const p = g.p;
-    const shoot = () => g.stepMech(p, { ...idle, fire: [true, false, false] }, 1 / 60);
+    const shoot = () => updateMech(g, p, { ...idle, fire: [true, false, false] }, 1 / 60);
     shoot();
     shoot();
     expect(p.ammo[0]).toBe(259);
@@ -157,7 +201,7 @@ describe("武装と炉", () => {
   });
   it("四連誘導弾は4発を消費して費用を計上する", () => {
     const g = game();
-    g.fire(g.p, 2, 0, null);
+    fireWeapon(g, g.p, 2, 0, null);
     expect(g.shots).toHaveLength(4);
     expect(g.p.ammo[2]).toBe(92);
     expect(g.spentAmmo).toBe(180);
@@ -166,10 +210,10 @@ describe("武装と炉", () => {
     const g = game(RANGE, ["cold"]);
     g.w.vents.length = 0;
     g.p.en = 0;
-    g.stepMech(g.p, idle, 0.1);
+    updateMech(g, g.p, idle, 0.1);
     expect(g.p.en).toBeCloseTo(17);
     g.w.vents.push({ x: g.p.x, y: g.p.y, r: 105 });
-    g.stepMech(g.p, idle, 0.1);
+    updateMech(g, g.p, idle, 0.1);
     expect(g.p.en).toBeCloseTo(51);
   });
 });

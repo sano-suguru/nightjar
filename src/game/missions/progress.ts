@@ -1,4 +1,4 @@
-import { COND, type Mission } from "../../content/data";
+import { COND, type Mission } from "../../content/missions";
 export const TRIAL = ["m1", "m2", "n1", "q1"];
 const endings = ["f1", "f2", "f3"];
 const choices = [["r1", "r2"], endings];

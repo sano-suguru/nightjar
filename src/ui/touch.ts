@@ -1,4 +1,4 @@
-import { weaponSlots } from "../content/data";
+import { weaponSlots } from "../content/equipment";
 import type { Game } from "../game/game";
 import { tr } from "../i18n/i18n";
 import { element } from "./elements";

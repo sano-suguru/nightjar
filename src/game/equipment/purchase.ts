@@ -1,4 +1,4 @@
-import { LISTS, type Slot, type Loadout } from "../../content/data";
+import { LISTS, type Slot, type Loadout } from "../../content/equipment";
 
 export function purchase(
   account: { own: string[]; money: number; lo: Loadout },

@@ -1,9 +1,13 @@
 import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
-import { MISSIONS, START, LISTS, spec, COND, ENDINGS } from "../src/content/data";
+
 import { ACH, earnedAchievements, type AchCtx } from "../src/content/ach";
-import { contract, hasEnding, pendingChoice, TRIAL, unlocked } from "../src/game/missions/progress";
+import { START, LISTS, spec } from "../src/content/equipment";
+import { MISSIONS, COND } from "../src/content/missions";
+import { ENDINGS } from "../src/content/story";
 import { purchase } from "../src/game/equipment/purchase";
+import { contract, hasEnding, pendingChoice, TRIAL, unlocked } from "../src/game/missions/progress";
 import { EN, PINYIN } from "../src/i18n/en";
 import { ZH, HANZI } from "../src/i18n/zh";
 

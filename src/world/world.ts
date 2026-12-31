@@ -1,11 +1,11 @@
-import { ROADS, ROAD_WIDTH as RW, CITY_SIZE, districts, type District } from "./roads";
 import { itemAt } from "../core/collections";
-// 戦場の生成・当たり判定・経路。街は奈落の上に載っている
 import type { Renderer } from "../render/gl";
+import { passing } from "../render/whale";
+import { ROADS, ROAD_WIDTH as RW, CITY_SIZE, districts, type District } from "./roads";
 import { Scar } from "./scar";
 import * as S from "./shaftmap";
-import { passing } from "../render/whale";
 import type { Rect } from "./shaftmap";
+
 export interface Building {
   x: number;
   y: number;

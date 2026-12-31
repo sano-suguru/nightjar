@@ -1,4 +1,6 @@
-import { ALIAS, COND, MISSIONS, OP, spec, type Mission } from "../../content/data";
+import { spec } from "../../content/equipment";
+import { COND, MISSIONS, OP, type Mission } from "../../content/missions";
+import { ALIAS } from "../../content/names";
 import { contract, pendingChoice, unlocked } from "../../game/missions/progress";
 import { tr } from "../../i18n/i18n";
 import type { Save } from "../../save/profile";

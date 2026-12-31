@@ -1,5 +1,6 @@
-import { fresh } from "../src/save/profile";
 import { test, expect, type Page } from "@playwright/test";
+
+import { fresh } from "../src/save/profile";
 
 async function pauseBackground(page: Page) {
   const now = Date.now();

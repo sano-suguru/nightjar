@@ -1,14 +1,15 @@
-import { groundMask, MASK_SIZE } from "./ground";
-import type { District } from "../world/roads";
 import { itemAt } from "../core/collections";
+import { CUT_R, type Cut } from "../core/geometry";
+import type { District } from "../world/roads";
+import { groundMask, MASK_SIZE } from "./ground";
 import { program, type Uniforms } from "./program";
+
 type Vec3 = [number, number, number];
 type Axle = [number, number, number, number, number, number];
 export type UV = [number, number, number, number];
 // WebGL2 レンダラー。深さを持つ見下ろし視点で、足元の奈落まで一続きに描く
 import type { Scar } from "../world/scar";
 import { MESH } from "./whale";
-export const TILT = 0.5;
 const D = 1100; // 視点の高さ
 const ZA = -0.7283,
   ZB = 1.0809; // 奥行きの割り当て(高さ+700 から -8800 まで)
@@ -16,7 +17,6 @@ const BF = 16,
   SF = 12,
   LF = 8,
   GF = 16;
-export const CUT_R = 34;
 const CUT_Z = 22; // 「一線」が穿つ半径と高さ
 const HEAD = `#version 300 es
 precision highp float;precision highp int;precision highp sampler2D;
@@ -299,13 +299,6 @@ export interface Hull {
   hurt?: number;
   warm?: number;
   ghost?: boolean;
-}
-export interface Cut {
-  x: number;
-  y: number;
-  dx: number;
-  dy: number;
-  t: number;
 }
 export class Renderer {
   gl: WebGL2RenderingContext;

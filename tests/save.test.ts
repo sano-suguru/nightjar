@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+
+import { MISSIONS } from "../src/content/missions";
+import { purchase } from "../src/game/equipment/purchase";
+import { unlocked } from "../src/game/missions/progress";
 import { fresh, parseSave, serializeSave, withChoice } from "../src/save/profile";
 import { openSave, webStorage } from "../src/save/storage";
-import { MISSIONS } from "../src/content/data";
-import { unlocked } from "../src/game/missions/progress";
-import { purchase } from "../src/game/equipment/purchase";
 
 function browser() {
   const records = new Map<string, string>();

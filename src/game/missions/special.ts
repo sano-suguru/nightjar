@@ -1,11 +1,18 @@
-import { nearest } from "../core/geometry";
-import { itemAt } from "../core/collections";
-// 遊び方の違う任務。潜入・熱が尽きる探索・撤退戦・戦わずに歩く
-import { tr, lang } from "../i18n/i18n";
-import type { Game, Unit, FoeKind } from "./game";
-import type { Renderer } from "../render/gl";
-import { person } from "../render/models";
-import { fan, loop, squads } from "./roles";
+import { itemAt } from "../../core/collections";
+import { nearest, TAU, clamp, angleDelta, turn } from "../../core/geometry";
+import { tr, lang } from "../../i18n/i18n";
+import type { Renderer } from "../../render/gl";
+import { person } from "../../render/models";
+import { fan, loop } from "../../render/telegraphs";
+import { squads } from "../ai/squads";
+import { damageUnit } from "../combat/damage";
+import { moveUnit } from "../combat/mech";
+import { dust, flashLight, shockRing } from "../effects";
+import type { FoeKind, Unit } from "../entities";
+import type { Game } from "../game";
+import { spawnAce, spawnEnemy, spawnNearby } from "../units";
+import { spawnWave } from "./waves";
+
 type P = [number, number];
 interface Soul {
   x: number;
@@ -19,17 +26,8 @@ interface Soul {
   lamp: boolean;
   q: number;
 }
-const TAU = Math.PI * 2,
-  { sin, cos, atan2, hypot, abs, min, max, random } = Math,
-  cl = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v),
-  T = "ツグミ";
-const df = (a: number, b: number) => {
-    let d = (b - a) % TAU;
-    if (d > Math.PI) d -= TAU;
-    if (d < -Math.PI) d += TAU;
-    return d;
-  },
-  turn = (a: number, b: number, m: number) => a + cl(df(a, b), -m, m);
+const { sin, cos, atan2, hypot, abs, min, max, random } = Math;
+const T = "ツグミ";
 const COAT: [number, number, number][] = [
   [0.52, 0.48, 0.42],
   [0.38, 0.4, 0.44],
@@ -93,7 +91,7 @@ const SEEDS: [string, string][] = [
   ["食堂のトキ", "豆。……その袋、内側に名前が縫ってあるだろう。わたしの母のだ。"],
   ["食堂のトキ", "最後が菜種。灯にもなる。帰っておいで、もう十分だ。"],
 ];
-export class Odd {
+export class SpecialMission {
   sus = 0;
   alarms = 0;
   hot = 0;
@@ -133,7 +131,7 @@ export class Odd {
   meter(): [string, number, boolean] | null {
     return this.kind === "sneak"
       ? this.hot > 0
-        ? ["警戒", cl(this.hot / 13), true]
+        ? ["警戒", clamp(this.hot / 13), true]
         : [
             this.eyes().length
               ? "見られている"
@@ -209,7 +207,7 @@ export class Odd {
       const [x, y] = itemAt(p, i);
       const next = (i + 1) % p.length;
       const [nx, ny] = itemAt(p, next);
-      const u = g.spawn(k, x, y, { awake: false });
+      const u = spawnEnemy(g, k, x, y, { awake: false });
       this.route.set(u, { p, i: next, w: 0 });
       u.aim = atan2(ny - y, nx - x);
     };
@@ -235,7 +233,7 @@ export class Odd {
     for (const s of g.spots) {
       const q = (s.x < 1200 ? 0 : Math.PI) + (s.y > 1200 ? -0.7 : 0.7) * (s.x < 1200 ? 1 : -1),
         [a, b] = w.near(s.x + cos(q) * 120, s.y + sin(q) * 120, 20, g.R),
-        u = g.spawn("walker", a, b, {
+        u = spawnEnemy(g, "walker", a, b, {
           awake: false,
           guard: atan2(s.y - b, s.x - a),
           ox: g.R() * 6,
@@ -244,8 +242,8 @@ export class Odd {
     }
     go("drone", 1, 0);
     go("drone", 2, 2, true);
-    g.spawn("turret", 1200, 1500 - 40, { guard: Math.PI / 2, aim: Math.PI / 2 });
-    g.spawn("turret", 2100, 1200, { guard: -Math.PI / 2, aim: -Math.PI / 2 });
+    spawnEnemy(g, "turret", 1200, 1500 - 40, { guard: Math.PI / 2, aim: Math.PI / 2 });
+    spawnEnemy(g, "turret", 2100, 1200, { guard: -Math.PI / 2, aim: -Math.PI / 2 });
     g.autoFire = false;
   }
   /** 見回り。道の角で立ち止まり、左右を見る */
@@ -278,7 +276,7 @@ export class Odd {
     }
     const v = u.kind === "drone" ? 74 : 50;
     u.aim = turn(u.aim, a, dt * 2.6);
-    if (abs(df(u.aim, a)) > 0.7) {
+    if (abs(angleDelta(u.aim, a)) > 0.7) {
       u.vx *= 0.8;
       u.vy *= 0.8;
       return;
@@ -289,7 +287,7 @@ export class Odd {
       u.x += u.vx * dt;
       u.y += u.vy * dt;
     } else {
-      g.move(u, dt);
+      moveUnit(g, u, dt);
       u.leg = turn(u.leg, a, dt * 4);
       u.phase += v * dt * 0.06;
     }
@@ -307,7 +305,9 @@ export class Odd {
     if (u.kind === "drone") return d < 78;
     if (d < 44) return true;
     const R = SEE[u.kind] || 230;
-    return d < R && abs(df(u.aim, atan2(dy, dx))) < HALF && this.g.w.los(u.x, u.y, p.x, p.y);
+    return (
+      d < R && abs(angleDelta(u.aim, atan2(dy, dx))) < HALF && this.g.w.los(u.x, u.y, p.x, p.y)
+    );
   }
   /** 見つけた機体。だれに見つかったかを、しばらく示す */ caught: { u: Unit; t: number } | null =
     null;
@@ -357,7 +357,7 @@ export class Odd {
         u.awake = true;
         u.t = max(u.t, 0.6);
       }
-    g.wave(["walker", "shield"], 0, true);
+    spawnWave(g, ["walker", "shield"], 0, true);
   }
   private stepSneak(dt: number) {
     if (this.caught && (this.caught.t -= dt) <= 0) this.caught = null;
@@ -409,7 +409,7 @@ export class Odd {
     } else {
       let near = 0;
       for (const u of F)
-        if (this.spies(u)) near = max(near, 2.6 - 1.5 * cl(hypot(u.x - p.x, u.y - p.y) / 260));
+        if (this.spies(u)) near = max(near, 2.6 - 1.5 * clamp(hypot(u.x - p.x, u.y - p.y) / 260));
       if (p.boost > 0.85 && F.some((u) => hypot(u.x - p.x, u.y - p.y) < 230)) {
         near = max(near, 0.55);
         this.noise = true;
@@ -459,7 +459,7 @@ export class Odd {
           if (s.p >= 1) {
             s.done = true;
             g.snd.play("ok");
-            g.ring(s.x, s.y, 80, 0.9, 0.92, 0.95);
+            shockRing(g, s.x, s.y, 80, 0.9, 0.92, 0.95);
             f(g.spots.filter((q) => q.done).length - 1);
           }
         } else s.p = max(0, s.p - dt * 0.5);
@@ -514,7 +514,7 @@ export class Odd {
       ["sniper", 1500, 440],
       ["shield", 1600, 600],
     ] as const) {
-      const u = g.at(k, x, y, 40, { awake: false });
+      const u = spawnNearby(g, k, x, y, 40, { awake: false });
       if (k === "sniper") u.guard = 1;
       this.frozen.add(u);
       u.aim = g.R() * TAU;
@@ -533,7 +533,7 @@ export class Odd {
     const hot =
       g.w.vents.some((v) => hypot(v.x - p.x, v.y - p.y) < v.r) ||
       g.smol.some((q) => hypot(q.x - p.x, q.y - p.y) < q.s * 1.5);
-    this.warm = cl(this.warm + dt * (hot ? 0.42 : -1 / (g.easy ? 46 : 34)));
+    this.warm = clamp(this.warm + dt * (hot ? 0.42 : -1 / (g.easy ? 46 : 34)));
     p.en = min(p.en, g.spec.en * (0.25 + 0.75 * this.warm));
     if (this.warm < 0.3) {
       if (this.last >= 0.3) {
@@ -562,8 +562,8 @@ export class Odd {
             g.w.vents.push({ x: v.x, y: v.y + 24, r: 125 });
             g.snd.play("charge", 0.9);
             g.snd.play("clamp");
-            g.ring(v.x, v.y, 120, 1, 0.6, 0.3);
-            g.flash(v.x, v.y, 20, 240, 1, 0.5, 0.25, 0.5);
+            shockRing(g, v.x, v.y, 120, 1, 0.6, 0.3);
+            flashLight(g, v.x, v.y, 20, 240, 1, 0.5, 0.25, 0.5);
             let k = 0;
             for (const u of this.frozen)
               if (hypot(u.x - v.x, u.y - v.y) < 330) {
@@ -573,7 +573,7 @@ export class Odd {
                 u.awake = true;
                 u.t = 0.8 + random() * 0.6;
                 if (u.kind === "sniper") u.guard = 0;
-                g.dust(u.x, u.y, 8, 14, 0.7);
+                dust(g, u.x, u.y, 8, 14, 0.7);
               }
             if (k) {
               g.tip = "thaw";
@@ -590,7 +590,7 @@ export class Odd {
     this.collect(dt, 1.6, (k) => {
       g.cut();
       g.say(...itemAt(SEEDS, k));
-      if (k === 1) g.wave(["drone"], 0, true);
+      if (k === 1) spawnWave(g, ["drone"], 0, true);
       if (k === 3) g.exit = { x: 1200, y: 2270 };
     });
     if (g.exit && hypot(g.exit.x - p.x, g.exit.y - p.y) < 80) g.end(true, "種を四袋、持ち帰った");
@@ -650,7 +650,7 @@ export class Odd {
         q: (random() - 0.5) * 38,
       });
     const [x, y] = this.along(this.s);
-    g.core = g.spawn("crowd", x, y, {
+    g.core = spawnEnemy(g, "crowd", x, y, {
       team: 0,
       hp: this.total * 100,
       max: this.total * 100,
@@ -663,7 +663,8 @@ export class Odd {
     g.w.navDirty = true;
     g.w.tanks = g.w.tanks.filter((q) => this.dist(q.x, q.y) > 170);
     if (big && g.flags.includes("spare")) {
-      const o = g.ace(
+      const o = spawnAce(
+        g,
         "ミミズク",
         g.p.x + 60,
         g.p.y + 30,
@@ -682,13 +683,13 @@ export class Odd {
       const [a, c] = itemAt(this.path, i - 1),
         [e, f] = itemAt(this.path, i),
         l = hypot(e - a, f - c) || 1,
-        k = cl(((x - a) * (e - a) + (y - c) * (f - c)) / l / l);
+        k = clamp(((x - a) * (e - a) + (y - c) * (f - c)) / l / l);
       b = min(b, hypot(a + (e - a) * k - x, c + (f - c) * k - y));
     }
     return b;
   }
   along(s: number): P {
-    s = cl(s, 0, this.pathLength);
+    s = clamp(s, 0, this.pathLength);
     let i = 1;
     while (i < this.len.length - 1 && itemAt(this.len, i) < s) i++;
     const start = itemAt(this.len, i - 1),
@@ -801,11 +802,11 @@ export class Odd {
       if (side) {
         const [x, y] = this.along(this.s + 60),
           a = atan2(hy - at[1], hx - at[0]) + (side === 1 ? 1.4 : -1.4);
-        at = [cl(x + cos(a) * 420, 60, 2340), cl(y + sin(a) * 420, 60, 2340)];
+        at = [clamp(x + cos(a) * 420, 60, 2340), clamp(y + sin(a) * 420, 60, 2340)];
       }
       squads(l).forEach((q, i) => {
         for (const kind of q) {
-          const u = g.at(kind, at[0], at[1], 70, {
+          const u = spawnNearby(g, kind, at[0], at[1], 70, {
             awake: true,
             obj: kind !== "drone" && (kind === "plow" || i % 2 === 0),
           });
@@ -838,7 +839,7 @@ export class Odd {
     }
     this.collect(dt, big ? 3.6 : 2, () => {
       g.snd.play(big ? "charge" : "gate");
-      for (const u of g.foes()) g.hurt(u, 1e5, 0, u.x + 5, u.y, p);
+      for (const u of g.foes()) damageUnit(g, u, 1e5, 0, u.x + 5, u.y, p);
       const m = this.lost <= this.total * 0.1,
         few = this.left < this.total * 0.6;
       g.end(

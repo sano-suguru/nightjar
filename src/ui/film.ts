@@ -1,20 +1,13 @@
-import type { AtlasUV } from "../world/shaftmap";
-import { caption, playCues } from "./captions";
-// 冒頭の映像。すべてゲーム内の描画で作り、いつでも飛ばせる
+import type { Spec } from "../content/equipment";
+import { clamp, ease, mix } from "../core/geometry";
 import { tr } from "../i18n/i18n";
-import type { Renderer } from "../render/gl";
 import type { Sound } from "../platform/audio";
-import type { World } from "../world/world";
-import type { Spec } from "../content/data";
+import type { Renderer } from "../render/gl";
 import { mech, person } from "../render/models";
-import { builder, paint, shifted, OX, OY } from "../world/shaftmap";
-const cl = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v),
-  ez = (v: number) => {
-    v = cl(v);
-    return v * v * (3 - 2 * v);
-  },
-  mix = (a: number, b: number, k: number) => a + (b - a) * k;
-// [始まり, 終わり, 文]
+import { type AtlasUV, builder, paint, shifted, OX, OY } from "../world/shaftmap";
+import type { World } from "../world/world";
+import { caption, playCues } from "./captions";
+
 const TEXT: [number, number, string][] = [
   [1.2, 4.6, "空を冷やしすぎた。"],
   [
@@ -71,7 +64,7 @@ export class Film {
     r.snow = 1;
     r.beams = w.beams;
     const fade = (a: number, b: number, d = 0.7) =>
-      Math.max(1 - cl((t - a) / d), cl((t - b + d) / d));
+      Math.max(1 - clamp((t - a) / d), clamp((t - b + d) / d));
     const o = shifted(r);
     let cx = OX,
       cy = OY,
@@ -79,10 +72,10 @@ export class Film {
       tl = 1;
     if (scene === 0) {
       const k = t / 5.6;
-      cx = OX + mix(220, -60, ez(k));
+      cx = OX + mix(220, -60, ease(k));
       cy = OY + mix(-5200, -4300, k);
-      z = base / mix(2300, 1500, ez(k));
-      tl = mix(0.35, 0.9, ez(k));
+      z = base / mix(2300, 1500, ease(k));
+      tl = mix(0.35, 0.9, ease(k));
       r.amb = [0.8, 0.82, 0.86];
       r.storm = 0.12;
       r.dim = fade(0, 5.6, 1);
@@ -90,7 +83,7 @@ export class Film {
       const k = (t - 5.6) / 7;
       cx = OX + mix(-200, 60, k);
       cy = OY - 5150;
-      z = base / mix(1500, 1900, ez(k));
+      z = base / mix(1500, 1900, ease(k));
       tl = 0.72;
       r.amb = [0.74, 0.77, 0.82];
       r.storm = 0.35;
@@ -100,11 +93,11 @@ export class Film {
       const k = (t - 12.6) / 15,
         y0 = OY - 5600;
       cx = OX + 20;
-      cy = y0 - mix(-60, 150, ez(k));
-      z = base / mix(1050, 1900, ez(k));
+      cy = y0 - mix(-60, 150, ease(k));
+      z = base / mix(1050, 1900, ease(k));
       tl = 1;
       r.storm = 0.5;
-      const dk = ez((t - 18.4) / 5);
+      const dk = ease((t - 18.4) / 5);
       r.amb = [mix(0.62, 0.3, dk), mix(0.65, 0.33, dk), mix(0.72, 0.4, dk)];
       r.dim = fade(12.6, 27.6, 1);
       r.beams = [];
@@ -154,13 +147,14 @@ export class Film {
       r.dim = Math.max(fade(27.6, FILM_LEN, 1.2));
       r.amb = [0.46, 0.49, 0.56];
       r.storm = 0.5;
-      const rise = ez((t - 32.2) / 1.8),
-        dip = 11 * (1 - rise) + 2.2 * Math.max(0, Math.sin(cl((t - 33.8) / 0.5) * 3.14));
-      z = Math.min(W, H) / mix(120, 210, ez(u / 11));
-      tl = mix(0.86, 0.98, ez(u / 11));
+      const rise = ease((t - 32.2) / 1.8),
+        dip = 11 * (1 - rise) + 2.2 * Math.max(0, Math.sin(clamp((t - 33.8) / 0.5) * 3.14));
+      z = Math.min(W, H) / mix(120, 210, ease(u / 11));
+      tl = mix(0.86, 0.98, ease(u / 11));
       cx = x + 4;
       cy = y - 6 - 12 * rise;
-      const eye = t > 31.5 ? cl((t - 31.5) * 3) * (t < 32.1 && Math.sin(t * 60) > 0 ? 0.3 : 1) : 0;
+      const eye =
+        t > 31.5 ? clamp((t - 31.5) * 3) * (t < 32.1 && Math.sin(t * 60) > 0 ? 0.3 : 1) : 0;
       mech(
         r,
         {
@@ -199,7 +193,7 @@ export class Film {
         [-9, -4, 40, 7, 8, 1.8],
       ];
       S.forEach(([a, b, h, sx, sy, sz], i) => {
-        const f = cl((t - 32.3 - i * 0.12) * 1.4),
+        const f = clamp((t - 32.3 - i * 0.12) * 1.4),
           zz = h - 11 * (1 - rise) - f * f * 60;
         if (zz > 0)
           r.addBox(
@@ -229,7 +223,7 @@ export class Film {
               0.8,
               0.82,
               0.85,
-              0.4 * cl(35.2 - t),
+              0.4 * clamp(35.2 - t),
               i * 0.17,
             );
       });

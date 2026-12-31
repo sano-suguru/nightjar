@@ -1,5 +1,6 @@
 import { itemAt } from "../core/collections";
 import { Samples, variants, type Snd, type SoundArea } from "./samples";
+
 export type Tune = "" | "title" | "town" | "field" | "battle" | "boss";
 // 一つずつの大きさ。録音は最大音量をそろえてあるので、ここで役割の順に並べる
 const VOL: Record<Snd, number> = {

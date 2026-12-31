@@ -1,15 +1,14 @@
+import { spec, type Spec } from "../content/equipment";
 import { itemAt } from "../core/collections";
-import { caption, playCues } from "./captions";
-// 途中と結末の映像。ゲーム内の描画だけで作り、いつでも飛ばせる
+import { clamp, ease, mix } from "../core/geometry";
 import { tr } from "../i18n/i18n";
-import type { Renderer } from "../render/gl";
 import type { Sound } from "../platform/audio";
-import { World } from "../world/world";
-import { spec } from "../content/data";
-import type { Spec } from "../content/data";
-import { mech, person } from "../render/models";
-import type { Body2, Pose } from "../render/models";
+import type { Renderer } from "../render/gl";
+import { mech, person, type Body2, type Pose } from "../render/models";
 import { body } from "../render/whale";
+import { World } from "../world/world";
+import { caption, playCues } from "./captions";
+
 type C = [number, number, number];
 export type SceneId = "azuma" | "owl" | "f1" | "f2" | "f3";
 export const SCENE_NAME: Record<SceneId, string> = {
@@ -25,13 +24,7 @@ interface Shot {
   cue?: [number, () => void][];
   draw(u: number, k: number, r: Renderer): void;
 }
-const cl = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v),
-  ez = (v: number) => {
-    v = cl(v);
-    return v * v * (3 - 2 * v);
-  },
-  mix = (a: number, b: number, k: number) => a + (b - a) * k,
-  rnd = (i: number, j = 0) => Math.abs(Math.sin(i * 12.99 + j * 78.23) * 43758.5) % 1;
+const rnd = (i: number, j = 0) => Math.abs(Math.sin(i * 12.99 + j * 78.23) * 43758.5) % 1;
 const VOID = -9000,
   PX = 1200,
   PY = 700,
@@ -128,7 +121,7 @@ const fallingSnow = (r: Renderer, x: number, y: number, f: number) => {
     [6, -10, 40, 9, 8, 1.8],
   ];
   S.forEach(([a, b, h, sx, sy, sz], i) => {
-    const q = cl(f - i * 0.14) * 1.5,
+    const q = clamp(f - i * 0.14) * 1.5,
       z = h - 6 - q * q * 50;
     if (z > 0) r.addBox(x + a * (1 + q * 0.7), y + b, z, sx, sy, sz, q, 0.25, 0.8, 0.82, 0.86, 3);
     else if (f < 2.4)
@@ -143,13 +136,13 @@ const fallingSnow = (r: Renderer, x: number, y: number, f: number) => {
         0.8,
         0.82,
         0.86,
-        0.35 * cl(2.4 - f),
+        0.35 * clamp(2.4 - f),
         i * 0.17,
       );
   });
 };
 function liftArm(u: number, i: number) {
-  return cl((u - 3 - i * 0.2) / 0.6) * 1.1;
+  return clamp((u - 3 - i * 0.2) / 0.6) * 1.1;
 }
 export class Scene {
   t = 0;
@@ -319,7 +312,7 @@ export class Scene {
         ],
         draw: (u, k, r) => {
           const y = 1010 - u * 34;
-          this.cam(r, PX + 30, y - 30 + k * 10, mix(210, 330, ez(k)), 0.92, [0.58, 0.62, 0.7], 1);
+          this.cam(r, PX + 30, y - 30 + k * 10, mix(210, 330, ease(k)), 0.92, [0.58, 0.62, 0.7], 1);
           this.m(r, PX, y, -Math.PI / 2, { phase: u * 3.5, dip: 1 });
           this.heap(r, PX, 850, 26, 150, 1.4);
           const P: [number, number, number, boolean][] = [
@@ -355,8 +348,8 @@ export class Scene {
           this.cam(
             r,
             PX + 20,
-            VOID + mix(60, -150, ez(k)),
-            mix(620, 2100, ez(k)),
+            VOID + mix(60, -150, ease(k)),
+            mix(620, 2100, ease(k)),
             1,
             [0.4, 0.44, 0.52],
             1,
@@ -370,7 +363,7 @@ export class Scene {
         cue: [[2.2, () => this.snd.play("charge", 0.35)]],
         text: [[1.4, 5.6, "ツグミが、|通信の向こうで言った。<br>「……ただいま」"]],
         draw: (_u, k, r) => {
-          this.cam(r, PX, 640 - k * 6, mix(200, 170, ez(k)), 0.95, [0.44, 0.48, 0.56], 1);
+          this.cam(r, PX, 640 - k * 6, mix(200, 170, ease(k)), 0.95, [0.44, 0.48, 0.56], 1);
           this.m(r, PX, 660, -Math.PI / 2, { dip: 2.4 });
           this.heap(r, PX, 660, 12, 40);
         },
@@ -387,7 +380,7 @@ export class Scene {
           [4.9, 7.7, "肩に、|ひと晩ぶんの雪を|積もらせて。"],
         ],
         draw: (_u, k, r) => {
-          this.cam(r, PX + 6, 620 + k * 8, mix(330, 170, ez(k)), 0.96, [0.56, 0.59, 0.68], 0.5);
+          this.cam(r, PX + 6, 620 + k * 8, mix(330, 170, ease(k)), 0.96, [0.56, 0.59, 0.68], 0.5);
           this.m(r, PX, 630, Math.PI / 2, { owl: true, lit: 0, dip: 9 });
           fallingSnow(r, PX, 630, 0);
           this.heap(r, PX, 630, 14, 40);
@@ -405,7 +398,7 @@ export class Scene {
         text: [[1.6, 5.8, "夜鳥隊が|二機並ぶのは、|あの夜以来だった。"]],
         draw: (u, k, r) => {
           const y = 1080 - 40 * Math.min(u, 4.3);
-          this.cam(r, PX, 768, mix(660, 600, ez(k)), 0.86, [0.56, 0.59, 0.68], 0.55);
+          this.cam(r, PX, 768, mix(660, 600, ease(k)), 0.86, [0.56, 0.59, 0.68], 0.55);
           this.m(r, PX, 630, Math.PI / 2, { owl: true, lit: 0, dip: 9 });
           fallingSnow(r, PX, 630, 0);
           this.m(r, PX, y, -Math.PI / 2, { phase: Math.min(u, 4.3) * 3.5 });
@@ -421,9 +414,9 @@ export class Scene {
         ],
         text: [[3.4, 6.4, "どちらも、|通信を|開かなかった。"]],
         draw: (u, k, r) => {
-          const e = cl((u - 0.9) * 3) * (u < 1.5 && Math.sin(u * 60) > 0 ? 0.3 : 1),
-            up = ez((u - 1.9) / 1.6);
-          this.cam(r, PX + 3, 622, mix(150, 128, ez(k)), 0.98, [0.5, 0.53, 0.62], 0.6);
+          const e = clamp((u - 0.9) * 3) * (u < 1.5 && Math.sin(u * 60) > 0 ? 0.3 : 1),
+            up = ease((u - 1.9) / 1.6);
+          this.cam(r, PX + 3, 622, mix(150, 128, ease(k)), 0.98, [0.5, 0.53, 0.62], 0.6);
           this.m(r, PX, 630, Math.PI / 2 - 0.12 * up, { owl: true, lit: e, dip: 9 * (1 - up) });
           fallingSnow(r, PX, 630, Math.max(0, u - 2.1));
           this.heap(r, PX, 630, 12, 38);
@@ -450,7 +443,7 @@ export class Scene {
             r,
             PX + u * 30,
             VOID + (160 + u * u * 30) * 0.72 - 120,
-            mix(2300, 2900, ez(k)),
+            mix(2300, 2900, ease(k)),
             0.9,
             [mix(1, 0.62, k), mix(1.02, 0.65, k), mix(1.08, 0.72, k)],
             0.2,
@@ -479,7 +472,7 @@ export class Scene {
           [4.6, 9, "塔が二つ、|持ちこたえられずに|灯を消した。"],
         ],
         draw: (u, k, r) => {
-          this.cam(r, PX, VOID + 20, mix(1500, 2000, ez(k)), 1, [0.42, 0.45, 0.52], 1);
+          this.cam(r, PX, VOID + 20, mix(1500, 2000, ease(k)), 1, [0.42, 0.45, 0.52], 1);
           const w = (off: number) => (_i: number, j: number, h: number) =>
             u < off + j * 0.05 + h * 0.5 ? 0.5 + h * 0.5 : 0;
           tower(r, PX - 620, VOID - 420, w(4));
@@ -499,7 +492,7 @@ export class Scene {
           [5.2, 8.6, "地下の人々は|黙って、|毛布を渡した。"],
         ],
         draw: (u, k, r) => {
-          this.cam(r, PX, PY + 28, mix(190, 150, ez(k)), 0.92, [0.4, 0.42, 0.48], 0.8);
+          this.cam(r, PX, PY + 28, mix(190, 150, ease(k)), 0.92, [0.4, 0.42, 0.48], 0.8);
           this.fire(r, PX, PY);
           for (let i = 0; i < 6; i++) {
             const a = Math.PI + 0.25 + i * 0.52;
@@ -511,7 +504,7 @@ export class Scene {
             });
           }
           this.walkers(r, 9, PX + 6, PY + 96, 20, 9, Math.min(u, 5.2));
-          const q = ez((u - 4.6) / 1.4);
+          const q = ease((u - 4.6) / 1.4);
           person(r, PX - 24, PY + 34, 0, 0.3, 0, {
             coat: [0.36, 0.25, 0.19],
             hood: [0.44, 0.42, 0.4],
@@ -546,7 +539,7 @@ export class Scene {
         ],
         text: [[1.2, 6.8, "嵐の二年目、|二番機が|塔の壁を|直しているのを、|見た者がいる。"]],
         draw: (u, k, r) => {
-          this.cam(r, PX + 60, 230, mix(190, 235, ez(k)), 0.9, [0.6, 0.63, 0.7], 0.9);
+          this.cam(r, PX + 60, 230, mix(190, 235, ease(k)), 0.9, [0.6, 0.63, 0.7], 0.9);
           this.m(r, PX + 70, 226, -Math.PI / 2, { owl: true, lit: 0.5, dip: 2, wear: 0.8 });
           const f = u % 2.3 < 1.6 ? Math.random() : 0;
           r.addLight(PX + 92, 182, 24, 130 * f, 1.3 * f, 1.05 * f, 0.75 * f);
@@ -579,22 +572,22 @@ export class Scene {
         [9.8, 12, "見上げると、"],
       ],
       draw: (u, k, r) => {
-        const d = ez((u - 5) / 7),
+        const d = ease((u - 5) / 7),
           y = PY - 20;
         this.cam(
           r,
           PX + 8,
           y + 26,
-          mix(150, 330, ez((u - 3) / 10)),
+          mix(150, 330, ease((u - 3) / 10)),
           mix(0.95, 0.86, k),
           [mix(0.62, 1.1, d), mix(0.65, 1.08, d), mix(0.7, 1.04, d)],
           0.25 * (1 - d),
-          cl(1 - (u - 1) / 6),
+          clamp(1 - (u - 1) / 6),
         );
         this.m(r, PX, y, Math.PI / 2, { dip: 10, lit: 0.25, wear: 0.75 });
         this.heap(r, PX, y, 9, 44);
         person(r, PX + 40, y + 34, 0, 1.9, 0, { ...YODAKA, wind: 0.3 });
-        const w = Math.min(cl((u - 5) / 3.4), 1);
+        const w = Math.min(clamp((u - 5) / 3.4), 1);
         person(
           r,
           PX + 100 - w * 45,
@@ -610,7 +603,7 @@ export class Scene {
             q = 96 + Math.sqrt(i) * 50,
             x = PX + Math.cos(a) * q,
             Y = y + 20 + Math.sin(a) * q * 0.8,
-            s = (12 + rnd(i, 7) * 26) * ez((u - 4.4 - i * 0.07) / 5);
+            s = (12 + rnd(i, 7) * 26) * ease((u - 4.4 - i * 0.07) / 5);
           if (s < 1) continue;
           const c: C = [mix(0.4, 0.26, d), mix(0.42, 0.43, d), mix(0.46, 0.66, d)];
           for (let j = -4; j <= 4; j++) {
@@ -652,7 +645,7 @@ export class Scene {
       cue: [[0.2, () => this.snd.ambience("wind")]],
       text: [[1.6, 7.6, "誰も色の名を|知らない空が|あった。"]],
       draw: (u, k, r) => {
-        const d = ez(u / 3);
+        const d = ease(u / 3);
         this.cam(
           r,
           PX + u * 26,
@@ -721,7 +714,7 @@ export class Scene {
             r,
             PX + 20,
             VOID - 40,
-            mix(2100, 2700, ez(k)),
+            mix(2100, 2700, ease(k)),
             0.9,
             [mix(0.9, 0.62, k), mix(0.92, 0.65, k), mix(1, 0.74, k)],
             0.2,
@@ -733,7 +726,7 @@ export class Scene {
             0.32,
             (f) => -420 + f * 0.02 * (1 - k),
             this.T * (1 - k * 0.8),
-            ez((u - 1.6) / 7) * 1.05,
+            ease((u - 1.6) / 7) * 1.05,
           );
         },
       },
@@ -749,7 +742,7 @@ export class Scene {
           [5.8, 9.6, "中には、|だれもいなかった。"],
         ],
         draw: (u, k, r) => {
-          this.cam(r, PX, VOID + 20, mix(1500, 2000, ez(k)), 1, [0.42, 0.45, 0.52], 1);
+          this.cam(r, PX, VOID + 20, mix(1500, 2000, ease(k)), 1, [0.42, 0.45, 0.52], 1);
           const w = (off: number) => (_i: number, j: number, h: number) =>
             u < off + j * 0.05 + h * 0.5 ? 0.28 + h * 0.2 : 0;
           tower(r, PX - 620, VOID - 420, w(3));
@@ -774,12 +767,12 @@ export class Scene {
         ],
         text: [[1.4, 8.4, "伏せてあった椀が、|八年ぶりに|表を向いた。"]],
         draw: (u, k, r) => {
-          this.cam(r, PX, PY + 10, mix(64, 120, ez(k)), 0.96, [0.44, 0.42, 0.42], 0.06, 0.05);
+          this.cam(r, PX, PY + 10, mix(64, 120, ease(k)), 0.96, [0.44, 0.42, 0.42], 0.06, 0.05);
           r.addBox(PX, PY, 0, 190, 44, 5, 0, 0, 0.34, 0.27, 0.2, 3);
           for (let i = 0; i < 24; i++) {
             const x = PX - 88 + (i % 12) * 16,
               y = PY - 9 + ((i / 12) | 0) * 18,
-              q = ez((u - 1.6 - i * 0.11) / 0.5);
+              q = ease((u - 1.6 - i * 0.11) / 0.5);
             r.addBox(
               x,
               y,
@@ -840,7 +833,7 @@ export class Scene {
             r,
             PX + 60,
             230,
-            mix(190, 235, ez(k)),
+            mix(190, 235, ease(k)),
             0.9,
             [mix(0.4, 0.62, k), mix(0.44, 0.62, k), mix(0.52, 0.66, k)],
             1 - k * 0.5,
@@ -862,12 +855,12 @@ export class Scene {
         [6.4, 12.6, "……空が、|晴れています」"],
       ],
       draw: (u, k, r) => {
-        const d = ez((u - 5.4) / 5);
+        const d = ease((u - 5.4) / 5);
         this.cam(
           r,
           PX + u * 8,
           VOID + 40 - u * 6,
-          mix(1700, 2300, ez(k)),
+          mix(1700, 2300, ease(k)),
           1,
           [mix(0.6, 0.62, d), mix(0.62, 0.8, d), mix(0.68, 1.1, d)],
           0.2 * (1 - d),
@@ -909,8 +902,8 @@ export class Scene {
           this.cam(
             r,
             PX + 20,
-            VOID + mix(120, -30, ez(k)),
-            mix(1000, 1900, ez(k)),
+            VOID + mix(120, -30, ease(k)),
+            mix(1000, 1900, ease(k)),
             1,
             [mix(0.36, 0.5, k), mix(0.4, 0.52, k), mix(0.48, 0.58, k)],
             0.7,
@@ -926,7 +919,7 @@ export class Scene {
             1,
           );
           for (let i = 0; i < 4; i++) {
-            const g = ez((u - 2.6 - i * 1.5) / 2);
+            const g = ease((u - 2.6 - i * 1.5) / 2);
             r.addLight(PX, VOID - 100, -620 + i * 260, 330, 0.4 * g, 0.25 * g, 0.12 * g);
           }
         },
@@ -941,7 +934,7 @@ export class Scene {
           ],
         ],
         draw: (u, k, r) => {
-          this.cam(r, PX, 1010 - u * 15, mix(230, 290, ez(k)), 0.9, [0.5, 0.53, 0.6], 0.6);
+          this.cam(r, PX, 1010 - u * 15, mix(230, 290, ease(k)), 0.9, [0.5, 0.53, 0.6], 0.6);
           this.walkers(r, 22, PX, 960, 17, 15, u);
           for (let i = 0; i < 7; i++)
             for (const s of [-1, 1]) {
@@ -965,7 +958,7 @@ export class Scene {
           [5.4, 9, "十一万の名前には、|とても足りない|壁だった。"],
         ],
         draw: (_u, k, r) => {
-          this.cam(r, PX, 196, mix(110, 250, ez(k)), 1, [0.56, 0.58, 0.64], 0.4);
+          this.cam(r, PX, 196, mix(110, 250, ease(k)), 1, [0.56, 0.58, 0.64], 0.4);
           for (let j = 0; j < 16; j++)
             for (let i = 0; i < 100; i++) {
               const h = rnd(i, j + 31);
@@ -1024,19 +1017,19 @@ export class Scene {
         draw: (u, k, r) => {
           const e = u < 7.6 ? 1 : u < 8 ? (Math.sin(u * 60) > 0 ? 0.5 : 0.1) : 0,
             e2 = u < 9 ? 1 : 0,
-            dn = 9 * ez((u - 7.4) / 1.8),
+            dn = 9 * ease((u - 7.4) / 1.8),
             y = PY - 20,
             X = PX - 34;
           this.cam(
             r,
             PX + 4,
             y + 8,
-            mix(170, 300, ez(k)),
+            mix(170, 300, ease(k)),
             0.93,
             [
-              mix(0.52, 0.34, ez((u - 7) / 5)),
-              mix(0.55, 0.37, ez((u - 7) / 5)),
-              mix(0.62, 0.45, ez((u - 7) / 5)),
+              mix(0.52, 0.34, ease((u - 7) / 5)),
+              mix(0.55, 0.37, ease((u - 7) / 5)),
+              mix(0.62, 0.45, ease((u - 7) / 5)),
             ],
             0.35,
           );
@@ -1046,7 +1039,7 @@ export class Scene {
             this.m(r, PX + 46, y, Math.PI / 2, {
               owl: true,
               lit: e2,
-              dip: 9 * ez((u - 9) / 1.6),
+              dip: 9 * ease((u - 9) / 1.6),
               wear: 0.7,
             });
           else {
@@ -1090,7 +1083,7 @@ export class Scene {
     r.veil = false;
     const lastS = this.n === this.shots.length - 1,
       f = lastS ? 2 : 0.8;
-    r.dim = Math.max(1 - cl(u / 0.8), cl((u - s.d + f) / f));
+    r.dim = Math.max(1 - clamp(u / 0.8), clamp((u - s.d + f) / f));
     s.draw(u, u / s.d, r);
     this.world.render(r, T, dt);
     return false;

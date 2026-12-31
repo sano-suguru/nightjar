@@ -1,7 +1,7 @@
-import { itemAt } from "../core/collections";
-import type { UV } from "../render/gl";
 // 大竪坑の地形。橋・街・壁の位置はすべて手で決め、乱数は肌の凹凸だけに使う
-import type { Renderer } from "../render/gl";
+import { itemAt } from "../core/collections";
+import type { UV, Renderer } from "../render/gl";
+
 type ShaftRenderer = Pick<Renderer, "box" | "glyph" | "l" | "s" | "far" | "mid">;
 export interface Rect {
   x0: number;

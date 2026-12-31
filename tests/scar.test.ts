@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { Scar } from "../src/world/scar";
 
 describe("地形の損傷", () => {

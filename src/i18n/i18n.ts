@@ -1,6 +1,6 @@
-// 言葉の切り替え。画面に出る直前で引くので、ゲームの中身は日本語のまま動く
 import { EN, PINYIN, RULES as EN_RULES } from "./en";
 import { ZH, HANZI, ZH_RULES } from "./zh";
+
 export type Lang = "ja" | "en" | "zh";
 export let lang: Lang = "ja";
 const JA = /[ぁ-んァ-ヶ一-龥々]/,

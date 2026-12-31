@@ -1,5 +1,7 @@
 import { readdirSync } from "node:fs";
+
 import { expect, it, vi } from "vitest";
+
 import { Samples } from "../src/platform/samples";
 
 it("メニュー、街の順で必要な音だけを読み、戦闘時には同梱の全効果音を揃える", async () => {
