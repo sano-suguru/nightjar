@@ -176,6 +176,9 @@ export function bindControls(app: Session) {
       app.pause(false);
     }
   });
+  document.addEventListener("fullscreenchange", () => {
+    if (app.screen === "menu") app.render();
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       if (app.screen === "play") app.pause(true);

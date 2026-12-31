@@ -14,18 +14,12 @@ export function createActions(app: Session) {
     full: () => {
       if (desk) {
         desk.full();
-        setTimeout(() => {
-          if (app.screen === "menu") app.render();
-        }, 500);
         return;
       }
       (document.fullscreenElement
         ? document.exitFullscreen()
         : document.documentElement.requestFullscreen()
       ).catch(() => {});
-      setTimeout(() => {
-        if (app.screen === "menu") app.render();
-      }, 400);
     },
     ending: () => {
       if (app.mission.id === "f1" || app.mission.id === "f2" || app.mission.id === "f3")
