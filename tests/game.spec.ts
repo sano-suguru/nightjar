@@ -38,7 +38,8 @@ test("初回起動から戦闘を開始し、一時停止して再開できる",
   await page.getByRole("button", { name: "はじめる" }).press("Enter");
   await page.getByRole("button", { name: "飛ばす" }).press("Enter");
   await expect(page.locator("body")).toHaveAttribute("data-s", "play");
-  await page.clock.runFor(36);
+  await page.clock.runFor(17);
+  await expect(page.locator("#hud")).toHaveAttribute("width", "800");
   await expect(page.locator("#pause")).toBeVisible();
   await expect(page.locator("#pad")).toBeHidden();
   expect((await music).headers()["content-type"]).toContain("audio/mpeg");
@@ -55,7 +56,6 @@ test.describe("タッチ操作", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "はじめる" }).tap();
     await page.getByRole("button", { name: "飛ばす" }).tap();
-    await page.clock.runFor(36);
     const ammo = page.locator("#pad [data-k=r] small");
     await expect(ammo).toBeVisible();
     await expect(ammo).toHaveText("260");

@@ -24,6 +24,6 @@ jobs:
       - run: pnpm check
       - run: pnpm test:unit
       - run: pnpm exec vite build
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
       - run: pnpm test:e2e
       - run: pnpm --dir desktop run stage
