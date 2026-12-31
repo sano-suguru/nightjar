@@ -1,82 +1,144 @@
-import { execFileSync as run } from "node:child_process";
+import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 
-import * as R from "resedit";
-const D = import.meta.dirname;
-function copyApp(target) {
-  const app = path.join(D, "app");
-  fs.mkdirSync(target);
-  for (const name of ["main.js", "preload.js", "saves.cjs", "package.json", "web"]) {
-    fs.cpSync(path.join(app, name), path.join(target, name), { recursive: true });
-  }
-  const appId = path.join(app, "steam_appid.txt");
-  if (fs.existsSync(appId)) {
-    fs.copyFileSync(appId, path.join(target, "steam_appid.txt"));
-    fs.cpSync(
-      path.join(app, "node_modules/steamworks.js"),
-      path.join(target, "node_modules/steamworks.js"),
-      {
-        recursive: true,
-        dereference: true,
-      },
-    );
+import { extract } from "@electron-internal/extract-zip";
+import { downloadArtifact } from "@electron/get";
+import checksums from "electron/checksums.json" with { type: "json" };
+import electron from "electron/package.json" with { type: "json" };
+import { Data, NtExecutable, NtExecutableResource, Resource } from "resedit";
+
+import game from "./app/package.json" with { type: "json" };
+import { archive } from "./archive.mjs";
+
+const app = path.join(import.meta.dirname, "app");
+const web = path.join(app, "web");
+const out = path.join(import.meta.dirname, "out");
+const { version } = game;
+const copy = (source, target) =>
+  fs.cpSync(source, target, { recursive: true, mode: fs.constants.COPYFILE_FICLONE });
+
+function windowsResources(file) {
+  const exe = NtExecutable.from(fs.readFileSync(file), { ignoreCert: true });
+  const resources = NtExecutableResource.from(exe);
+  const icons = Data.IconFile.from(fs.readFileSync(new URL("./icon.ico", import.meta.url)));
+  Resource.IconGroupEntry.replaceIconsForResource(
+    resources.entries,
+    1,
+    1033,
+    icons.icons.map((icon) => icon.data),
+  );
+  const [info] = Resource.VersionInfo.fromEntries(resources.entries);
+  const [lang] = info.getAllLanguagesForStringValues();
+  info.setStringValues(lang, {
+    ProductName: "Nightjar",
+    FileDescription: "Nightjar",
+    CompanyName: "",
+    LegalCopyright: "",
+    OriginalFilename: "Nightjar.exe",
+    InternalName: "Nightjar",
+  });
+  info.setFileVersion(version);
+  info.setProductVersion(version);
+  info.outputToResourceEntries(resources.entries);
+  resources.outputResource(exe);
+  fs.writeFileSync(file, Buffer.from(exe.generate()));
+}
+
+function copySteam(target, platform) {
+  const id = path.join(app, "steam_appid.txt");
+  if (!fs.existsSync(id)) return;
+  assert.match(fs.readFileSync(id, "utf8").trim(), /^[1-9]\d*$/, "Steam App ID を確認してください");
+  fs.copyFileSync(id, path.join(target, "steam_appid.txt"));
+  const steam = "node_modules/steamworks.js";
+  const source = fs.realpathSync(path.join(app, steam));
+  const dir = platform === "linux" ? "dist/linux64" : "dist/win64";
+  for (const name of ["index.js", "package.json", "LICENSE", dir]) {
+    copy(path.join(source, name), path.join(target, steam, name));
   }
 }
-for (const file of ["app/web/index.html", "e-win32-x64.zip", "e-linux-x64.zip"]) {
-  fs.accessSync(path.join(D, file));
+
+async function prepare(target, platform) {
+  const zip = await downloadArtifact({
+    version: electron.version,
+    artifactName: "electron",
+    arch: "x64",
+    platform,
+    checksums,
+  });
+  await extract(zip, { dir: target });
+  fs.unlinkSync(path.join(target, "resources/default_app.asar"));
+  for (const file of fs.readdirSync(path.join(target, "locales"))) {
+    if (!/^(ja|en-US|zh-CN|zh-TW)\.pak$/.test(file))
+      fs.unlinkSync(path.join(target, "locales", file));
+  }
+  if (platform === "win32") {
+    const file = path.join(target, "Nightjar.exe");
+    fs.renameSync(path.join(target, "electron.exe"), file);
+    windowsResources(file);
+  } else {
+    fs.renameSync(path.join(target, "electron"), path.join(target, "nightjar"));
+  }
+
+  const resources = path.join(target, "resources/app");
+  for (const file of ["main.js", "preload.js", "saves.cjs", "package.json", "web"])
+    copy(path.join(app, file), path.join(resources, file));
+  copySteam(resources, platform);
 }
-for (const demo of [false, true])
-  for (const [p, exe] of [
-    ["win32-x64", "electron.exe"],
-    ["linux-x64", "electron"],
+
+function markDemo(directory) {
+  const file = path.join(directory, "index.html");
+  const html = fs.readFileSync(file, "utf8");
+  const demo = html.replace(/<html(?=[\s>])/, "<html data-demo");
+  assert.notEqual(demo, html, "体験版の HTML を確認してください");
+  fs.writeFileSync(file, demo);
+}
+
+assert.match(version, /^\d+\.\d+\.\d+$/);
+fs.accessSync(path.join(web, "index.html"));
+fs.mkdirSync(out, { recursive: true });
+using staging = fs.mkdtempDisposableSync(path.join(out, ".build-"));
+const release = path.join(staging.path, "release");
+fs.mkdirSync(release);
+const demoWeb = path.join(staging.path, "demo");
+copy(web, demoWeb);
+markDemo(demoWeb);
+
+const packages = [
+  [web, `Nightjar-${version}-Web.zip`],
+  [demoWeb, `NightjarDemo-${version}-Web.zip`],
+];
+const outputs = [];
+for (const [os, platform] of [
+  ["Linux", "linux"],
+  ["Windows", "win32"],
+]) {
+  const full = path.join(staging.path, `Nightjar-${os}`);
+  await prepare(full, platform);
+  const demo = path.join(staging.path, `NightjarDemo-${os}`);
+  copy(full, demo);
+  fs.writeFileSync(path.join(demo, "resources/app/demo"), "1");
+  fs.copyFileSync(
+    path.join(demoWeb, "index.html"),
+    path.join(demo, "resources/app/web/index.html"),
+  );
+  for (const [name, directory] of [
+    ["Nightjar", full],
+    ["NightjarDemo", demo],
   ]) {
-    const o = path.join(
-      D,
-      "out",
-      (demo ? "NightjarDemo" : "Nightjar") + (p === "win32-x64" ? "-Windows" : "-Linux"),
-    );
-    fs.rmSync(o, { recursive: true, force: true });
-    fs.mkdirSync(o, { recursive: true });
-    run("unzip", ["-q", path.join(D, `e-${p}.zip`), "-d", o]);
-    fs.rmSync(o + "/resources/default_app.asar", { force: true });
-    for (const f of fs.readdirSync(o + "/locales"))
-      if (!/^(ja|en-US|zh-CN|zh-TW)\.pak$/.test(f)) fs.rmSync(`${o}/locales/${f}`);
-    copyApp(path.join(o, "resources/app"));
-    if (demo) {
-      const h = o + "/resources/app/web/index.html";
-      fs.writeFileSync(o + "/resources/app/demo", "1");
-      fs.writeFileSync(
-        h,
-        fs.readFileSync(h, "utf8").replace(/<html([^>]*)>/, "<html$1 data-demo>"),
-      );
-    }
-    const to = o + "/" + (p === "win32-x64" ? "Nightjar.exe" : "nightjar");
-    fs.renameSync(o + "/" + exe, to);
-    if (p === "win32-x64") {
-      const x = R.NtExecutable.from(fs.readFileSync(to), { ignoreCert: true }),
-        r = R.NtExecutableResource.from(x),
-        ic = R.Data.IconFile.from(fs.readFileSync(D + "/icon.ico"));
-      R.Resource.IconGroupEntry.replaceIconsForResource(
-        r.entries,
-        1,
-        1033,
-        ic.icons.map((i) => i.data),
-      );
-      const v = R.Resource.VersionInfo.fromEntries(r.entries)[0];
-      const l = v.getAllLanguagesForStringValues()[0];
-      v.setStringValues(l, {
-        ProductName: "Nightjar",
-        FileDescription: "Nightjar",
-        CompanyName: "",
-        LegalCopyright: "",
-        OriginalFilename: "Nightjar.exe",
-        InternalName: "Nightjar",
-      });
-      v.setFileVersion(0, 9, 0, 0);
-      v.setProductVersion(0, 9, 0, 0);
-      v.outputToResourceEntries(r.entries);
-      r.outputResource(x);
-      fs.writeFileSync(to, Buffer.from(x.generate()));
-    }
+    packages.push([directory, `${name}-${version}-${os}-x64.zip`, `${name}-${os}/`]);
+    outputs.push(directory);
   }
+}
+const sums = await Promise.all(
+  packages.map(([directory, file, prefix]) => {
+    console.log(file);
+    return archive(directory, path.join(release, file), prefix);
+  }),
+);
+fs.writeFileSync(path.join(release, "SHA256SUMS"), sums.join(""));
+for (const directory of [...outputs, release]) {
+  const dest = path.join(out, path.basename(directory));
+  fs.rmSync(dest, { recursive: true, force: true });
+  fs.renameSync(directory, dest);
+}

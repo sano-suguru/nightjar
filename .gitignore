@@ -5,5 +5,4 @@ test-results/
 desktop/out/
 desktop/app/web/
 desktop/app/steam_appid.txt
-desktop/e-*.zip
 *.tsbuildinfo
