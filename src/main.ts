@@ -10,8 +10,9 @@ import { openSave, webStorage } from "./save/storage";
 import { desk } from "./platform/desktop";
 import { Menu, KeySettings, Help, Pause } from "./ui/screens/Settings";
 import { Title } from "./ui/screens/Title";
-import { Renderer } from "./render/gl";
-import { World } from "./world/world";
+import type { Renderer } from "./render/gl";
+import { Display } from "./render/display";
+import { touchControls } from "./ui/touch";
 import { Game } from "./game/game";
 import { Hunt } from "./game/hunt";
 import { Results, type Report } from "./ui/screens/Results";
@@ -22,8 +23,8 @@ import { Hud, scaled } from "./ui/hud";
 import { Input } from "./platform/input";
 import { Sound } from "./platform/audio";
 import { mech } from "./render/models";
-import { weaponSlots, ALIAS, OP, PAINT, MISSIONS, RANGE, RECORDS, spec } from "./content/data";
-import { atlas, builder, paint, shifted, OX, OY } from "./world/shaftmap";
+import { ALIAS, OP, PAINT, MISSIONS, RANGE, RECORDS, spec } from "./content/data";
+import { type AtlasUV, builder, paint, shifted, OX, OY } from "./world/shaftmap";
 import { Town, MX, MY } from "./game/town";
 import type { Spot } from "./game/town";
 import { Film } from "./ui/film";
@@ -85,16 +86,7 @@ const ui = $("#ui"),
   hudEl = element("#hud", HTMLCanvasElement),
   view = element("#gl", HTMLCanvasElement),
   pad = $("#pad");
-const weaponButtons = weaponSlots.map(([index, key]) => {
-  const button = element(`[data-k=${key}]`, HTMLButtonElement, pad);
-  return {
-    index,
-    button,
-    label: element("b", HTMLElement, button),
-    ammo: element("small", HTMLElement, button),
-  };
-});
-const kits = element("[data-k=repair] small", HTMLElement, pad);
+const touch = touchControls(pad);
 
 const snd = new Sound(),
   inp = new Input(hudEl),
@@ -107,7 +99,7 @@ let film: Film | null = null,
   scene: Scene | null = null,
   wantScene: SceneId | null = null,
   afterFilm: (() => void) | null = null,
-  set3: "shaft" | "town" = "shaft",
+  inTown = false,
   talk: { lines: Say[]; i: number; onFinish: () => void } | null = null,
   swept = 0;
 /** 街が見えている画面 */
@@ -125,14 +117,12 @@ const IN_TOWN: Screen[] = [
   "records",
   "help",
 ];
-let A: ReturnType<typeof atlas>,
-  R: Renderer,
+let display: Display | null = null,
   game: Game | null = null,
   screen: Screen = "title",
   mission: Mission = MISSIONS[0],
   slot: Slot = "right",
   paused = false,
-  stage: World,
   last: Report | null = null,
   back: Screen = "title";
 
@@ -145,9 +135,9 @@ function show(s: Screen) {
   paused = false;
   inp.active = s === "play" || s === "town";
   const tw = IN_TOWN.includes(s) && !(s === "help" && back === "title");
-  if (s !== "play") place(s === "title" || s === "film" || !tw ? "shaft" : "town");
+  if (tw && !inTown) buildTown();
+  inTown = tw;
   if (talk) hush();
-  if (scene) R.veil = true;
   scene = null;
   mount(null, $("#film"));
   if (s === "film") {
@@ -155,8 +145,6 @@ function show(s: Screen) {
       film = null;
       scene = new Scene($("#film"), snd, spec(save.lo), wantScene, coat(), save.flag);
       wantScene = null;
-      gone = true;
-      world(scene.world);
     } else film = new Film($("#film"), snd, spec(save.lo));
   } else {
     film = null;
@@ -192,27 +180,12 @@ function show(s: Screen) {
   }
   ui.scrollTop = 0;
 }
-/** 背景の置き換え */
-function place(k: "shaft" | "town") {
-  if (k === "town") {
-    town.lost = save.lost;
-    town.flags = save.flag;
-    town.paint = coat();
-    town.build(save.done, save.lo);
-  }
-  if (set3 === k && !gone) return;
-  set3 = k;
-  gone = false;
-  if (k === "town") {
-    R.setGround(null, town.W, town.H, town.scar);
-    town.far(R);
-    R.zoom = 0;
-  } else {
-    world(stage);
-    R.zoom = 0;
-  }
+function buildTown() {
+  town.lost = save.lost;
+  town.flags = save.flag;
+  town.paint = coat();
+  town.build(save.done, save.lo);
 }
-let gone = true;
 const heard = (id: string) => {
   const t = town.talk(id);
   return !t || save.heard.includes(id + ":" + t.need);
@@ -497,15 +470,11 @@ const applySet = () => {
   }
   inp.bind = { ...DEFAULT_KEYS, ...save.set.keys };
   inp.vibe = save.set.vibe;
-  if (R) {
-    R.lite = save.set.lite;
-    R.quality = save.set.lite ? 0.6 : inp.touch ? 0.85 : 1;
-  }
+  display?.configure(save.set.lite, inp.touch);
   snd.volume(save.set.bgm / 10, save.set.sfx / 10);
 };
 
 function sortie() {
-  gone = true;
   hush();
   snd.ambience(mission.map === "mill" ? "town" : "wind");
   snd.music("field");
@@ -519,17 +488,9 @@ function sortie() {
     coat(),
   );
   game.autoFire = save.set.auto;
-  if (mission.map === "mill") R.snow = 0;
   game.calm = save.set.calm;
   game.easy = save.set.easy;
-  world(game.w);
-  game.uv = A.uv;
-  R.camX = game.p.x;
-  R.camY = game.p.y;
-  R.hurt = 0;
-  R.snow = 1;
-  const s = game.spec;
-  for (const { index, label } of weaponButtons) label.textContent = tr(s.wp[index].short);
+  acc = 0;
   show("play");
   const pl = $("#place");
   mount(
@@ -719,6 +680,7 @@ function insets() {
   };
 }
 addEventListener("resize", () => {
+  display?.measure();
   insets();
   inp.clear();
 });
@@ -806,16 +768,9 @@ function finish() {
 }
 function leave() {
   game = null;
-  R.hurt = R.speed = 0;
-  gone = true;
   town.x = MX + 34;
   town.y = MY + 46;
   town.repair(save.wear);
-}
-function world(w: World) {
-  R.setGround(w.ground, w.W, w.H, w.scar);
-  R.far.n = 0;
-  w.far(R);
 }
 function pause(v: boolean) {
   if (screen !== "play" || !game || game.result) return;
@@ -829,6 +784,7 @@ function pause(v: boolean) {
 }
 function mode() {
   document.body.classList.toggle("touch", inp.touch);
+  if (game && inp.touch) touch.show(game);
   if (screen === "help" || screen === "menu" || (screen === "play" && paused)) render();
 }
 
@@ -903,7 +859,7 @@ const ACT = {
     store();
     town.x = MX + 34;
     town.y = MY + 46;
-    gone = true;
+    buildTown();
     award();
     show("town");
   },
@@ -1102,7 +1058,7 @@ inp.onTap = (x, y) => {
     else town.walk(l.s);
     return;
   }
-  town.tap(R, x, y);
+  if (display) town.tap(display.renderer, x, y);
 };
 town.onUse = use;
 /** 映像を飛ばす */
@@ -1161,7 +1117,6 @@ function skip() {
   if (screen === "film" && scene) {
     const f = afterFilm;
     scene = null;
-    R.veil = true;
     afterFilm = null;
     mount(null, $("#film"));
     $("#film").style.background = "";
@@ -1238,9 +1193,8 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // 拠点と表題の背景に立つ自機
-let sx = 0,
-  sy = 0;
-function stageView(t: number, dt: number) {
+function stageView(d: Display, t: number, dt: number) {
+  const { renderer: R, stage } = d;
   const W = R.w,
     H = R.h,
     wide = W > 820,
@@ -1255,7 +1209,7 @@ function stageView(t: number, dt: number) {
     ty = wide ? 0.56 : ti ? 0.62 : gar ? 0.2 : 0.26,
     q = Math.min(1, dt * 3.2),
     f = (a: number, b: number) => (Math.abs(a - b) > 4000 ? b : a + (b - a) * q);
-  const zz = f(R.zoom, z);
+  const zz = f(R.zoom, z) || z;
   R.zoom = zz;
   R.tilt = f(R.tilt, ti ? 0.82 : 0.5);
   R.camX = x - ((tx - 0.5) * W) / zz + (ti ? Math.sin(t * 0.06) * 34 : 0);
@@ -1268,7 +1222,7 @@ function stageView(t: number, dt: number) {
   R.cuts = [];
   stage.render(R, t, dt);
   const o = shifted(R);
-  paint(o, A.uv);
+  paint(o, d.signs.uv);
   builder(o, -2300 + ((t * 46) % 5200), -1750, -900, -0.06, t, 1);
   const s = spec(save.lo),
     a = Math.PI / 2 + (gar ? Math.sin(t * 0.35) * 1.1 + 0.4 : Math.sin(t * 0.23) * 0.22 + 0.3);
@@ -1296,11 +1250,10 @@ function stageView(t: number, dt: number) {
   );
   R.addLight(x + 34, y + 44, 40, 150, 0.22, 0.23, 0.26);
   R.addLight(x - 95, y - 10, 14, 120, 0.5, 0.11, 0.06);
-  sx = x;
-  sy = y;
+  R.draw(t, dt, x, y);
 }
 /** 街の中。画面ごとに見る場所を変える */
-function townView(t: number, dt: number) {
+function townView(R: Renderer, uv: AtlasUV, t: number, dt: number) {
   const W = R.w,
     H = R.h,
     wide = W > 820 || (W > H && W > 560),
@@ -1416,12 +1369,12 @@ function townView(t: number, dt: number) {
     dt,
     screen !== "launch" && screen !== "garage" && screen !== "result" && screen !== "hatch",
   );
-  town.signs(R, A.uv);
+  town.signs(R, uv);
   R.draw(t, dt, town.x, town.y);
   R.veil = true;
   R.haze = 0;
-  labels(t);
-  pins();
+  labels(R, t);
+  pins(R);
 }
 /** 機体の部位の札。画面の機体に重ねて、直接選べる */
 const PIN: Record<string, [number, number, number, number, number]> = {
@@ -1432,9 +1385,9 @@ const PIN: Record<string, [number, number, number, number, number]> = {
   legs: [9, 5, 8, 1, 0.85],
   gen: [0, -11, 27, -1, 0.85],
 };
-function pins() {
+function pins(R: Renderer) {
   if (screen !== "garage") return;
-  const k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ui")) || 1;
+  const k = hud.k;
   const edge =
     R.w > 700 ? element(".garage", HTMLElement, ui).getBoundingClientRect().right + 34 : 0;
   ui.querySelectorAll<HTMLElement>("[data-pin]").forEach((e) => {
@@ -1461,7 +1414,7 @@ const aim2 = () => {
   return nearest(town, town.spots, (s) => s.id !== "mech" && !heard(s.id))?.id ?? "mech";
 };
 /** 人の名前と、話しかけるための合図 */
-function labels(t: number) {
+function labels(R: Renderer, t: number) {
   const V = scaled(R, hud.k);
   const n = town.near;
   actEl.hidden = !(screen === "town" && n && !talk && inp.touch);
@@ -1630,17 +1583,6 @@ function labels(t: number) {
   }
   h2.globalAlpha = 1;
 }
-let uk = 0;
-function fit() {
-  const r = view.getBoundingClientRect();
-  R.resize(r.width, r.height);
-  const k = inp.touch ? 1 : Math.max(1, Math.min(2.6, r.width / 1360, r.height / 765));
-  if (Math.abs(k - uk) > 0.01) {
-    uk = k;
-    hud.k = k;
-    document.documentElement.style.setProperty("--ui", k.toFixed(3));
-  }
-}
 const MOOD: Record<string, [number, number, number, number]> = {
   k1: [0.4, 0.38, 0.37, 0],
   k2: [0.46, 0.49, 0.56, 0.2],
@@ -1664,34 +1606,33 @@ const MOOD: Record<string, [number, number, number, number]> = {
 };
 let prev = 0,
   acc = 0,
-  slow = 0,
-  frames = 0,
   T = 0;
+
+function level(d: Display) {
+  if (game && screen === "play") return game.w;
+  return scene?.world ?? (inTown ? town : d.stage);
+}
+
 function frame(now: number) {
+  if (!display) return;
+  const { renderer: R, signs } = display;
   requestAnimationFrame(frame);
   const raw = Math.min(0.1, (now - prev) / 1000 || 0);
   inp.poll(raw);
   prev = now;
   if (R.gl.isContextLost()) return;
   T += raw;
-  fit();
+  display.fit(hud, inp.touch);
+  const changed = display.load(level(display));
   R.begin();
-  // 重い端末では解像度を少しずつ下げる
-  if (screen === "play" && !paused) {
-    frames++;
-    slow += raw;
-    if (frames >= 90) {
-      const a = slow / frames;
-      if (a > 0.024) {
-        if (R.quality > 0.5) R.quality = Math.max(0.5, R.quality - 0.15);
-        else R.lite = true;
-      }
-      frames = 0;
-      slow = 0;
-    }
-  }
   if (game && screen === "play") {
     const g = game;
+    if (changed) {
+      g.uv = signs.uv;
+      R.camX = g.p.x;
+      R.camY = g.p.y;
+    }
+    if (!paused) display.adapt(raw);
     R.zoom = Math.max(0.8, Math.sqrt(R.w * R.h) / (inp.touch ? 590 : 660));
     const m = MOOD[mission.id];
     if (!m) throw new Error(`照明が未設定です: ${mission.id}`);
@@ -1734,51 +1675,25 @@ function frame(now: number) {
     g.render(R, dt);
     R.draw(T, dt, g.p.x, g.p.y);
     hud.draw(g, R, inp.touch, raw);
-    if (inp.touch) {
-      for (const { index: i, button: e, ammo: s } of weaponButtons) {
-        const w = g.spec.wp[i],
-          tx = w.ammo > 0 ? String(g.p.ammo[i]) : "∞";
-        if (s.textContent !== tx) s.textContent = tx;
-        e.style.setProperty(
-          "--c",
-          String(w.cd > 0.5 ? Math.round(Math.min(1, g.p.cd[i] / w.cd) * 100) : 0),
-        );
-      }
-      if (kits.textContent !== String(g.p.kits)) kits.textContent = String(g.p.kits);
-    }
+    if (inp.touch) touch.update(g);
     if (g.result && g.ended <= 0) finish();
   } else if (scene && screen === "film") {
     if (scene.render(R, T, raw)) skip();
     else R.draw(T, raw, scene.px, scene.py);
   } else if (film && screen === "film") {
-    if (film.render(R, stage, A.uv, T, raw)) skip();
+    if (film.render(R, display.stage, signs.uv, T, raw)) skip();
     else R.draw(T, raw, film.px, film.py);
-  } else if (set3 === "town" && screen !== "play") townView(T, raw);
+  } else if (inTown) townView(R, signs.uv, T, raw);
   else {
     R.snow = 1;
-    stageView(T, raw);
-    R.draw(T, raw, sx, sy);
+    stageView(display, T, raw);
   }
   guide(screen === "play" ? game : null);
   snd.tick();
 }
-async function start() {
+function startDrawing(now: number) {
   try {
-    await Promise.race([
-      Promise.all([
-        document.fonts.load('900 60px "Noto Serif TC"', "八二一北"),
-        document.fonts.load('400 40px "Dela Gothic One"', "灰域残存"),
-      ]),
-      new Promise((r) => setTimeout(r, 2200)),
-    ]);
-  } catch {
-    /* 端末の書体で代える */
-  }
-  A = atlas();
-  snd.mute(save.set.mute);
-  applySet();
-  try {
-    R = new Renderer(view);
+    display = new Display(view, save.set.lite, inp.touch);
   } catch (e) {
     mount(
       h(
@@ -1798,6 +1713,10 @@ async function start() {
     console.error(e);
     return;
   }
+  frame(now);
+}
+
+async function start() {
   view.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     clearTimeout(lostT);
@@ -1813,67 +1732,58 @@ async function start() {
   view.addEventListener("webglcontextrestored", () => {
     clearTimeout(lostT);
     lost = false;
-    const o = R;
-    R = new Renderer(view);
-    R.camX = o.camX;
-    R.camY = o.camY;
-    R.zoom = o.zoom;
-    R.quality = o.quality;
-    R.setAtlas(A.cv);
-    fit();
-    if (game) world(game.w);
-    else {
-      gone = true;
-      place(set3);
-    }
+    if (display) display.restore(level(display));
     if (paused) render();
   });
-  stage = new World(82, "shaft");
   insets();
+  snd.mute(save.set.mute);
   applySet();
-  R.setAtlas(A.cv);
-  fit();
   mode();
   town.repair(save.wear);
   show("title");
   if (saves.notice) saveNotice(saves.notice);
-  requestAnimationFrame(frame);
+  await Promise.race([
+    document.fonts.load('900 60px "Noto Serif TC"', "八二一北").catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, 2200)),
+  ]);
+  requestAnimationFrame(startDrawing);
 }
 start().catch((error) => {
   console.error(error);
   ui.textContent = tr("ゲームを起動できませんでした。");
 });
-// 動作確認用の取っ手
-const debug = {
-  get game() {
-    return game;
-  },
-  get save() {
-    return save;
-  },
-  get R() {
-    return R;
-  },
-  inp,
-  missing,
-  tr,
-  show,
-  snd,
-  town,
-  get film() {
-    return film;
-  },
-  get scene() {
-    return scene;
-  },
-  use,
-  FOLK,
-  go(id: string) {
-    const selected = id === "range" ? RANGE : MISSIONS.find((m) => m.id === id);
-    if (!selected) throw new Error(`不明な任務: ${id}`);
-    mission = selected;
-    sortie();
-  },
-};
+if (import.meta.env.DEV) {
+  const debug = {
+    get game() {
+      return game;
+    },
+    get save() {
+      return save;
+    },
+    get R() {
+      return display?.renderer;
+    },
+    inp,
+    missing,
+    tr,
+    show,
+    snd,
+    town,
+    get film() {
+      return film;
+    },
+    get scene() {
+      return scene;
+    },
+    use,
+    FOLK,
+    go(id: string) {
+      const selected = id === "range" ? RANGE : MISSIONS.find((m) => m.id === id);
+      if (!selected) throw new Error(`不明な任務: ${id}`);
+      mission = selected;
+      sortie();
+    },
+  };
 
-Object.assign(window, { kaiiki: debug });
+  Object.assign(window, { kaiiki: debug });
+}
