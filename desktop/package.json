@@ -6,7 +6,6 @@
   "license": "UNLICENSED",
   "author": "nightjar",
   "type": "commonjs",
-  "main": "main.js",
   "scripts": {
     "stage": "node stage.mjs",
     "package": "node build.mjs",

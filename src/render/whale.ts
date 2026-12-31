@@ -139,7 +139,7 @@ const LS = [340, 330, 330, 330, 330, 330, 330, 320, 320, 310, 290, 280, 260, 240
 export const HALF = LS.reduce((a, b) => a + b, 0) / 2;
 /** 背の歩ける幅の半分 */ export const SIDE = 205;
 /** 区画の中心の、胴に沿った位置 */
-export const MID = LS.map((L, i) => HALF - LS.slice(0, i).reduce((a, b) => a + b, 0) - L / 2);
+const MID = LS.map((L, i) => HALF - LS.slice(0, i).reduce((a, b) => a + b, 0) - L / 2);
 /** 肋骨の区画で、床が抜けている範囲 [始, 終, 内, 外] */
 export const BAY: [number, number, number, number] = [MID[6] - 118, MID[6] + 118, 64, 196];
 class Seg {

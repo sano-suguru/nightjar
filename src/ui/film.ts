@@ -26,7 +26,7 @@ const TEXT: [number, number, string][] = [
   [28.6, 32.0, "その街の防衛隊、夜鳥隊。<br>生き残ったのは、|一人と一機。"],
   [33.6, 36.4, "操縦士の名は、|ヨダカ。"],
 ];
-export const FILM_LEN = 37.5;
+const FILM_LEN = 37.5;
 export class Film {
   t = 0;
   private cue = 0;

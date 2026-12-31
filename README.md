@@ -13,35 +13,11 @@ npm run dev
 
 WebGL2 対応ブラウザで [http://localhost:3000/](http://localhost:3000/) を開きます。Vite がファイルの変更を反映します。型チェックは別途実行してください。
 
-| コマンド                            | 内容                                                               |
-| ----------------------------------- | ------------------------------------------------------------------ |
-| `npm run check`                     | 型チェック、型情報を使う Oxlint、Oxfmt の検査を順に実行            |
-| `npm run typecheck`                 | ゲーム本体と開発ツール・テストを TypeScript の strict モードで検査 |
-| `npm run lint` / `npm run lint:fix` | 警告もエラーとして検出 / 自動修正可能な箇所を修正                  |
-| `npm run fmt` / `npm run fmt:check` | Oxfmt で整形 / ファイルを変更せずに検査                            |
-| `npm run build`                     | 型チェック後、配布用ファイルを `dist/` に生成                      |
-| `npm run preview`                   | ビルド済みの Web 版をローカルで確認                                |
-| `npm test`                          | 本番ビルドを生成し、Playwright で Chromium を起動して検証          |
+変更を送る前に `npm run check` と `npm test` を実行します。初回は `npx playwright install chromium` でテスト用ブラウザを用意してください。ゲームのロジックだけなら `npm run test:unit` で確認できます。
 
-テストを初めて実行する前に `npx playwright install chromium` を実行します。既存の Chromium を使う場合は、環境変数 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` に実行ファイルのパスを指定します。テストはポート 4173 を使います。
+コミット前の検査は Lefthook が行います。インストールスクリプトを無効にしている環境では `npx lefthook install` で有効にできます。依存関係の更新提案にはリポジトリで Renovate の有効化が必要です。
 
-Web 版の配布には `dist/` の中身をまとめて使います。相対パスで読み込むので、サブディレクトリにも配置できます。
-
-## ソースの構成
-
-| 場所                        | 内容                                                               |
-| --------------------------- | ------------------------------------------------------------------ |
-| `index.html`、`src/main.ts` | 起動、画面遷移、ゲームループ                                       |
-| `src/game/`                 | 戦闘、敵の行動、任務、地下街                                       |
-| `src/world/`                | 地形生成、経路探索、当たり判定、破壊跡                             |
-| `src/render/`               | WebGL2、シェーダー、機体とハクゲイの描画                           |
-| `src/ui/`                   | HUD、映像、スタイルシート                                          |
-| `src/content/`              | 装備、任務データ、台詞、実績                                       |
-| `src/i18n/`                 | 言語切り替え、英語・中国語の辞書                                   |
-| `src/platform/`             | 入力、音声                                                         |
-| `public/`                   | 効果音と楽曲。出典は [CREDITS.txt](public/CREDITS.txt)             |
-| `tests/`                    | 戦闘の開始・一時停止・再開、言語設定の保存を確認するブラウザテスト |
-| `desktop/`                  | Electron の起動処理、PC 版の組み立て                               |
+Web 版は `npm run build` が生成する `dist/` の中身をまとめて配布します。[音源の出典](public/CREDITS.txt) も同梱します。
 
 ## PC 版
 
@@ -64,6 +40,6 @@ npm start --prefix desktop
 ### Steam 実績の連携（任意）
 
 1. Steamworks に `desktop/steam-achievements.csv` の ID と文を登録します。
-2. `npm install --prefix desktop/app steamworks.js` を実行します。
+2. `npm ci --prefix desktop/app` を実行します。
 3. `desktop/app/steam_appid.txt` にゲームの番号だけを書きます。
 4. PC 版を組み立て直します。番号がない場合はゲーム内の実績だけが動きます。

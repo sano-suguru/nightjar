@@ -10,23 +10,31 @@
     "lint:fix": "oxlint --fix .",
     "fmt": "oxfmt --write .",
     "fmt:check": "oxfmt --check .",
-    "check": "npm run typecheck && npm run lint && npm run fmt:check",
+    "check": "npm run typecheck && npm run lint && npm run fmt:check && npm run knip",
     "build": "npm run typecheck && vite build",
-    "test": "playwright test",
+    "test": "npm run test:unit && npm run build && npm run test:e2e",
     "desktop:prepare": "npm run build && npm --prefix desktop run stage",
     "desktop:build": "npm run desktop:prepare && npm --prefix desktop run package",
-    "pretest": "npm run build"
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
+    "knip": "knip --treat-config-hints-as-errors"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "@types/node": "24.19.5",
+    "knip": "6.59.0",
+    "lefthook": "2.3.3",
     "oxfmt": "0.85.0",
     "oxlint": "1.100.0",
     "oxlint-tsgolint": "7.1.2000",
     "typescript": "7.1.2",
-    "vite": "8.4.6"
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
   },
   "engines": {
     "node": ">=24"
+  },
+  "allowScripts": {
+    "lefthook": true
   }
 }
