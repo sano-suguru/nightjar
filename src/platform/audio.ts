@@ -1,50 +1,6 @@
 import { itemAt } from "../core/collections";
-// 効果音と曲。CC0の録音から作った snd/*.mp3 を鳴らし、読めないときだけ合成音で代える
-type Snd = keyof typeof VAR;
+import { Samples, variants, type Snd, type SoundArea } from "./samples";
 export type Tune = "" | "title" | "town" | "field" | "battle" | "boss";
-const VAR = {
-  alert: 1,
-  big: 2,
-  blade: 3,
-  bladehit: 2,
-  boom: 3,
-  bz: 1,
-  charge: 1,
-  chip: 3,
-  clamp: 1,
-  clash: 2,
-  crush: 3,
-  cutwire: 1,
-  dash: 2,
-  dmr: 1,
-  empty: 1,
-  fell: 1,
-  foot: 3,
-  gate: 1,
-  hit: 3,
-  hurt: 2,
-  hydro: 1,
-  laser: 1,
-  line: 1,
-  measure: 1,
-  mg: 3,
-  ms: 1,
-  ok: 1,
-  pile: 1,
-  quake: 1,
-  radio: 1,
-  ray: 1,
-  repair: 1,
-  rifle: 3,
-  sg: 2,
-  slab: 2,
-  snipe: 1,
-  step: 4,
-  stun: 1,
-  ui: 1,
-  weld: 1,
-  wrench: 1,
-};
 // 一つずつの大きさ。録音は最大音量をそろえてあるので、ここで役割の順に並べる
 const VOL: Record<Snd, number> = {
   rifle: 0.42,
@@ -121,7 +77,14 @@ export class Sound {
   private next = 0;
   private beat = 0;
   level = 0;
+  private area: SoundArea = "menu";
+  private samples = new Samples((name) => this.loadSample(name));
+  prepare(area: SoundArea) {
+    this.area = area;
+    if (this.ctx) this.samples.add(area);
+  }
   unlock() {
+    if (!this.on) return;
     if (this.ctx) {
       if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
       return;
@@ -132,7 +95,7 @@ export class Sound {
       cp.threshold.value = -16;
       cp.ratio.value = 6;
       this.out = c.createGain();
-      this.out.gain.value = this.on ? 0.8 : 0;
+      this.out.gain.value = 0.8;
       this.out.connect(cp).connect(c.destination);
       this.busM = c.createGain();
       this.busS = c.createGain();
@@ -171,7 +134,8 @@ export class Sound {
       this.mus.gain.value = 0.5;
       this.mus.connect(this.busM);
       this.next = c.currentTime + 0.1;
-      this.fetchAll().catch((error) => console.error("音声の読み込みに失敗しました", error));
+      if (this.want) this.music(this.want);
+      this.samples.add(this.area);
     } catch {
       this.ctx = null;
     }
@@ -180,57 +144,49 @@ export class Sound {
     if (!this.ctx) throw new Error("音声の初期化が必要です");
     return this.ctx;
   }
+  private loading = new Map<string, Promise<AudioBuffer>>();
   private async get(name: string) {
     if (this.buf[name]) return this.buf[name];
+    const pending = this.loading.get(name);
+    if (pending) return pending;
+    const request = this.decode(name);
+    this.loading.set(name, request);
+    try {
+      const decoded = await request;
+      this.buf[name] = decoded;
+      return decoded;
+    } finally {
+      this.loading.delete(name);
+    }
+  }
+  private async decode(name: string) {
     const r = await fetch(`snd/${name}.mp3`);
     if (!r.ok) throw new Error(name);
-    const b = await this.context.decodeAudioData(await r.arrayBuffer());
-    return (this.buf[name] = b);
+    return this.context.decodeAudioData(await r.arrayBuffer());
   }
-  /** 先に短い音、次に環境音、曲は使う直前に読む */
-  private async fetchAll() {
-    if (this.want) this.music(this.want);
-    const names = Object.entries(VAR).flatMap(([k, length]) =>
-      Array.from({ length }, (_, i) => k + i),
-    );
-    const queue = names.values();
-    const run = async () => {
-      for (const n of queue) {
-        try {
-          this.trim(n, await this.get(n));
-        } catch {
-          /* 合成音で代える */
-        }
-      }
-    };
-    await Promise.all([run(), run(), run(), run()]);
-    for (const [n, k] of [
-      ["l_wind", "wind"],
-      ["l_town", "town"],
-      ["l_thrust", "thr"],
-    ] as const)
-      try {
-        const b = await this.get(n),
-          c = this.context,
-          s = c.createBufferSource(),
-          g = c.createGain();
-        s.buffer = b;
-        s.loop = true;
-        s.loopStart = 0.15;
-        s.loopEnd = b.duration - 0.15;
-        g.gain.value = 0;
-        s.connect(g).connect(this.busS);
-        s.start(0, 0.15 + Math.random());
-        if (k === "thr") {
-          this.thrS = g;
-        } else {
-          this.amb[k] = g;
-          if (k === "wind") this.wind.gain.setTargetAtTime(0, c.currentTime, 0.5);
-        }
-      } catch {
-        /* 合成の風のまま */
-      }
-    this.ambience(this.ambWant);
+  private async loadSample(name: string) {
+    const b = await this.get(name);
+    if (!name.startsWith("l_")) {
+      this.trim(name, b);
+      return;
+    }
+    const c = this.context,
+      s = c.createBufferSource(),
+      g = c.createGain();
+    s.buffer = b;
+    s.loop = true;
+    s.loopStart = 0.15;
+    s.loopEnd = b.duration - 0.15;
+    g.gain.value = 0;
+    s.connect(g).connect(this.busS);
+    s.start(0, 0.15 + Math.random());
+    if (name === "l_thrust") {
+      this.thrS = g;
+    } else {
+      this.amb[name.slice(2)] = g;
+      if (name === "l_wind") this.wind.gain.setTargetAtTime(0, c.currentTime, 0.5);
+      this.ambience(this.ambWant);
+    }
   }
   private off: Record<string, number> = {};
   // MP3の頭につく無音を測って飛ばす
@@ -291,15 +247,14 @@ export class Sound {
         this.srcs[t] = s;
       })
       .catch(() => {
-        this.tune = "";
+        // 合成音に切り替える。同じ曲を毎フレーム再取得しない。
       });
   }
   get synth() {
     return !Object.keys(this.gain).length && !this.buf["m_" + this.want];
   }
   private sample(s: Snd, v: number, pan: number) {
-    const n = VAR[s];
-    if (!n) return false;
+    const n = variants[s];
     const k = s + (n > 1 ? Math.floor(Math.random() * n) : 0),
       b = this.buf[k];
     if (!b) return false;
@@ -318,7 +273,9 @@ export class Sound {
     return true;
   }
   mute(v: boolean) {
+    const unmuting = !this.on && !v;
     this.on = !v;
+    if (unmuting && !this.ctx) this.unlock();
     if (this.ctx) this.out.gain.setTargetAtTime(v ? 0 : 0.8, this.ctx.currentTime, 0.03);
   }
   pause(v: boolean) {
