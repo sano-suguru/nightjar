@@ -20,12 +20,17 @@
     "knip": "knip --treat-config-hints-as-errors"
   },
   "dependencies": {
+    "@fontsource-variable/saira": "6.0.2",
+    "@fontsource/dela-gothic-one": "6.0.1",
+    "@fontsource/zen-kaku-gothic-new": "6.0.1",
     "preact": "11.3.0",
     "valibot": "1.6.0"
   },
   "devDependencies": {
+    "@fontsource/noto-serif-tc": "6.0.2",
     "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
+    "fontkit": "3.1.1",
     "knip": "6.59.0",
     "lefthook": "2.3.3",
     "oxfmt": "0.85.0",

@@ -29,15 +29,14 @@ async function continueGame(page: Page, key: "nightjar" | "nightjar-demo" = "nig
   await page.getByRole("button", { name: "続きから" }).press("Enter");
 }
 
-test.beforeEach(async ({ page }) => {
-  // 外部フォントを取得できない環境でも遊べることを確認する。
-  await page.route("https://fonts.googleapis.com/**", (route) => route.abort());
-});
-
-test("初回起動から戦闘を開始し、一時停止して再開できる", async ({ page }) => {
+test("初回起動から戦闘を開始し、一時停止して再開できる", async ({ page, baseURL }) => {
   await pauseBackground(page);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.protocol.startsWith("http") && url.origin !== baseURL) errors.push(url.href);
+  });
   page.on("response", (response) => {
     if (response.status() >= 400) errors.push(response.url());
   });

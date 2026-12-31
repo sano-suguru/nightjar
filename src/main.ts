@@ -7,10 +7,13 @@ import { tr, missing } from "./i18n/i18n";
 
 const app = new Session();
 bindControls(app);
-start(app).catch((error) => {
+try {
+  start(app);
+} catch (error) {
   console.error(error);
   app.ui.textContent = tr("ゲームを起動できませんでした。");
-});
+}
+
 if (import.meta.env.DEV) {
   const debug = {
     get game() {

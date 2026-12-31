@@ -29,7 +29,7 @@ const MOOD: Record<string, [number, number, number, number]> = {
   s5: [0.5, 0.48, 0.5, 0.22],
 };
 
-export async function start(app: Session) {
+export function start(app: Session) {
   const { inp, hud, view, snd } = app;
   let prev = 0,
     time = 0,
@@ -200,9 +200,5 @@ export async function start(app: Session) {
   app.town.repair(app.save.wear);
   app.show("title");
   if (app.saves.notice) app.notices.save(app.saves.notice);
-  await Promise.race([
-    document.fonts.load('900 60px "Noto Serif TC"', "八二一北").catch(() => {}),
-    new Promise((resolve) => setTimeout(resolve, 2200)),
-  ]);
   requestAnimationFrame(startDrawing);
 }
