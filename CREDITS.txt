@@ -1,0 +1,15 @@
+ナイトジャー 灰域残存 音の出典
+
+使っている録音は、すべて CC0 1.0(パブリックドメイン相当)として配布されているものです。
+長さ、高さ、音量を変え、いくつも重ねて作り直しています。表示の義務はありませんが、感謝をこめて記します。
+
+効果音
+  配布元: lavenderdotpet / cc0-public-domain-sounds (GitHub) CC0-1.0
+  使った音集: 25 CC0 bang/firework SFX, 100 CC0 SFX, 100 CC0 metal and wood SFX, 100 CC0 SFX #2,
+  75 CC0 breaking/falling/hit SFX, 50 CC0 sci-fi SFX, 30 CC0 SFX loops, 80 CC0 RPG SFX,
+  Kenney Impact Sounds, Kenney Sci-fi Sounds, Warfork (CC0の音), Micro Pack 各種, bb Fans and Drones
+
+曲(作曲・編成はこのゲームのための書き下ろし。鳴っているのは実際の楽器の録音)
+  VSCO 2 Community Edition  CC0 1.0 (チェロ、バイオリン、ホルン、トロンボーン、チューバ、ティンパニ、大太鼓、ピアノ)
+  VCSL (Versilian Community Sample Library)  CC0 1.0 (木片)
+  bb - Novice Cello  CC0 1.0 (チェロの爪弾き)
