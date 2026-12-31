@@ -1,3 +1,4 @@
+import { itemAt } from "../core/collections";
 // 戦場の生成・当たり判定・経路。街は奈落の上に載っている
 import type { Renderer } from "../render/gl";
 import { Scar } from "./scar";
@@ -45,14 +46,14 @@ export const rng =
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-export const ROADS = [300, 900, 1500, 2100];
+export const ROADS: [number, number, number, number] = [300, 900, 1500, 2100];
 const RW = 96;
 const CELL = 40,
   EDGE = [0, ...ROADS, 2400];
-const lo = (i: number) => EDGE[i] + (i ? RW / 2 : 0),
-  hi = (i: number) => EDGE[i + 1] - (i < 4 ? RW / 2 : 0);
+const lo = (i: number) => itemAt(EDGE, i) + (i ? RW / 2 : 0),
+  hi = (i: number) => itemAt(EDGE, i + 1) - (i < 4 ? RW / 2 : 0);
 // 床の抜けた街区 [列, 行, 左, 上, 右, 下] (割合)
-const PITS: Record<MapKind, number[][]> = {
+const PITS: Record<MapKind, [number, number, number, number, number, number][]> = {
   city: [
     [1, 1, 0, 0, 1, 1],
     [3, 2, 0, 0.42, 1, 1],
@@ -118,11 +119,12 @@ export class World {
   N: number;
   M: number;
   nav: Uint8Array;
+  private readonly queue: Int32Array;
   navDirty = false;
   scar: Scar;
-  beams: number[][] = [];
+  beams: [number, number, number, number][] = [];
   start: [number, number] = [1200, 2270];
-  private curb: number[][] = [];
+  private curb: [number, number, number, number][] = [];
   constructor(
     public seed: number,
     public kind: MapKind,
@@ -136,6 +138,7 @@ export class World {
     this.N = this.W / CELL;
     this.M = Math.ceil(this.H / CELL);
     this.nav = new Uint8Array(this.N * this.M);
+    this.queue = new Int32Array(this.nav.length);
     this.scar = new Scar(this.W, this.H);
     const c = (this.ground = document.createElement("canvas"));
     const g = (
@@ -162,7 +165,7 @@ export class World {
           [1200, 1543, 680, 6],
           [857, 1200, 6, 680],
           [1543, 1200, 6, 680],
-        ])
+        ] as const)
           this.curb.push([x, y, w, d]);
       }
       g.fillStyle = "#00f";
@@ -224,7 +227,7 @@ export class World {
       [1200, 2403, 2400, 6],
       [-3, 1200, 6, 2400],
       [2403, 1200, 6, 2400],
-    ])
+    ] as const)
       this.curb.push([x, y, w, d]);
     const hole = (x: number, y: number, r: number) =>
       pits.some((p) => x > p.x0 - r && x < p.x1 + r && y > p.y0 - r && y < p.y1 + r);
@@ -315,7 +318,7 @@ export class World {
               for (let k = 0; k < (nine ? 2 : 1); k++)
                 if (R() < 0.65) {
                   const p = this.b[this.b.length - 1 - k];
-                  if (p.prop) continue;
+                  if (!p || p.prop) continue;
                   add(
                     p.x + (R() - 0.5) * w * 0.5,
                     p.y + (R() - 0.5) * d * 0.4,
@@ -331,7 +334,7 @@ export class World {
       }
     for (let k = 0; k < 90; k++) {
       const v = R() < 0.5,
-        r = ROADS[(R() * 4) | 0],
+        r = itemAt(ROADS, (R() * ROADS.length) | 0),
         s = 80 + R() * 2240,
         o = (R() - 0.5) * (RW - 24),
         x = v ? r + o : s,
@@ -536,10 +539,10 @@ export class World {
       [1640, 480, 80, 120, 50],
       [980, 900, 70, 70, 40],
       [1420, 900, 70, 70, 40],
-    ])
+    ] as const)
       add(x, y, w, d, h, 520 + (w * d * h) / 1400);
     for (let i = 0; i < 74; i++) {
-      const r = this.rooms[[0, 1, 2, 3, 4][i % 5]],
+      const r = itemAt(this.rooms, i % 5),
         x = r.x0 + 30 + R() * (r.x1 - r.x0 - 60),
         y = r.y0 + 30 + R() * (r.y1 - r.y0 - 60);
       if (Math.hypot(x - 1200, y - 2250) < 90 || Math.abs(y - 1580) < 60 || !this.free(x, y, 12))
@@ -552,15 +555,17 @@ export class World {
       { ...q(400, 1160, 470, 1960), vx: 0, vy: -1, z: 1 },
       { ...q(1930, 1160, 2000, 1960), vx: 0, vy: -1, z: 2 },
     ];
-    [
-      [820, 1560],
-      [1060, 1560],
-      [1340, 1560],
-      [1580, 1560],
-      [1200, 460],
-      [1200, 700],
-      [1200, 940],
-    ].forEach(([x, y], i) =>
+    (
+      [
+        [820, 1560],
+        [1060, 1560],
+        [1340, 1560],
+        [1580, 1560],
+        [1200, 460],
+        [1200, 700],
+        [1200, 940],
+      ] as const
+    ).forEach(([x, y], i) =>
       this.press.push({ x, y, s: 42, per: 3.4 + (i % 3) * 0.5, t: i * 0.7, z: i < 4 ? 0 : 1 }),
     );
     for (const r of this.rooms) {
@@ -588,7 +593,7 @@ export class World {
       [1900, 1900],
       [640, 1020],
       [1760, 380],
-    ])
+    ] as const)
       this.tanks.push({ x, y, hp: 60, t: -1 });
   }
   /** ハクゲイの腹。長い身廊と、左右の弁の窪み */
@@ -652,7 +657,7 @@ export class World {
       [440, [930, 1310, 1470]],
     ] as [number, number[]][])
       for (const x of xs) {
-        const n = seq[k++ % seq.length];
+        const n = itemAt(seq, k++ % seq.length);
         this.vats.push({ x, y, n, on: n !== 5 });
         this.b.push({
           x,
@@ -672,7 +677,12 @@ export class World {
       }
   }
   /** 漢数字を、箱の上に白く書く */
-  static NUM: Record<number, number[][]> = {
+  static numeral(n: number) {
+    const segments = World.NUM[n];
+    if (!segments) throw new RangeError(`Unknown numeral ${n}`);
+    return segments;
+  }
+  private static NUM: Record<number, [number, number, number, number][]> = {
     1: [[0, 0, 22, 0]],
     2: [
       [0, -6, 15, 0],
@@ -720,7 +730,7 @@ export class World {
         [1390, 312],
         [760, 190],
         [1640, 190],
-      ]) {
+      ] as const) {
         const y = j * 120 + 60;
         if (y > 240 && y < 2340)
           r.box(
@@ -833,7 +843,7 @@ export class World {
           [30, 16],
           [74, 11],
           [112, 20],
-        ])
+        ] as const)
           r.addBox(
             1200 + s * (344 - w * 0.2),
             y,
@@ -870,7 +880,7 @@ export class World {
           3,
           v.on ? 0.5 + 0.3 * Math.sin(t * 2 + v.x) : 0,
         );
-      for (const [x, y, l, a] of World.NUM[v.n])
+      for (const [x, y, l, a] of World.numeral(v.n))
         r.addBox(
           v.x + x * 1.25,
           v.y + y * 1.25,
@@ -1114,28 +1124,27 @@ export class World {
     if (this.navDirty) this.buildNav();
     const { N, M } = this;
     out.fill(-1);
-    const q = new Int32Array(N * M);
+    const q = this.queue;
     let h = 0,
       t = 0;
     const cx = Math.max(0, Math.min(N - 1, (tx / CELL) | 0)),
       cy = Math.max(0, Math.min(M - 1, (ty / CELL) | 0));
     q[t++] = cy * N + cx;
     out[cy * N + cx] = 0;
+    const visit = (j: number, d: number) => {
+      if (out[j] === -1 && !this.nav[j]) {
+        out[j] = d;
+        q[t++] = j;
+      }
+    };
     while (h < t) {
-      const i = q[h++],
+      const i = itemAt(q, h++),
         x = i % N,
-        y = (i / N) | 0,
-        d = out[i] + 1;
-      const p = (j: number) => {
-        if (out[j] < 0 && !this.nav[j]) {
-          out[j] = d;
-          q[t++] = j;
-        }
-      };
-      if (x) p(i - 1);
-      if (x < N - 1) p(i + 1);
-      if (y) p(i - N);
-      if (y < M - 1) p(i + N);
+        d = itemAt(out, i) + 1;
+      if (x) visit(i - 1, d);
+      if (x < N - 1) visit(i + 1, d);
+      if (i >= N) visit(i - N, d);
+      if (i < q.length - N) visit(i + N, d);
     }
   }
   field() {
@@ -1145,7 +1154,7 @@ export class World {
     const { N, M } = this,
       cx = Math.max(0, Math.min(N - 1, (x / CELL) | 0)),
       cy = Math.max(0, Math.min(M - 1, (y / CELL) | 0));
-    let best = f[cy * N + cx],
+    let best = itemAt(f, cy * N + cx),
       bx = -1,
       by = 0;
     if (best < 0) best = 9999;
@@ -1156,7 +1165,7 @@ export class World {
           b = cy + j;
         if ((!i && !j) || a < 0 || b < 0 || a >= N || b >= M) continue;
         if (i && j && (this.nav[cy * N + a] || this.nav[b * N + cx])) continue;
-        const v = f[b * N + a];
+        const v = itemAt(f, b * N + a);
         if (v >= 0 && v < best) {
           best = v;
           bx = a;
@@ -1300,7 +1309,7 @@ export class World {
         [1200, 2900, 4400, 1000],
         [-500, 1200, 1000, 2400],
         [2900, 1200, 1000, 2400],
-      ])
+      ] as const)
         r.box(b, x, y, -400, w, d, 456, 0, 0, 0.2, 0.2, 0.21, 1, 0, 0.3);
       return;
     }
@@ -1313,7 +1322,7 @@ export class World {
         [1200, 2180, 3200, 1100, -26],
         [240, 1200, 1000, 1000, 260],
         [2160, 1200, 1000, 1000, 260],
-      ])
+      ] as const)
         r.box(b, x, y, -7600, w, d, 7600 + h, 0, 0, 0.12, 0.12, 0.13, 1, 0, 0.4);
       return;
     }
@@ -1583,7 +1592,7 @@ export class World {
       [0, d / 2 - 2, w, 4],
       [-w / 2 + 2, 0, 4, d - 8],
       [w / 2 - 2, 0, 4, d - 8],
-    ])
+    ] as const)
       box(x, y, 0, a, c, 4.5, T * 1.25);
     const n = 2 + ((s(1) * 3) | 0);
     for (let i = 0; i < n; i++) {

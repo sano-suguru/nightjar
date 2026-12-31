@@ -1,3 +1,4 @@
+import type { NonEmpty } from "../core/collections";
 // 機体パーツ・依頼・物語のデータ
 export type Slot = "body" | "legs" | "right" | "left" | "back" | "gen";
 interface Body {
@@ -61,7 +62,7 @@ export interface Loadout {
   gen: string;
 }
 
-const BODIES: Body[] = [
+const BODIES: NonEmpty<Body> = [
   {
     id: "kagami",
     name: "カガミ",
@@ -103,7 +104,7 @@ const BODIES: Body[] = [
     vis: 2,
   },
 ];
-const LEGS: Legs[] = [
+const LEGS: NonEmpty<Legs> = [
   {
     id: "futa",
     name: "フタアシ",
@@ -165,7 +166,7 @@ const LEGS: Legs[] = [
     vis: "biped",
   },
 ];
-const GENS: Gen[] = [
+const GENS: NonEmpty<Gen> = [
   {
     id: "ro1",
     name: "七号炉",
@@ -223,7 +224,7 @@ const W = (
   vis: "rifle",
   ...o,
 });
-const RIGHT: Weapon[] = [
+const RIGHT: NonEmpty<Weapon> = [
   W({
     id: "rifle",
     name: "五三式小銃",
@@ -340,7 +341,7 @@ const RIGHT: Weapon[] = [
     vis: "rifle",
   }),
 ];
-const LEFT: Weapon[] = [
+const LEFT: NonEmpty<Weapon> = [
   W({
     id: "blade",
     name: "溶断刀",
@@ -441,7 +442,7 @@ const LEFT: Weapon[] = [
     vis: "bz",
   }),
 ];
-const BACK: Weapon[] = [
+const BACK: NonEmpty<Weapon> = [
   W({
     id: "ms4",
     name: "四連誘導弾",
@@ -553,6 +554,16 @@ export const START: Loadout = {
   gen: "ro1",
 };
 
+export const weaponSlots = [
+  [0, "r"],
+  [1, "l"],
+  [2, "b"],
+] as const;
+export type WeaponIndex = (typeof weaponSlots)[number][0];
+export function fullAmmo(spec: Spec): [number, number, number] {
+  return [spec.wp[0].ammo, spec.wp[1].ammo, spec.wp[2].ammo];
+}
+
 export interface Spec {
   body: Body;
   legs: Legs;
@@ -567,7 +578,8 @@ export interface Spec {
   en: number;
   regen: number;
 }
-const get = <T extends { id: string }>(l: T[], id: string): T => l.find((x) => x.id === id) || l[0];
+const get = <T extends { id: string }>(l: NonEmpty<T>, id: string): T =>
+  l.find((x) => x.id === id) || l[0];
 export function spec(lo: Loadout): Spec {
   const body = get(BODIES, lo.body),
     legs = get(LEGS, lo.legs),
@@ -636,7 +648,7 @@ const T = "ツグミ",
   C = "公社の担当者",
   O = "食堂のトキ",
   B = "シルベの放送";
-export const MISSIONS: Mission[] = [
+export const MISSIONS: NonEmpty<Mission> = [
   {
     id: "m1",
     title: "配管区の無人機を片づけろ",
@@ -1366,7 +1378,13 @@ export const COND: { id: string; name: string; kanji: string; text: string; bonu
 ];
 /** 塗装。出撃条件の最高記録を足した数で増える */
 type RGB = [number, number, number];
-export const PAINT: { id: string; name: string; kanji: string; need: number; c: [RGB, RGB] }[] = [
+export const PAINT: NonEmpty<{
+  id: string;
+  name: string;
+  kanji: string;
+  need: number;
+  c: [RGB, RGB];
+}> = [
   {
     id: "bone",
     name: "ボーンホワイト",

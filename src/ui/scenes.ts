@@ -1,4 +1,5 @@
-import { caption } from "./captions";
+import { itemAt } from "../core/collections";
+import { caption, playCues } from "./captions";
 // 途中と結末の映像。ゲーム内の描画だけで作り、いつでも飛ばせる
 import { tr } from "../i18n/i18n";
 import type { Renderer } from "../render/gl";
@@ -124,7 +125,7 @@ export class Scene {
   py = PY;
   world: World;
   private shots: Shot[];
-  private n = -1;
+  private n = 0;
   private at = 0;
   private cue = 0;
   private text = "";
@@ -208,7 +209,7 @@ export class Scene {
           : [e + 0.04, 0.16 * e + 0.04, 0.1 * e + 0.04],
         t: this.T,
         lag: a + Math.PI + Math.sin(this.T * 0.9) * 0.12,
-        crest: own ? undefined : "owl",
+        ...(!own && { crest: "owl" }),
         wear: 0.35,
         ...o,
       },
@@ -262,12 +263,11 @@ export class Scene {
         X = x + Math.sin(i * 1.9) * 15 + Math.sin(Y * 0.02 + i) * 3;
       if (!r.vis(X, Y, 20)) continue;
       person(r, X, Y, 0, -Math.PI / 2, u * 6 + i * 1.7, {
-        coat: CLOTH[i % 6],
-        hood: CLOTH[(i + 2) % 6],
+        coat: itemAt(CLOTH, i % CLOTH.length),
+        hood: itemAt(CLOTH, (i + 2) % 6),
         pack: i % 2 === 0,
         lamp: i % 3 === 0,
         h: i % 5 === 3 ? 0.75 : 1.2,
-        scarf: undefined,
       });
     }
   }
@@ -502,8 +502,8 @@ export class Scene {
           for (let i = 0; i < 6; i++) {
             const a = Math.PI + 0.25 + i * 0.52;
             person(r, PX + Math.cos(a) * 34, PY + Math.sin(a) * 26, 0, a + Math.PI, 0, {
-              coat: CLOTH[i],
-              hood: CLOTH[(i + 3) % 6],
+              coat: itemAt(CLOTH, i),
+              hood: itemAt(CLOTH, (i + 3) % 6),
               sit: true,
               h: i === 3 ? 0.8 : 1.2,
             });
@@ -813,8 +813,8 @@ export class Scene {
           for (let i = 0; i < 10; i++) {
             const e = i % 2 ? 1 : -1;
             person(r, PX - 84 + i * 18.5, PY + e * 32, 0, -e * 1.571, 0, {
-              coat: CLOTH[i % 6],
-              hood: CLOTH[(i + 2) % 6],
+              coat: itemAt(CLOTH, i % CLOTH.length),
+              hood: itemAt(CLOTH, (i + 2) % 6),
               sit: true,
               h: i === 4 || i === 7 ? 0.8 : 1.2,
               arm: q2(u, i),
@@ -1002,10 +1002,10 @@ export class Scene {
             [66, 2],
             [120, 0],
             [-132, 3],
-          ])
+          ] as const)
             person(r, PX + x, 204 + i, 0, -1.57, 0, {
-              coat: CLOTH[i],
-              hood: CLOTH[(i + 1) % 6],
+              coat: itemAt(CLOTH, i),
+              hood: itemAt(CLOTH, (i + 1) % 6),
               h: x === -62 ? 0.8 : 1.25,
             });
         },
@@ -1067,16 +1067,16 @@ export class Scene {
     this.dt = dt;
     this.base = Math.sqrt(r.w * r.h) / 1.0;
     if (r.h > r.w) this.base *= 0.84;
-    while (this.n < 0 || (this.n < this.shots.length && this.t - this.at >= this.shots[this.n].d)) {
-      if (this.n >= 0) this.at += this.shots[this.n].d;
-      this.n++;
+    let s = this.shots[this.n];
+    while (s && this.t - this.at >= s.d) {
+      this.at += s.d;
+      s = this.shots[++this.n];
       this.cue = 0;
     }
-    const s = this.shots[this.n];
     this.el.style.background = "";
     if (!s) return true;
     const u = this.t - this.at;
-    if (s.cue) while (this.cue < s.cue.length && u > s.cue[this.cue][0]) s.cue[this.cue++][1]();
+    if (s.cue) this.cue = playCues(s.cue, this.cue, u);
     const tx = s.text.find((q) => u > q[0] && u < q[1]),
       str = tx ? tr(tx[2]) : "";
     if (str !== this.text) {

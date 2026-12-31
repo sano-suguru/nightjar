@@ -1,3 +1,4 @@
+import { itemAt } from "./core/collections";
 // 画面の切り替え、保存、毎フレームの進行
 import { tr, lang, missing, face } from "./i18n/i18n";
 import { h, render as mount } from "preact";
@@ -17,7 +18,17 @@ import { Hud, scaled } from "./ui/hud";
 import { Input } from "./platform/input";
 import { Sound } from "./platform/audio";
 import { mech } from "./render/models";
-import { ALIAS, OP, PAINT, MISSIONS, RANGE, RECORDS, START, spec } from "./content/data";
+import {
+  weaponSlots,
+  ALIAS,
+  OP,
+  PAINT,
+  MISSIONS,
+  RANGE,
+  RECORDS,
+  START,
+  spec,
+} from "./content/data";
 import { atlas, builder, paint, shifted, OX, OY } from "./world/shaftmap";
 import { Town, MX, MY } from "./game/town";
 import type { Spot } from "./game/town";
@@ -227,7 +238,7 @@ function show(s: Screen) {
     snd.ambience(tw ? "town" : "wind");
   }
   inp.clear();
-  document.body.dataset.s = s;
+  document.body.dataset["s"] = s;
   hudEl.style.pointerEvents = s === "play" || s === "town" ? "auto" : "none";
   if (s !== "play") {
     hud.clear();
@@ -284,7 +295,7 @@ function line() {
     f();
     return;
   }
-  const [w, x] = t.lines[t.i];
+  const [w, x] = itemAt(t.lines, t.i);
   mount([h("b", null, tr(w)), h("p", null, tr(x))], sayEl);
   sayEl.hidden = false;
   snd.play("radio");
@@ -578,9 +589,9 @@ function sortie() {
   R.hurt = 0;
   R.snow = 1;
   const s = game.spec;
-  (["r", "l", "b"] as const).forEach((k, i) => {
+  for (const [i, k] of weaponSlots) {
     pad.querySelector(`[data-k=${k}] b`)!.textContent = tr(s.wp[i].short);
-  });
+  }
   show("play");
   const pl = $("#place");
   mount(
@@ -664,17 +675,17 @@ const TIPS: Record<string, string> = {
   break: "敵がブレイクした。今なら損傷が1.6倍になる",
 };
 /** キーを変えた時は、説明の文字も変わる */
-const tutKey = (i: number) => {
+const tutKey = (i: number, fallback: string) => {
   const n = (k: Control) => keyName(inp.bind[k]);
   return (
     [
       directions.map(n).join(" ") + " で移動",
       `${n("dash")}を短く押して緊急回避`,
       `${n("dash")}を押し続けて高速移動。炉が減る`,
-      TUT[3].d,
+      fallback,
       `敵を照準に入れて ${n("back")} で誘導弾`,
-      TUT[5].d,
-    ][i] ?? TUT[i].d
+      fallback,
+    ][i] ?? fallback
   );
 };
 const via = () => (inp.touch ? "t" : inp.pad ? "p" : "k");
@@ -703,7 +714,7 @@ function guide(g: Game | null) {
     if (hintKey !== tipNow) {
       hintKey = tipNow;
       hint.hidden = false;
-      hint.dataset.k = "tip";
+      hint.dataset["k"] = "tip";
       hint.classList.add("low");
       hint.textContent = tr(
         (tipNow === "fix"
@@ -725,7 +736,7 @@ function guide(g: Game | null) {
     if (hintKey !== k) {
       hintKey = k;
       hint.hidden = false;
-      hint.dataset.k = "walk";
+      hint.dataset["k"] = "walk";
       hint.textContent = tr(
         inp.touch
           ? "床や人を軽く叩くと、そこまで歩く"
@@ -755,10 +766,10 @@ function guide(g: Game | null) {
             l: "近い敵へLTで踏み込み斬り",
           } as Record<string, string>
         )[s.k]
-      : tutKey(save.tut);
+      : tutKey(save.tut, s.d);
   if (s.k === "r" && inp.touch && !save.set.auto) t = "右腕:押している間、撃ち続ける";
   hint.textContent = tr(t ?? s.d);
-  hint.dataset.k = s.k;
+  hint.dataset["k"] = s.k;
   if (inp.touch) pad.querySelector(`[data-k=${s.k}]`)?.classList.add("call");
 }
 function insets() {
@@ -818,10 +829,8 @@ function finish() {
       next,
       log: g.log,
     };
-    if (
-      res.win &&
-      (!save.rank[mission.id] || "SABC".indexOf(rank) < "SABC".indexOf(save.rank[mission.id]))
-    )
+    const previous = save.rank[mission.id];
+    if (res.win && (!previous || "SABC".indexOf(rank) < "SABC".indexOf(previous)))
       save.rank[mission.id] = rank;
     save.wear = Math.min(0.95, 0.12 + (res.dmg / g.p.max) * 0.55 + (res.win ? 0 : 0.3));
   }
@@ -1070,7 +1079,7 @@ const items = () =>
 inp.onNav = (x, y) => {
   const l = items(),
     c = document.activeElement as HTMLElement;
-  if (!l.length) return;
+  if (!l[0]) return;
   if (!l.includes(c)) {
     l[0].focus();
     return;
@@ -1200,7 +1209,7 @@ function award(run?: AchCtx["run"]) {
     read: save.read,
     recs: RECORDS.length,
     heard: save.heard,
-    run,
+    ...(run && { run }),
   };
   const earned = earnedAchievements(c, save.ach);
   if (!earned.length) return;
@@ -1258,8 +1267,10 @@ addEventListener("keydown", (e) => {
   }
 });
 $("#pause").addEventListener("click", () => pause(true));
-for (const b of pad.querySelectorAll<HTMLElement>("[data-k]"))
-  inp.bindButton(b, b.dataset.k as "r");
+for (const b of pad.querySelectorAll<HTMLElement>("[data-k]")) {
+  const k = b.dataset["k"];
+  if (k === "r" || k === "l" || k === "b" || k === "dash" || k === "repair") inp.bindButton(b, k);
+}
 inp.onPause = () => {
   if (screen === "town") {
     if (talk) hush();
@@ -1496,7 +1507,9 @@ function pins() {
   if (screen !== "garage") return;
   const k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ui")) || 1;
   ui.querySelectorAll<HTMLElement>("[data-pin]").forEach((e) => {
-    const [a, b, c, sx, sy] = PIN[e.dataset.pin!],
+    const location = PIN[e.dataset["pin"] ?? ""];
+    if (!location) return;
+    const [a, b, c, sx, sy] = location,
       [x, y] = R.toScreen(MX + a, MY + b, c),
       u = Math.min(R.w, R.h) * 0.26,
       L = R.w > 700 ? ui.querySelector(".garage")!.getBoundingClientRect().right + 34 : 0,
@@ -1528,8 +1541,8 @@ function labels(t: number) {
   const V = scaled(R, hud.k);
   const n = town.near;
   actEl.hidden = !(screen === "town" && n && !talk && inp.touch);
-  if (n && actEl.dataset.k !== n.id + heard(n.id)) {
-    actEl.dataset.k = n.id + heard(n.id);
+  if (n && actEl.dataset["k"] !== n.id + heard(n.id)) {
+    actEl.dataset["k"] = n.id + heard(n.id);
     actEl.textContent = tr(
       n.id === "mech"
         ? "乗る"
@@ -1685,7 +1698,7 @@ function labels(t: number) {
         h2.textAlign = ex < 80 ? "left" : ex > V.w - 80 ? "right" : "center";
         h2.shadowColor = "#131417";
         h2.shadowBlur = 6;
-        h2.fillText(tr(SPOT_NAME[g.id]), ex, ey + (Math.sin(a) > 0.3 ? -20 : 20));
+        h2.fillText(tr(SPOT_NAME[g.id] ?? g.id), ex, ey + (Math.sin(a) > 0.3 ? -20 : 20));
         h2.shadowBlur = 0;
         tags.push({ x: ex, y: ey + (Math.sin(a) > 0.3 ? -10 : 10), w: 84, s: g });
       }
@@ -1757,6 +1770,7 @@ function frame(now: number) {
     const g = game;
     R.zoom = Math.max(0.8, Math.sqrt(R.w * R.h) / (inp.touch ? 590 : 660));
     const m = MOOD[mission.id];
+    if (!m) throw new Error(`照明が未設定です: ${mission.id}`);
     R.amb = [m[0], m[1], m[2]];
     R.storm = m[3];
     R.snow = mission.map === "mill" ? 0 : mission.map === "lift" ? 0.3 : 1;
@@ -1796,7 +1810,7 @@ function frame(now: number) {
     g.render(R, dt);
     R.draw(T, dt, g.p.x, g.p.y);
     hud.draw(g, R, inp.touch, raw);
-    for (const [i, k] of (["r", "l", "b"] as const).entries()) {
+    for (const [i, k] of weaponSlots) {
       const e = pad.querySelector<HTMLElement>(`[data-k=${k}]`)!,
         w = g.spec.wp[i],
         s = e.querySelector("small")!,
@@ -1930,7 +1944,7 @@ function boot(data?: { save?: unknown }) {
 if (hot?.ready) hot.ready(boot);
 else boot(hot?.data);
 // 動作確認用の取っ手
-(window as unknown as Record<string, unknown>).kaiiki = {
+const debug = {
   get game() {
     return game;
   },
@@ -1959,3 +1973,5 @@ else boot(hot?.data);
     sortie();
   },
 };
+
+Object.assign(window, { kaiiki: debug });

@@ -1,3 +1,4 @@
+import { itemAt } from "../core/collections";
 import { Odd } from "./odd";
 import {
   squads,
@@ -17,10 +18,10 @@ import { tr, lang } from "../i18n/i18n";
 import { TILT, CUT_R } from "../render/gl";
 import type { Renderer, Cut } from "../render/gl";
 import { SLABS, OX, OY, builder, gantry, shifted, paint, Y as SY } from "../world/shaftmap";
-import type { Rect } from "../world/shaftmap";
+import type { AtlasUV, Rect } from "../world/shaftmap";
 import { World, ROADS, rng } from "../world/world";
 import type { Building, Rng } from "../world/world";
-import { spec, KANJI, CALM } from "../content/data";
+import { spec, KANJI, CALM, weaponSlots, fullAmmo, type WeaponIndex } from "../content/data";
 import { Hunt } from "./hunt";
 import type { Loadout, Mission, Spec, Weapon } from "../content/data";
 import { mech, foe, surveyor, linked, sitter, person, setWear, setHusk } from "../render/models";
@@ -35,28 +36,8 @@ const crestOf = (n: string) =>
       : n.includes("ヤマセミ")
         ? "king"
         : undefined;
-export type Kind =
-  | "player"
-  | "ace"
-  | "drone"
-  | "walker"
-  | "shield"
-  | "turret"
-  | "tank"
-  | "sniper"
-  | "truck"
-  | "core"
-  | "whale"
-  | "wturret"
-  | "gen"
-  | "survey"
-  | "link"
-  | "sit"
-  | "dummy"
-  | "plow"
-  | "siren"
-  | "gill"
-  | "crowd";
+export type FoeKind = keyof typeof FOE;
+type Kind = FoeKind | "ace" | "player";
 export interface Unit {
   kind: Kind;
   team: number;
@@ -234,10 +215,7 @@ const adiff = (a: number, b: number) => {
   return d;
 };
 const turn = (a: number, b: number, m: number) => a + cl(adiff(a, b), -m, m);
-const FOE: Record<
-  string,
-  { hp: number; r: number; poise: number; name: string; spd: number; rng: number }
-> = {
+const FOE = {
   drone: { hp: 130, r: 13, poise: 60, name: "ウォッチャー", spd: 135, rng: 210 },
   walker: { hp: 460, r: 15, poise: 200, name: "センチネル", spd: 78, rng: 300 },
   shield: { hp: 720, r: 17, poise: 420, name: "バルワーク", spd: 88, rng: 130 },
@@ -467,9 +445,9 @@ export class Game {
   arm(u: Unit, s: Spec) {
     u.sp = s;
     u.en = s.en;
-    u.ammo = [s.wp[0].ammo, s.wp[1].ammo, s.wp[2].ammo];
+    u.ammo = fullAmmo(s);
   }
-  spawn(kind: Kind, x: number, y: number, o: Partial<Unit> = {}): Unit {
+  spawn(kind: FoeKind, x: number, y: number, o: Partial<Unit> = {}): Unit {
     const f = FOE[kind];
     const u = Object.assign(
       this.unit(
@@ -489,7 +467,7 @@ export class Game {
     this.u.push(u);
     return u;
   }
-  at(kind: Kind, x: number, y: number, rad = 60, o: Partial<Unit> = {}) {
+  at(kind: FoeKind, x: number, y: number, rad = 60, o: Partial<Unit> = {}) {
     if (
       this.cond.includes("horde") &&
       ["drone", "walker", "shield", "sniper", "turret"].includes(kind) &&
@@ -560,7 +538,7 @@ export class Game {
     if (m && !m.t && m.calm && !this.result && this.lull < 1 && (m.w += dt) < 30) {
       const i = this.radio.findIndex((q) => !q.calm);
       if (i < 0) return;
-      m = this.radio.splice(i, 1)[0];
+      m = itemAt(this.radio.splice(i, 1), 0);
       this.radio.unshift(m);
     }
     if (m) {
@@ -677,7 +655,7 @@ export class Game {
             [330, 1560],
             [2070, 1560],
             [1200, 380],
-          ])
+          ] as const)
             this.spots.push({ x, y, done: false, p: 0 });
           for (const [k, x, y] of [
             ["drone", 1100, 1800],
@@ -692,11 +670,11 @@ export class Game {
             ["turret", 1500, 560],
             ["drone", 1000, 760],
             ["drone", 1400, 760],
-          ] as [Kind, number, number][])
+          ] as const)
             this.at(k, x, y, 40);
           break;
         }
-        for (const [x, y] of nine
+        const positions: [number, number][] = nine
           ? [
               [560, 1500],
               [1860, 1500],
@@ -706,12 +684,13 @@ export class Game {
               [560, 1480],
               [1840, 1240],
               [1200, 420],
-            ]) {
+            ];
+        for (const [x, y] of positions) {
           const [a, b] = this.w.near(x, y, 30, this.R);
           this.spots.push({ x: a, y: b, done: false, p: 0 });
         }
         if (nine) {
-          const s = this.spots[2],
+          const s = itemAt(this.spots, 2),
             b: Building = {
               x: s.x,
               y: s.y,
@@ -769,7 +748,7 @@ export class Game {
           [1800, 1800],
           [600, 640],
           [1800, 640],
-        ]) {
+        ] as const) {
           const [a, b] = this.w.near(x, y, 40, this.R);
           this.spawn("gen", a, b, { aim: 0, awake: true });
           for (let k = 0; k < 2; k++) this.at("turret", a + (k ? 1 : -1) * 90, b + 60, 50);
@@ -811,7 +790,7 @@ export class Game {
           [1310, 2130],
           [1200, 2085],
           [1200, 1950],
-        ])
+        ] as const)
           this.spawn("dummy", x, y, { aim: Math.PI / 2, awake: true });
         this.p.y = 2210;
         this.exit = { x: 1200, y: 2330 };
@@ -917,7 +896,7 @@ export class Game {
         [1120, 700, 4],
         [1290, 660, 3],
         [1200, 330, 6],
-      ])
+      ] as const)
         for (let i = 0; i < n; i++) {
           const [a, b] = this.w.near(
             x + (this.R() - 0.5) * 60,
@@ -990,12 +969,12 @@ export class Game {
     }
   }
   edge(): [number, number] {
-    const a = ROADS[(this.R() * 4) | 0],
+    const a = itemAt(ROADS, (this.R() * ROADS.length) | 0),
       s = (this.R() * 4) | 0;
     return s === 0 ? [a, 40] : s === 1 ? [a, 2360] : s === 2 ? [40, a] : [2360, a];
   }
-  wave(list: Kind[], obj: number, near = false, north = false, south = false) {
-    for (const q of squads(list) as Kind[][]) {
+  wave(list: FoeKind[], obj: number, near = false, north = false, south = false) {
+    for (const q of squads(list)) {
       let [x, y] = this.edge();
       if (near) {
         const a = north
@@ -1031,7 +1010,7 @@ export class Game {
           for (const [x, y] of [
             [560, 860],
             [1860, 1010],
-          ]) {
+          ] as const) {
             const [a, b] = this.w.near(x, y, 60, this.R);
             this.spawn("siren", a, b, { awake: true, t: 2.5 });
             this.at("walker", a, b + 120, 60, { awake: false });
@@ -1135,7 +1114,7 @@ export class Game {
               for (const [x, y] of [
                 [700, 1190],
                 [1690, 1210],
-              ]) {
+              ] as const) {
                 const [a, b] = this.w.near(x, y, 40, this.R);
                 this.valves.push({ x: a, y: b, p: 0, done: false });
               }
@@ -1207,7 +1186,7 @@ export class Game {
           if (this.waveT <= 0 && this.timer > 8) {
             const n = (100 - this.timer) / 100;
             this.waveT = last ? 11.5 : 13.5;
-            let l: Kind[] = ["drone", "drone", "walker"];
+            let l: FoeKind[] = ["drone", "drone", "walker"];
             if (last) {
               const north = n < 0.5;
               l = north
@@ -1330,7 +1309,7 @@ export class Game {
             );
             this.p.kits = Math.min(3, this.p.kits + 1);
           }
-          if (a.length) this.boss = a.includes(this.boss!) ? this.boss : a[0];
+          if (a[0]) this.boss = this.boss && a.includes(this.boss) ? this.boss : a[0];
           else this.end(true, "制御核を守り抜いた");
         }
         if (c.dead) this.end(false, `${c.name}が失われた`);
@@ -1345,7 +1324,7 @@ export class Game {
         const thing = mill ? "軸" : nine ? "発信機" : this.m.id === "r2" ? "帳簿" : "記録装置";
         this.objText =
           n < 3
-            ? nine && n === 2 && !this.spots[2].done
+            ? nine && n === 2 && this.spots[2]?.done === false
               ? shut
                 ? "柱を削って、中の人を助け出す"
                 : "ハツのそばで止まる"
@@ -1353,7 +1332,7 @@ export class Game {
                 ? `軸を起こす ${n}/3`
                 : `${thing}を回収する ${n}/3`
             : "帰投地点へ戻る";
-        if (nine && !shut && !this.spots[2].done) this.hatsu = 1;
+        if (nine && !shut && this.spots[2]?.done === false) this.hatsu = 1;
         if (this.m.id === "m4") {
           const q = this.marksT.find((m) => Math.hypot(m.x - this.p.x, m.y - this.p.y) < m.r);
           if (q && this.heat <= 0 && !this.radio.length) {
@@ -1380,13 +1359,13 @@ export class Game {
                   this.say("ハツ", "……外だ。外の音だ。");
                 } else this.mid(nine ? (this.said.has("r1") ? 1 : 0) : k - 1);
                 if (nine && s !== this.spots[2]) this.said.add("r1");
-                if (nine && k === 2 && !this.spots[2].done) this.mid(2);
+                if (nine && k === 2 && this.spots[2]?.done === false) this.mid(2);
                 if (k === 3 && this.m.id !== "r2") this.mid(3);
                 if (this.m.id === "r2" && k === 2) {
                   this.mid(3);
                   this.at("plow", s.x, s.y - 200, 240, { awake: true, t: 3 });
                 }
-                const l: Kind[] = nine
+                const l: FoeKind[] = nine
                   ? k === 1
                     ? ["walker", "drone", "survey"]
                     : k === 2
@@ -1536,7 +1515,7 @@ export class Game {
         break;
       }
       case "range":
-        this.p.ammo = [0, 1, 2].map((i) => this.spec.wp[i].ammo) as [number, number, number];
+        this.p.ammo = fullAmmo(this.spec);
         this.p.hp = this.p.max;
         this.last5 -= dt;
         if (this.last5 < 0) this.sum = 0;
@@ -1569,7 +1548,7 @@ export class Game {
   floor() {
     return Math.min(112, 1 + Math.round(this.w.rise / 135));
   }
-  fallIn(k: Kind) {
+  fallIn(k: FoeKind) {
     const a = this.R() * TAU,
       q = 120 + this.R() * 170,
       x = cl(1200 + Math.cos(a) * q, 900, 1500),
@@ -1595,7 +1574,7 @@ export class Game {
         this.snd.play("clamp");
       };
     this.waveT -= dt;
-    const drip = (l: Kind[], max: number, gap: number) => {
+    const drip = (l: FoeKind[], max: number, gap: number) => {
       if (this.waveT <= 0 && left < max) {
         this.waveT = gap;
         for (const k of l) this.fallIn(k);
@@ -1655,14 +1634,14 @@ export class Game {
         this.mid(1);
         this.dark = 40;
         this.waveT = 99;
-        for (const k of ["tank", "walker", "walker", "shield"] as Kind[]) this.fallIn(k);
+        for (const k of ["tank", "walker", "walker", "shield"] as const) this.fallIn(k);
       }
     } else if (this.ph === 3) {
       this.objText = `降りてきた敵を倒す 残り${left}機`;
       this.dark = Math.max(3, this.dark - dt);
       if (this.t > 0 && !left) {
         this.once("more", () => {
-          for (const k of ["sniper", "drone", "drone", "shield"] as Kind[]) this.fallIn(k);
+          for (const k of ["sniper", "drone", "drone", "shield"] as const) this.fallIn(k);
         });
         if (!this.foes().length) {
           this.ph = 4;
@@ -1685,7 +1664,7 @@ export class Game {
         this.spots.push({ x: 1200, y: 920, done: false, p: 0 });
       }
     } else {
-      const q = this.spots[0];
+      const q = itemAt(this.spots, 0);
       this.objText = "住民の原簿を取り出す";
       if (Math.hypot(q.x - this.p.x, q.y - this.p.y) < 62) {
         q.p += dt / 3;
@@ -1789,7 +1768,7 @@ export class Game {
     const p = this.p,
       y = p.y - OY,
       mob = this.u.filter((u) => u.team === 1 && !u.dead && u.kind !== "sit").length,
-      dropIn = (k: Kind, x: number, yy: number, h: number) =>
+      dropIn = (k: FoeKind, x: number, yy: number, h: number) =>
         this.spawn(k, OX + x, OY + yy, { awake: true, drop: h }),
       sit = this.u.find((u) => u.kind === "sit");
     this.machT += dt;
@@ -1871,7 +1850,9 @@ export class Game {
           e0 = via(SLABS[this.lead - 1]),
           e1 = via(SLABS[this.lead + 1]),
           room = (x: number) => Math.min(Math.abs(x - e0), Math.abs(x - e1)),
-          x = [n.x - n.w / 2 + 30, n.x + n.w / 2 - 30].sort((a, b) => room(b) - room(a))[0];
+          left = n.x - n.w / 2 + 30,
+          right = n.x + n.w / 2 - 30,
+          x = room(left) >= room(right) ? left : right;
         if ([3, 5, 8, 10, 12, 13, 15, 17, 19].includes(this.lead) && room(x) > 88)
           this.wait(0.6, () => this.marks.push({ x: x + OX, y: n.y + OY - 10, t: 0.7, s: 29 }));
         this.lead++;
@@ -1897,12 +1878,14 @@ export class Game {
       this.objText = this.lead < 4 ? "広場の敵を倒す" : "座者を退ける";
       if (this.lead === 0 && y < SY.b0 - 110) {
         this.lead = 1;
-        [
-          [-230, -9270],
-          [210, -9240],
-          [-60, -9400],
-          [250, -8950],
-        ].forEach(([x, q], i) => dropIn(i === 1 ? "shield" : "walker", x, q, 380 + i * 60));
+        (
+          [
+            [-230, -9270],
+            [210, -9240],
+            [-60, -9400],
+            [250, -8950],
+          ] as const
+        ).forEach(([x, q], i) => dropIn(i === 1 ? "shield" : "walker", x, q, 380 + i * 60));
         this.snd.play("alert");
       } else if (this.lead === 1 && !mob) {
         this.lead = 2;
@@ -1967,13 +1950,13 @@ export class Game {
     this.slabs = this.slabs.filter((s) => s.z > -5200);
   }
   lead = 0;
-  seenW = [0, 0, 0];
-  used = { move: 0, dash: 0, hold: 0, w: [0, 0, 0] };
+  seenW: [number, number, number] = [0, 0, 0];
+  used = { move: 0, dash: 0, hold: 0, w: [0, 0, 0] satisfies [number, number, number] };
   /** 損傷を軽くする設定 */ easy = false;
   supT = 0;
   resupply() {
     this.supT = 3;
-    this.p.ammo = [0, 1, 2].map((i) => this.spec.wp[i].ammo) as [number, number, number];
+    this.p.ammo = fullAmmo(this.spec);
   }
   end(win: boolean, reason: string) {
     if (this.result) return;
@@ -2355,7 +2338,7 @@ export class Game {
     }
     this.sparks(x, y, z, Math.min(26, (s * 0.4) | 0), 0, TAU, true);
   }
-  pend: number[][] = [];
+  pend: [number, number, number, number, number, number, number][] = [];
   dust(x: number, y: number, n: number, s: number, a = 0.5) {
     for (let i = 0; i < n; i++) {
       const q = Math.random() * TAU,
@@ -2657,9 +2640,11 @@ export class Game {
       // 床が保つかどうか。道と、任務に要る場所は抜けない
       const j = (n: number, up: boolean) => {
           const e = [0, ...ROADS, 2400];
-          for (let i = 0; i < 5; i++)
-            if (n >= e[i] && n <= e[i + 1])
-              return up ? e[i + 1] - (i < 4 ? 58 : 14) : e[i] + (i ? 58 : 14);
+          for (const [i, lo] of e.entries()) {
+            const hi = e[i + 1];
+            if (hi !== undefined && n >= lo && n <= hi)
+              return up ? hi - (i < 4 ? 58 : 14) : lo + (i ? 58 : 14);
+          }
           return n;
         },
         r: Rect = {
@@ -3095,7 +3080,7 @@ export class Game {
   calmT = 0;
   killer = "";
   cause = "";
-  late: number[][] = [];
+  late: [delay: number, x: number, y: number, size: number][] = [];
   splash(x: number, y: number, rad: number, d: number, imp: number, team: number, by: Unit) {
     for (const u of this.u) {
       if (u.dead || u.team === team || (team === 1 && u.team === 1)) continue;
@@ -3139,8 +3124,9 @@ export class Game {
   }
 
   // ================= 武器 =================
-  fire(u: Unit, i: number, a: number, tgt: Unit | null) {
-    const w = u.sp!.wp[i],
+  fire(u: Unit, i: WeaponIndex, a: number, tgt: Unit | null) {
+    if (!u.sp) return;
+    const w = u.sp.wp[i],
       pl = u === this.p;
     if (pl) this.used.w[i]++;
     u.cd[i] = w.cd * (pl ? 1 : 1.25);
@@ -3237,7 +3223,7 @@ export class Game {
         own: u,
         big: w.splash ? 2 : w.dmg > 50 ? 1 : 0,
         age: 0,
-        up: tgt && this.nu && tgt.z > 46 ? tgt : undefined,
+        ...(tgt && this.nu && tgt.z > 46 && { up: tgt }),
       });
     }
     const m = w.splash ? 26 : w.n > 1 ? 22 : 13;
@@ -3409,7 +3395,7 @@ export class Game {
     const ml = Math.hypot(mx, my);
     u.aim = turn(u.aim, c.aim, dt * (u.stun > 0 ? 0 : 13));
     const qk = u === this.p && this.lo.legs === "yotsu" && this.still > 0.25 ? 1.3 : 1;
-    for (let i = 0; i < 3; i++) {
+    for (const [i] of weaponSlots) {
       u.cd[i] = Math.max(0, u.cd[i] - dt * qk);
       u.rec[i] = Math.max(0, u.rec[i] - dt * 9);
     }
@@ -3517,7 +3503,7 @@ export class Game {
         u.vy += (my * tv - u.vy) * k;
       }
       if (!u.mel)
-        for (let i = 0; i < 3; i++)
+        for (const [i] of weaponSlots)
           if (c.fire[i] && u.cd[i] <= 0) {
             const w = s.wp[i];
             if (w.ammo > 0 && u.ammo[i] <= 0) {
@@ -3924,13 +3910,13 @@ export class Game {
       p = this.p,
       B = i.buf || { r: 0, l: 0, b: 0 };
     i.read();
-    (["r", "l", "b"] as const).forEach((k, n) => {
+    for (const [n, k] of weaponSlots) {
       B[k] = Math.max(0, B[k] - dt);
       if (this.used.w[n] !== this.seenW[n]) {
         this.seenW[n] = this.used.w[n];
         B[k] = 0;
       }
-    });
+    }
     let aim = p.aim,
       tgt: Unit | null = null;
     const rs = Math.hypot(i.rx || 0, i.ry || 0),
@@ -4128,6 +4114,7 @@ export class Game {
     };
   }
   stepFoe(u: Unit, dt: number) {
+    if (u.kind === "player" || u.kind === "ace") return;
     const f = FOE[u.kind],
       core = this.core && !this.core.dead ? this.core : null;
     let t: Unit = this.p;
@@ -4144,7 +4131,7 @@ export class Game {
     u.t2 -= dt;
     if (u.kind === "truck") {
       if (u.team === 0) return;
-      const w = this.route[u.way];
+      const w = itemAt(this.route, u.way);
       const q = Math.atan2(w[1] - u.y, w[0] - u.x);
       u.leg = u.aim = turn(u.leg, q, dt * 2.4);
       const v = f.spd * (u.hp < u.max * 0.5 ? 0.8 : 1);
@@ -5006,7 +4993,7 @@ export class Game {
         [-8, 0],
         [0, 8],
         [0, -8],
-      ])
+      ] as const)
         if (this.w.onDeck(p.x + a, p.y + b, 3)) k++;
       if (!k) {
         this.fall = 0.001;
@@ -5269,7 +5256,7 @@ export class Game {
   }
 
   vz = 1;
-  uv: Record<string, number[]> = {};
+  uv: AtlasUV | null = null;
   camera(r: Renderer, dt: number) {
     const p = this.p;
     let ax = this.mouseAim[0] - p.x,
@@ -5342,7 +5329,7 @@ export class Game {
     this.w.render(r, this.t, dt);
     if (this.w.kind === "shaft") {
       const o = shifted(r);
-      paint(o, this.uv);
+      if (this.uv) paint(o, this.uv);
       for (const s of this.slabs)
         if (s.s !== 3 && r.vis(s.x, s.y, 220))
           r.box(
@@ -5488,7 +5475,7 @@ export class Game {
     for (const f of this.folk)
       if (!f.gone && r.vis(f.x, f.y, 20))
         person(r, f.x, f.y, 0, f.a, f.st ? f.ph : 0, {
-          coat: COAT[f.c],
+          coat: itemAt(COAT, f.c),
           h: f.h,
           sit: f.sit && !f.st,
           pack: f.c === 1,
@@ -5754,10 +5741,11 @@ export class Game {
         const pl = u === this.p;
         r.mark = pl ? 1 : 0;
         if (this.fall > 0.9) continue;
+        const crest = crestOf(u.name);
         mech(
           r,
           {
-            crest: crestOf(u.name),
+            ...(crest && { crest }),
             x: u.x,
             y: u.y,
             z: u.z,
@@ -5899,7 +5887,7 @@ export class Game {
     if (this.nu) omens(this, r);
     this.alt?.draw(r);
     if (this.hatsu === 1) {
-      const s = this.spots[2];
+      const s = itemAt(this.spots, 2);
       person(r, s.x, s.y + 4, 0, 1.57, 0, { coat: [0.42, 0.5, 0.46], h: 1.35, sit: true });
       r.addLight(s.x, s.y, 10, 60, 0.4, 0.3, 0.18);
     }

@@ -1,3 +1,4 @@
+import { weaponSlots } from "../content/data";
 // 戦闘中の計器。2Dキャンバスに描く
 import { tr, lang, face } from "../i18n/i18n";
 import type { Renderer } from "../render/gl";
@@ -88,25 +89,19 @@ export class Hud {
       return q;
     }
     q = [];
-    const S = (
-      Intl as unknown as {
-        Segmenter?: new (
-          l: string,
-          o: { granularity: string },
-        ) => { segment(s: string): Iterable<{ segment: string }> };
-      }
-    ).Segmenter;
+    const S = Intl.Segmenter;
     if (!S) q = Array.from(s);
     else
       for (const { segment: c } of new S("ja", { granularity: "word" }).segment(s)) {
-        const l = q.length - 1;
+        const l = q.length - 1,
+          previous = q[l];
         if (
-          l >= 0 &&
-          !/[。、」!?]$/.test(q[l]) &&
+          previous !== undefined &&
+          !/[。、」!?]$/.test(previous) &&
           /^[\u3041-\u3096ー、。」』!?…]+$/.test(c) &&
-          q[l].length + c.length < 11
+          previous.length + c.length < 11
         )
-          q[l] += c;
+          q[l] = previous + c;
         else q.push(c);
       }
     if (this.seg.size > 40) this.seg.clear();
@@ -577,7 +572,7 @@ export class Hud {
       g.globalAlpha = 1;
     }
     if (!touch && G.alt?.kind !== "quiet")
-      for (let i = 0; i < 3; i++) {
+      for (const [i] of weaponSlots) {
         const w = sp.wp[i],
           yy = H - m - I.b - 4 - (2 - i) * 34,
           x = W - E,
@@ -596,8 +591,8 @@ export class Hud {
         this.text(w.short, x - 62, yy - 1, 14, out ? RED : INK, "right");
         this.text(
           (gp
-            ? ["RT", "LT", "RB"]
-            : ["左クリック", "右クリック", G.inp.bind.back.replace(/^Key|^Digit/, "")]
+            ? (["RT", "LT", "RB"] as const)
+            : (["左クリック", "右クリック", G.inp.bind.back.replace(/^Key|^Digit/, "")] as const)
           )[i],
           x - 134,
           yy - 1,

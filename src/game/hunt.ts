@@ -1,3 +1,4 @@
+import { itemAt } from "../core/collections";
 // 最終任務。奈落を泳ぐハクゲイと、頭・背・腹の中・尾の順にやり合い、最後に「休め」と送る
 import type { Renderer } from "../render/gl";
 import type { Game, Unit } from "./game";
@@ -122,7 +123,7 @@ export class Hunt {
     this.g.resupply();
   }
   lane() {
-    return LANES[this.k];
+    return itemAt(LANES, this.k);
   }
   /** 道に沿った位置と横のずれを、地図の座標へ */
   along(o: number, q: number): [number, number] {
@@ -172,8 +173,8 @@ export class Hunt {
       [-40, 0],
       [0, 40],
       [0, -40],
-    ])
-      if (this.walk[c(y + b, w.M) * w.N + c(x + a, w.N)] >= 0) return true;
+    ] as const)
+      if (itemAt(this.walk, c(y + b, w.M) * w.N + c(x + a, w.N)) >= 0) return true;
     return false;
   }
   private bridge() {
@@ -440,7 +441,7 @@ export class Hunt {
       [0.76, 0.76],
       [0.92, 0.62],
       [0.62, 0.92],
-    ]) {
+    ] as const) {
       const r = { x0: m.x - R * a, x1: m.x + R * a, y0: m.y - R * b, y1: m.y + R * b };
       w.cutDeck(r);
       w.dropCurb(r);
@@ -549,7 +550,8 @@ export class Hunt {
       b = Math.min(1200, this.front);
     this.c = this.dir * ((quiet ? -HALF + 675 : 0) + Math.min(0, this.front - 1330) * 0.4);
     g.shake = quiet ? 2.5 : 13;
-    if (b > a) this.breach(this.strip(this.dir * a, this.dir * b, H), this.cut[this.k], quiet);
+    if (b > a)
+      this.breach(this.strip(this.dir * a, this.dir * b, H), itemAt(this.cut, this.k), quiet);
     if (quiet && b > 340 && !p.dead && !g.hop && this.inHead(p)) {
       let to: [number, number] = [1200, 2270];
       for (const [o, q] of [
@@ -559,7 +561,7 @@ export class Hunt {
         [60, -300],
         [-60, 360],
         [-60, -360],
-      ]) {
+      ] as const) {
         const [x, y] = this.along(this.dir * o, q);
         if (g.w.free(x, y, 24)) {
           to = [x, y];
@@ -1319,16 +1321,23 @@ export class Hunt {
     this.stage = 5;
     g.u = g.u.filter((u) => u === g.p);
     g.boss = null;
-    this.k = this.cut.some((c) => c)
-      ? this.cut.map((c, i) => [c ? this.gap(i) : 1e9, i]).sort((a, b) => a[0] - b[0])[0][1]
-      : this.near();
+    let closest = Infinity;
+    for (const [i, cut] of this.cut.entries()) {
+      if (!cut) continue;
+      const gap = this.gap(i);
+      if (gap < closest) {
+        closest = gap;
+        this.k = i;
+      }
+    }
+    if (closest === Infinity) this.k = this.near();
     this.dir = 1;
     this.front = -1320;
     g.snd.play("quake", 0.6);
     this.go("rise");
   }
   private gap(i: number) {
-    const [v, q] = LANES[i],
+    const [v, q] = itemAt(LANES, i),
       p = this.g.p;
     return Math.abs((v ? p.x : p.y) - q);
   }
@@ -1715,8 +1724,8 @@ export class Hunt {
         .map(([f, w]) => [f, -w] as [number, number]),
     ];
     for (let i = 0; i < L.length - 1; i++) {
-      const [f0, w0] = L[i],
-        [f1, w1] = L[i + 1],
+      const [f0, w0] = itemAt(L, i),
+        [f1, w1] = itemAt(L, i + 1),
         fx = (f0 + f1) / 2,
         w = (w0 + w1) / 2;
       r.addSpr(

@@ -1,3 +1,5 @@
+import { itemAt } from "../core/collections";
+import type { UV } from "../render/gl";
 // 大竪坑の地形。橋・街・壁の位置はすべて手で決め、乱数は肌の凹凸だけに使う
 import type { Renderer } from "../render/gl";
 export interface Rect {
@@ -44,17 +46,31 @@ export const DECKS: Rect[] = [
   { x0: -1500, y0: Y.room, x1: 1500, y1: Y.b1 },
 ];
 // 走る区間: 建設機が置いていく床板 [x, 幅]
-export const SLABS = Array.from({ length: 21 }, (_, i) => ({
-  x: [
-    0, -70, -170, -210, -120, 40, 190, 240, 150, -10, -180, -330, -380, -270, -100, 90, 260, 300,
-    190, 60, 0,
-  ][i],
-  y: Y.a1 - 60 - 122 - i * 246,
-  w: [
-    230, 230, 210, 240, 230, 250, 210, 230, 220, 240, 210, 230, 260, 220, 240, 220, 230, 250, 220,
-    230, 260,
-  ][i],
-}));
+export const SLABS = (
+  [
+    [0, 230],
+    [-70, 230],
+    [-170, 210],
+    [-210, 240],
+    [-120, 230],
+    [40, 250],
+    [190, 210],
+    [240, 230],
+    [150, 220],
+    [-10, 240],
+    [-180, 210],
+    [-330, 230],
+    [-380, 260],
+    [-270, 220],
+    [-100, 240],
+    [90, 220],
+    [260, 230],
+    [300, 250],
+    [190, 220],
+    [60, 230],
+    [0, 260],
+  ] as const
+).map(([x, w], i) => ({ x, w, y: Y.a1 - 60 - 122 - i * 246 }));
 export const SOLIDS: Solid[] = [];
 const S = (x0: number, y0: number, x1: number, y1: number, h: number, brk = false) => {
   SOLIDS.push({ x0, y0, x1, y1, h, brk, down: false });
@@ -122,55 +138,56 @@ export const CRATES: [number, number, number, number, number, number][] = [
   [-330, -9120, 24, 24, 20, 0.6],
   [312, -9300, 20, 30, 16, 0.4],
 ];
-export function atlas(): { cv: HTMLCanvasElement; uv: Record<string, number[]> } {
+export type AtlasUV = ReturnType<typeof atlas>["uv"];
+export function atlas() {
   const cv = document.createElement("canvas");
   cv.width = cv.height = 1024;
-  const g = cv.getContext("2d")!,
-    uv: Record<string, number[]> = {};
+  const g = cv.getContext("2d");
+  if (!g) throw new Error("標識の描画を開始できません");
   g.fillStyle = "#fff";
   g.textAlign = "center";
   g.textBaseline = "middle";
   let x = 0,
     y = 0;
-  const put = (key: string, s: string, vert: boolean, font: string, px = 112) => {
+  const put = (s: string, font: string, px = 112) => {
     const n = s.length,
-      w = vert ? 128 : 128 * n,
-      h = vert ? 128 * n : 128;
+      w = 128 * n,
+      h = 128;
     if (x + w > 1024) {
       x = 0;
       y += 128;
     }
     g.font = `900 ${px}px ${font}`;
-    for (let i = 0; i < n; i++)
-      g.fillText(s[i], x + 64 + (vert ? 0 : i * 128), y + 68 + (vert ? i * 128 : 0));
-    uv[key] = [(x + 2) / 1024, (y + 2) / 1024, (x + w - 2) / 1024, (y + h - 2) / 1024];
+    for (let i = 0; i < n; i++) g.fillText(s.charAt(i), x + 64 + i * 128, y + 68);
+    const rect: UV = [(x + 2) / 1024, (y + 2) / 1024, (x + w - 2) / 1024, (y + h - 2) / 1024];
     x += w;
+    return rect;
   };
   const SN = '"Noto Serif TC","Songti TC","Noto Serif CJK TC","Yu Mincho",serif',
     GO = '"Noto Sans TC","PingFang TC","Noto Sans CJK TC","Hiragino Sans",sans-serif';
-  put("821", "八二一", false, SN, 122);
-  put("stop", "止步", false, GO);
-  put("fix", "修理", false, GO);
+  const number821 = put("八二一", SN, 122);
+  const stop = put("止步", GO);
+  const fix = put("修理", GO);
   x = 0;
   y += 128;
-  put("ban", "禁止通行", false, GO);
-  put("inn", "旅社", false, SN);
+  const ban = put("禁止通行", GO);
+  const inn = put("旅社", SN);
   x = 0;
   y += 128;
-  put("tea", "茶", false, SN, 120);
-  put("med", "藥", false, SN, 120);
-  put("noodle", "麵", false, SN, 120);
-  put("down", "下", false, GO);
-  put("water", "水", false, GO);
-  put("north", "北", false, SN);
+  const tea = put("茶", SN, 120);
+  const med = put("藥", SN, 120);
+  const noodle = put("麵", SN, 120);
+  const down = put("下", GO);
+  const water = put("水", GO);
+  const north = put("北", SN);
   x = 0;
   y += 128;
-  put("layer", "第八二一層", false, GO);
-  put("guild", "組合", false, SN, 118);
+  const layer = put("第八二一層", GO);
+  const guild = put("組合", SN, 118);
   x = 0;
   y += 128;
   g.fillRect(x + 8, y + 8, 112, 112);
-  uv.fill = [(x + 20) / 1024, (y + 20) / 1024, (x + 100) / 1024, (y + 100) / 1024];
+  const fill: UV = [(x + 20) / 1024, (y + 20) / 1024, (x + 100) / 1024, (y + 100) / 1024];
   x += 128;
   g.lineWidth = 9;
   g.strokeStyle = "#fff";
@@ -181,17 +198,42 @@ export function atlas(): { cv: HTMLCanvasElement; uv: Record<string, number[]> }
   g.beginPath();
   g.arc(x + 64, y + 64, 43, 0, 7);
   g.stroke();
-  uv.ring = [x / 1024, y / 1024, (x + 128) / 1024, (y + 128) / 1024];
+  const ring: UV = [x / 1024, y / 1024, (x + 128) / 1024, (y + 128) / 1024];
   x += 128;
-  put("ctrl", "管制", false, GO);
-  put("rec", "記録", false, SN);
-  put("meal", "食", false, SN, 120);
+  const ctrl = put("管制", GO);
+  const rec = put("記録", SN);
+  const meal = put("食", SN, 120);
   x = 0;
   y += 128;
-  put("dock", "第三塢", false, GO);
-  put("out", "出撃", false, GO);
-  put("seven", "七", false, SN, 122);
-  return { cv, uv };
+  const dock = put("第三塢", GO);
+  const out = put("出撃", GO);
+  const seven = put("七", SN, 122);
+  return {
+    cv,
+    uv: {
+      fill,
+      ring,
+      number821,
+      stop,
+      fix,
+      ban,
+      inn,
+      tea,
+      med,
+      noodle,
+      down,
+      water,
+      north,
+      layer,
+      guild,
+      ctrl,
+      rec,
+      meal,
+      dock,
+      out,
+      seven,
+    },
+  };
 }
 
 const G = (t: number, c = 1): [number, number, number] => [t * c, t * 1.01 * c, t * 1.05 * c];
@@ -233,7 +275,7 @@ export function far(r: Renderer) {
   const jut = [120, 340, 60, 420, 200, 90, 460, 240, 30, 300];
   for (const s of [-1, 1])
     for (let i = 0; i < 14; i++) {
-      const j = jut[(i * 3 + (s > 0 ? 4 : 0)) % 10],
+      const j = itemAt(jut, (i * 3 + (s > 0 ? 4 : 0)) % jut.length),
         y = -1180 - i * 640,
         x = s * (1500 - j / 2);
       box(s * 1900, y, -7600, 420 + j * 0.4, 900, 650, 0.25 + q() * 0.07);
@@ -278,7 +320,7 @@ export function far(r: Renderer) {
     [-500, -6700, 160, 160, -1300],
     [-420, -1950, 150, 150, -1500],
     [360, -1250, 210, 180, -2300],
-  ]) {
+  ] as const) {
     box(x, y, -7600, top, w, d, 0.31);
     box(x, y, -7600, -900, w * 1.18, d * 1.16, 0.28);
     for (let k = 0; k < 7; k++) {
@@ -340,15 +382,28 @@ export function far(r: Renderer) {
     [-430, -8790],
     [430, -9450],
     [420, -8860],
-  ])
+  ] as const)
     for (let k = 0; k < 3; k++) box(x + k * 7, y + k * 5, -6000, 900, 2.4, 2.4, 0.16);
   // 北の壁
   box(0, -10290, -7600, -40, 5200, 1540, 0.28);
-  for (let i = 0; i < 13; i++) {
+  const wall = [
+    [420, 0],
+    [360, 26],
+    [420, 0],
+    [400, 40],
+    [420, 10],
+    [380, 0],
+    [410, 18],
+    [420, 0],
+    [350, 34],
+    [420, 8],
+    [400, 0],
+    [420, 30],
+    [370, 0],
+  ] as const;
+  for (const [i, [h, d]] of wall.entries()) {
     if (i === 6) continue;
-    const x = -1500 + i * 250,
-      h = [420, 360, 420, 400, 420, 380, 410, 420, 350, 420, 400, 420, 370][i],
-      d = [0, 26, 0, 40, 10, 0, 18, 0, 34, 8, 0, 30, 0][i];
+    const x = -1500 + i * 250;
     box(x, Y.b1 - 250 + d / 2, 0, h, 251, 500 + d, 0.3 + (i % 3) * 0.025);
     box(x + 60, Y.b1 + d + 5, 0, h * 0.8, 26, 14, 0.24);
     box(x - 40, Y.b1 + d + 3, 0, h * 0.55, 60, 9, 0.36);
@@ -385,9 +440,9 @@ export function shifted(r: Renderer): Renderer {
   o.s = (k, x, y, ...a) => r.s(k, x + OX, y + OY, ...a);
   return o;
 }
-export function paint(r: Renderer, uv: Record<string, number[]>) {
+export function paint(r: Renderer, uv: AtlasUV) {
   const P: [number, number, number] = [0.74, 0.78, 0.79];
-  r.glyph(false, 60, -3110, 0.3, 520, 173, uv["821"], ...P, 0, 0, 0.42);
+  r.glyph(false, 60, -3110, 0.3, 520, 173, uv.number821, ...P, 0, 0, 0.42);
   r.glyph(false, 0, -1812, 0.3, 120, 120, uv.north, ...P, 0, 0, 0.4);
   r.glyph(false, 0, -9140, 0.3, 560, 560, uv.ring, ...P, 0, 0, 0.34);
   for (const s of [-1, 1]) {

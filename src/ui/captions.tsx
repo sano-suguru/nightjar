@@ -19,3 +19,8 @@ export function caption(element: HTMLElement, text: string) {
     element,
   );
 }
+
+export function playCues(cues: [number, () => void][], next: number, time: number) {
+  for (let cue = cues[next]; cue && time > cue[0]; cue = cues[++next]) cue[1]();
+  return next;
+}

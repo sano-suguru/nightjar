@@ -1,5 +1,6 @@
+import { itemAt } from "../core/collections";
 // 敵の役割。照らす・組む・かばう・落とす・移る・見張る
-import type { Game, Unit } from "./game";
+import type { Game, Unit, FoeKind } from "./game";
 import type { Building } from "../world/world";
 import type { Renderer } from "../render/gl";
 /** 狙う相手。熱源を狙う者は、自機が近くにいなければ熱源へ向かう */
@@ -1026,15 +1027,15 @@ export function draw(g: Game, r: Renderer) {
   }
 }
 /** 増援を、役割の合う組に分ける */
-export function squads(list: string[]): string[][] {
+export function squads(list: FoeKind[]): FoeKind[][] {
   const l = [...list],
-    out: string[][] = [],
-    take = (k: string) => {
+    out: FoeKind[][] = [],
+    take = (k: FoeKind) => {
       const i = l.indexOf(k);
       return i < 0 ? null : l.splice(i, 1)[0];
     };
   while (l.length) {
-    const q: string[] = [],
+    const q: FoeKind[] = [],
       big = take("tank") || take("sniper") || take("plow");
     if (big) {
       q.push(big);
@@ -1050,7 +1051,10 @@ export function squads(list: string[]): string[][] {
     }
     const d = take("drone");
     if (d) q.push(d);
-    if (!q.length) q.push(l.shift()!);
+    if (!q.length) {
+      const first = l.shift();
+      if (first) q.push(first);
+    }
     out.push(q);
   }
   return out;
@@ -1081,8 +1085,10 @@ export function convoy(g: Game) {
   const T = [0, 170, 760, 930, 1560].map((q) =>
     g.spawn("truck", -60 - q, 300, { aim: 0, way: 1, awake: true }),
   );
-  const by = (k: "walker" | "drone" | "shield", i: number, dx: number, dy: number) =>
-    g.spawn(k, T[i].x + dx, 300 + dy, { parent: T[i], aim: 0 });
+  const by = (k: "walker" | "drone" | "shield", i: number, dx: number, dy: number) => {
+    const parent = itemAt(T, i);
+    return g.spawn(k, parent.x + dx, 300 + dy, { parent, aim: 0 });
+  };
   bond(by("walker", 0, 60, -34), by("walker", 0, 60, 34));
   by("drone", 1, 0, 40);
   by("shield", 2, 40, 44);

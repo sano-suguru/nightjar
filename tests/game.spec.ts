@@ -25,6 +25,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("初回起動から戦闘を開始し、一時停止して再開できる", async ({ page }) => {
+  await pauseBackground(page);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("response", (response) => {
@@ -33,12 +34,14 @@ test("初回起動から戦闘を開始し、一時停止して再開できる",
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "ナイトジャー" })).toBeVisible();
   const music = page.waitForResponse((response) => response.url().endsWith("/snd/m_field.mp3"));
-  await page.getByRole("button", { name: "はじめる" }).click();
-  await page.getByRole("button", { name: "飛ばす" }).click();
+  await page.getByRole("button", { name: "はじめる" }).press("Enter");
+  await page.getByRole("button", { name: "飛ばす" }).press("Enter");
   await expect(page.locator("body")).toHaveAttribute("data-s", "play");
+  await page.clock.runFor(36);
+  await expect(page.locator("#pad [data-k=r] small")).toHaveText("260");
   expect((await music).headers()["content-type"]).toContain("audio/mpeg");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "戦闘に戻る" }).click();
+  await page.getByRole("button", { name: "戦闘に戻る" }).press("Enter");
   await expect(page.locator("body")).not.toHaveClass(/paused/);
   expect(errors).toEqual([]);
 });

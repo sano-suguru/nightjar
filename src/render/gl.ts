@@ -1,3 +1,8 @@
+import { itemAt } from "../core/collections";
+import { program, type Uniforms } from "./program";
+type Vec3 = [number, number, number];
+type Axle = [number, number, number, number, number, number];
+export type UV = [number, number, number, number];
 // WebGL2 レンダラー。深さを持つ見下ろし視点で、足元の奈落まで一続きに描く
 import type { Scar } from "../world/scar";
 import { MESH } from "./whale";
@@ -258,7 +263,7 @@ void main(){
 
 interface Tgt {
   fb: WebGLFramebuffer;
-  tex: WebGLTexture[];
+  color: WebGLTexture;
   w: number;
   h: number;
 }
@@ -276,7 +281,7 @@ export class Batch {
   }
 }
 export interface Hull {
-  mesh: string;
+  mesh: keyof typeof MESH;
   x: number;
   y: number;
   z: number;
@@ -302,8 +307,7 @@ export interface Cut {
 }
 export class Renderer {
   gl: WebGL2RenderingContext;
-  private P: Record<string, { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> }> =
-    {};
+  private readonly P;
   far = new Batch(6000, BF);
   mid = new Batch(2400, BF);
   fort = new Batch(3600, BF);
@@ -325,10 +329,9 @@ export class Renderer {
   W = 2400;
   H = 2400;
   scar: Scar | null = null;
-  private main?: Tgt;
-  private dep?: WebGLTexture;
+  private main?: Tgt & { emission: WebGLTexture; depth: WebGLTexture };
   private light!: Tgt;
-  private bl: Tgt[] = [];
+  private bl?: [Tgt, Tgt, Tgt, Tgt];
   private nil!: WebGLVertexArrayObject;
   camX = 0;
   camY = 0;
@@ -347,7 +350,7 @@ export class Renderer {
   snow = 1;
   haze = 0;
   veil = true;
-  open = [0, 0];
+  open: [number, number] = [0, 0];
   mark = 0;
   beams: number[][] = [];
   cuts: Cut[] = [];
@@ -359,47 +362,24 @@ export class Renderer {
     });
     if (!gl) throw new Error("webgl2");
     this.gl = gl;
+    this.P = {
+      box: program(gl, "box", V_BOX, F_BOX),
+      shd: program(gl, "shd", V_SHD, F_SHD),
+      hull: program(gl, "hull", V_HULL, F_HULL),
+      hsh: program(gl, "hsh", V_HSH, F_SHD),
+      gly: program(gl, "gly", V_GLY, F_GLY),
+      spr: program(gl, "spr", V_SPR, F_SPR),
+      lit: program(gl, "lit", V_LIT, F_LIT),
+      dec: program(gl, "dec", V_DEC, F_DEC),
+      blur: program(gl, "blur", V_FULL, F_BLUR),
+      comp: program(gl, "comp", V_FULL, F_COMP),
+    };
     this.init();
-  }
-  private prog(name: string, vs: string, fs: string) {
-    const gl = this.gl,
-      p = gl.createProgram();
-    for (const [t, s] of [
-      [gl.VERTEX_SHADER, vs],
-      [gl.FRAGMENT_SHADER, fs],
-    ] as [number, string][]) {
-      const sh = gl.createShader(t)!;
-      gl.shaderSource(sh, s);
-      gl.compileShader(sh);
-      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS) && !gl.isContextLost())
-        throw new Error(name + ": " + gl.getShaderInfoLog(sh));
-      gl.attachShader(p, sh);
-    }
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost())
-      throw new Error(name + ": " + gl.getProgramInfoLog(p));
-    const u: Record<string, WebGLUniformLocation | null> = {};
-    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number;
-    for (let i = 0; i < n; i++) {
-      const a = gl.getActiveUniform(p, i)!;
-      u[a.name.replace("[0]", "")] = gl.getUniformLocation(p, a.name);
-    }
-    this.P[name] = { p, u };
   }
   private init() {
     const gl = this.gl;
-    this.prog("box", V_BOX, F_BOX);
-    this.prog("shd", V_SHD, F_SHD);
-    this.prog("hull", V_HULL, F_HULL);
-    this.prog("hsh", V_HSH, F_SHD);
-    this.prog("gly", V_GLY, F_GLY);
-    this.prog("spr", V_SPR, F_SPR);
-    this.prog("lit", V_LIT, F_LIT);
-    this.prog("dec", V_DEC, F_DEC);
-    this.prog("blur", V_FULL, F_BLUR);
-    this.prog("comp", V_FULL, F_COMP);
     const v: number[] = [],
-      face = (n: number[], a: number[], b: number[]) => {
+      face = (n: Vec3, a: Vec3, b: Vec3) => {
         for (const [s, t] of [
           [-1, -1],
           [1, -1],
@@ -407,7 +387,7 @@ export class Renderer {
           [-1, -1],
           [1, 1],
           [-1, 1],
-        ])
+        ] as const)
           v.push(
             n[0] * 0.5 + (a[0] * s) / 2 + (b[0] * t) / 2,
             n[1] * 0.5 + (a[1] * s) / 2 + (b[1] * t) / 2,
@@ -426,11 +406,11 @@ export class Renderer {
       gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
       return b;
     };
-    this.nil = gl.createVertexArray()!;
+    this.nil = gl.createVertexArray();
     const cube = mk(new Float32Array(v)),
       quad = mk(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]));
     const set = (b: Batch, geo: WebGLBuffer, box: boolean) => {
-      b.vao = gl.createVertexArray()!;
+      b.vao = gl.createVertexArray();
       gl.bindVertexArray(b.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, geo);
       gl.enableVertexAttribArray(0);
@@ -439,7 +419,7 @@ export class Renderer {
         gl.enableVertexAttribArray(1);
         gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
       } else gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-      b.buf = gl.createBuffer()!;
+      b.buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, b.buf);
       gl.bufferData(gl.ARRAY_BUFFER, b.a.byteLength, gl.DYNAMIC_DRAW);
       for (let i = 0; i < b.f / 4; i++) {
@@ -471,17 +451,22 @@ export class Renderer {
               ty = fy - iy;
             tx = tx * tx * (3 - 2 * tx);
             ty = ty * ty * (3 - 2 * ty);
-            const a = lat[iy * g + ix],
-              b = lat[iy * g + ((ix + 1) % g)],
-              c = lat[((iy + 1) % g) * g + ix],
-              d = lat[((iy + 1) % g) * g + ((ix + 1) % g)];
-            acc[y * N + x] += amp * ((a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty);
+            const a = itemAt(lat, iy * g + ix),
+              b = itemAt(lat, iy * g + ((ix + 1) % g)),
+              c = itemAt(lat, ((iy + 1) % g) * g + ix),
+              d = itemAt(lat, ((iy + 1) % g) * g + ((ix + 1) % g));
+            acc[y * N + x] =
+              itemAt(acc, y * N + x) +
+              amp * ((a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty);
           }
         tot += amp;
         amp *= 0.6;
       }
       for (let i = 0; i < N * N; i++)
-        px[i * 4 + ch] = Math.max(0, Math.min(255, ((acc[i] / tot - 0.5) * 1.9 + 0.5) * 255));
+        px[i * 4 + ch] = Math.max(
+          0,
+          Math.min(255, ((itemAt(acc, i) / tot - 0.5) * 1.9 + 0.5) * 255),
+        );
     }
     this.noise = this.tex(N, N, px, true);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
@@ -489,8 +474,7 @@ export class Renderer {
     this.atlas = this.tex(1, 1, new Uint8Array(4), false);
     this.scarT = this.tex(1, 1, new Uint8Array(4), false);
     this.mask = this.tex(1, 1, new Uint8Array([0, 0, 255, 255]), false);
-    this.decal = this.target(1, 1, 1);
-    this.main = undefined;
+    this.decal = this.target(1, 1);
   }
   /** 新しい戦場を受け取る */
   setGround(c: HTMLCanvasElement, W: number, H: number, scar: Scar) {
@@ -506,7 +490,7 @@ export class Renderer {
     this.mask = this.tex(1, 1, null, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c);
     gl.deleteTexture(this.scarT);
-    this.scarT = gl.createTexture()!;
+    this.scarT = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.scarT);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG8, scar.nx, scar.ny);
     for (const q of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
@@ -514,13 +498,13 @@ export class Renderer {
     for (const q of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
       gl.texParameteri(gl.TEXTURE_2D, q, gl.CLAMP_TO_EDGE);
     this.free(this.decal);
-    this.decal = this.target(Math.min(1600, (W / 1.5) | 0), Math.min(4000, (H / 1.5) | 0), 1);
+    this.decal = this.target(Math.min(1600, (W / 1.5) | 0), Math.min(4000, (H / 1.5) | 0));
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
   }
   setAtlas(c: HTMLCanvasElement) {
     const gl = this.gl;
-    this.atlas = this.tex(1, 1, null, false);
+    gl.bindTexture(gl.TEXTURE_2D, this.atlas);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.generateMipmap(gl.TEXTURE_2D);
@@ -543,23 +527,18 @@ export class Renderer {
     }
     return t;
   }
-  private target(w: number, h: number, n: number): Tgt {
+  private target(w: number, h: number): Tgt {
     const gl = this.gl,
       fb = gl.createFramebuffer(),
-      tex: WebGLTexture[] = [];
+      color = this.tex(w, h, null, false);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-    for (let i = 0; i < n; i++) {
-      const t = this.tex(w, h, null, false);
-      tex.push(t);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0);
-    }
-    gl.drawBuffers(tex.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
-    return { fb, tex, w, h };
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, color, 0);
+    return { fb, color, w, h };
   }
   private free(t?: Tgt) {
     if (t) {
       this.gl.deleteFramebuffer(t.fb);
-      t.tex.forEach((x) => this.gl.deleteTexture(x));
+      this.gl.deleteTexture(t.color);
     }
   }
   resize(cw: number, ch: number) {
@@ -574,11 +553,18 @@ export class Renderer {
     this.cv.height = h;
     this.free(this.main);
     this.free(this.light);
-    this.bl.forEach((b) => this.free(b));
-    if (this.dep) gl.deleteTexture(this.dep);
-    this.main = this.target(w, h, 2);
-    this.dep = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, this.dep);
+    this.bl?.forEach((b) => this.free(b));
+    if (this.main) {
+      gl.deleteTexture(this.main.emission);
+      gl.deleteTexture(this.main.depth);
+    }
+    const base = this.target(w, h);
+    const emission = this.tex(w, h, null, false);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, emission, 0);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    const depth = gl.createTexture();
+    this.main = { ...base, emission, depth };
+    gl.bindTexture(gl.TEXTURE_2D, depth);
     gl.texImage2D(
       gl.TEXTURE_2D,
       0,
@@ -594,30 +580,24 @@ export class Renderer {
       gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
     for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
       gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
-    gl.framebufferTexture2D(
-      gl.FRAMEBUFFER,
-      gl.DEPTH_STENCIL_ATTACHMENT,
-      gl.TEXTURE_2D,
-      this.dep,
-      0,
-    );
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
     const d = (q: number) =>
       [Math.max(2, Math.ceil(w / q)), Math.max(2, Math.ceil(h / q))] as const;
-    this.light = this.target(...d(4), 1);
+    this.light = this.target(...d(4));
     this.bl = [
-      this.target(...d(4), 1),
-      this.target(...d(4), 1),
-      this.target(...d(12), 1),
-      this.target(...d(12), 1),
+      this.target(...d(4)),
+      this.target(...d(4)),
+      this.target(...d(12)),
+      this.target(...d(12)),
     ];
   }
-  private pv = [0, 0, 1];
+  private pv: Vec3 = [0, 0, 1];
   hulls: Hull[] = [];
   private mesh: Record<string, { vao: WebGLVertexArrayObject; n: number }> = {};
   hull(h: Hull) {
     this.hulls.push(h);
   }
-  private shell(name: string) {
+  private shell(name: keyof typeof MESH) {
     const m = this.mesh[name];
     if (m) return m;
     const gl = this.gl,
@@ -634,7 +614,7 @@ export class Renderer {
     gl.bindVertexArray(null);
     return (this.mesh[name] = { vao, n: d.length / 9 });
   }
-  private drawHulls(name: string, t: number) {
+  private drawHulls(name: "hull" | "hsh", t: number) {
     if (!this.hulls.length) return;
     const gl = this.gl;
     for (const h of this.hulls) this.shell(h.mesh);
@@ -664,7 +644,7 @@ export class Renderer {
   private shT: WebGLTexture | null = null;
   private shF: WebGLFramebuffer | null = null;
   private shN = 0;
-  private shV = [0, 0, 1];
+  private shV: Vec3 = [0, 0, 1];
   private shadeMap() {
     const gl = this.gl,
       n = this.lite ? 768 : this.quality < 0.9 ? 1024 : 2048;
@@ -672,7 +652,7 @@ export class Renderer {
       if (this.shT) gl.deleteTexture(this.shT);
       if (this.shF) gl.deleteFramebuffer(this.shF);
       this.shN = n;
-      this.shT = gl.createTexture()!;
+      this.shT = gl.createTexture();
       gl.activeTexture(gl.TEXTURE7);
       gl.bindTexture(gl.TEXTURE_2D, this.shT);
       gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, n, n);
@@ -683,9 +663,9 @@ export class Renderer {
         [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
         [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE],
         [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL],
-      ])
+      ] as const)
         gl.texParameteri(gl.TEXTURE_2D, k, v);
-      this.shF = gl.createFramebuffer()!;
+      this.shF = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.shF);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shT, 0);
       gl.drawBuffers([gl.NONE]);
@@ -716,7 +696,7 @@ export class Renderer {
     this.go(this.cast, true);
     this.drawHulls("hsh", 0);
   }
-  private shadeIn(u: Record<string, WebGLUniformLocation | null>) {
+  private shadeIn(u: Uniforms) {
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE7);
     gl.bindTexture(gl.TEXTURE_2D, this.shT);
@@ -724,22 +704,23 @@ export class Renderer {
     gl.uniform3f(u.uSh, this.shV[0], this.shV[1], this.shV[2]);
     gl.uniform1f(u.uTx, 1 / this.shN);
   }
-  /** 傾く物の軸。0 胴 / 1 頭と尾 */ private axles = [
+  /** 傾く物の軸。0 胴 / 1 頭と尾 */ private axles: [Axle, Axle] = [
     [0, 0, 1, 0, 0, 0],
     [0, 0, 1, 0, 0, 0],
   ];
-  axle(i: number, x: number, y: number, dx: number, dy: number, z: number, a: number) {
+  axle(i: 0 | 1, x: number, y: number, dx: number, dy: number, z: number, a: number) {
     this.axles[i] = [x, y, dx, dy, z, a];
   }
-  private forts(u: Record<string, WebGLUniformLocation | null>) {
+  private forts(u: Uniforms) {
     const gl = this.gl;
-    [this.fort, this.fort2].forEach((b, i) => {
-      if (!b.n) return;
+    for (const i of [0, 1] as const) {
+      const b = i === 0 ? this.fort : this.fort2;
+      if (!b.n) continue;
       const a = this.axles[i];
       gl.uniform4f(u.uAx, a[0], a[1], a[2], a[3]);
       gl.uniform2f(u.uRo, a[4], a[5]);
       this.go(b, true);
-    });
+    }
     gl.uniform2f(u.uRo, 0, 0);
   }
   begin() {
@@ -898,7 +879,7 @@ export class Renderer {
     z: number,
     w: number,
     h: number,
-    uv: number[],
+    uv: UV,
     r: number,
     g: number,
     b: number,
@@ -946,7 +927,7 @@ export class Renderer {
       ((sy - this.h / 2) * w) / this.zoom + this.camY - this.offY + z * this.tilt,
     ];
   }
-  private use(n: string) {
+  private use(n: keyof Renderer["P"]) {
     const gl = this.gl,
       k = this.P[n];
     gl.useProgram(k.p);
@@ -995,7 +976,7 @@ export class Renderer {
   }
   draw(t: number, dt: number, px: number, py: number) {
     const gl = this.gl;
-    if (!this.main || gl.isContextLost()) return;
+    if (!this.main || !this.bl || gl.isContextLost()) return;
     if (this.far.dirty) {
       this.up(this.far);
       this.far.dirty = false;
@@ -1082,7 +1063,7 @@ export class Renderer {
     gl.disable(gl.CULL_FACE);
     const k = this.cv.width / this.w,
       sp = this.toScreen(px, py, 16),
-      P = [sp[0] * k, this.cv.height - sp[1] * k, 0, py + 6];
+      P: [number, number, number, number] = [sp[0] * k, this.cv.height - sp[1] * k, 0, py + 6];
     this.pv = [P[0], P[1], 230 * this.zoom * k];
     const boxes = () => {
       const u = this.use("box");
@@ -1091,7 +1072,7 @@ export class Renderer {
       this.bind(u.uNoise, 0, this.noise);
       this.bind(u.uScar, 2, this.scarT);
       this.bind(u.uMask, 3, this.mask);
-      this.bind(u.uDecal, 4, this.decal.tex[0]);
+      this.bind(u.uDecal, 4, this.decal.color);
       gl.uniform2f(u.uWorld, this.W, this.H);
       gl.uniform1f(u.uT, t);
       gl.uniform2f(u.uOpen, this.open[0], this.open[1]);
@@ -1142,20 +1123,20 @@ export class Renderer {
       gl.uniform2f(u.uD, x / d.w, y / d.h);
       this.full();
     };
-    pass(this.main.tex[1], b1, 1, 0);
-    pass(b1.tex[0], b0, 0, 1);
-    pass(b0.tex[0], b3, 1, 0);
-    pass(b3.tex[0], b2, 0, 1);
-    pass(b2.tex[0], b3, 1.8, 0);
-    pass(b3.tex[0], b2, 0, 1.8);
+    pass(this.main.emission, b1, 1, 0);
+    pass(b1.color, b0, 0, 1);
+    pass(b0.color, b3, 1, 0);
+    pass(b3.color, b2, 0, 1);
+    pass(b2.color, b3, 1.8, 0);
+    pass(b3.color, b2, 0, 1.8);
     this.to(null);
     u = this.use("comp");
-    this.bind(u.uCol, 0, this.main.tex[0]);
-    this.bind(u.uEm, 1, this.main.tex[1]);
-    this.bind(u.uDep, 2, this.dep!);
-    this.bind(u.uLight, 3, this.light.tex[0]);
-    this.bind(u.uBloom, 4, b0.tex[0]);
-    this.bind(u.uBloom2, 5, b2.tex[0]);
+    this.bind(u.uCol, 0, this.main.color);
+    this.bind(u.uEm, 1, this.main.emission);
+    this.bind(u.uDep, 2, this.main.depth);
+    this.bind(u.uLight, 3, this.light.color);
+    this.bind(u.uBloom, 4, b0.color);
+    this.bind(u.uBloom2, 5, b2.color);
     this.bind(u.uNoise, 6, this.noise);
     gl.uniform1f(u.uT, t % 2000);
     gl.uniform1f(u.uHurt, this.hurt);

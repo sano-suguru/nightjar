@@ -186,6 +186,21 @@ describe("地形と経路", () => {
     expect(first.b).toEqual(second.b);
     expect(first.tanks).toEqual(second.tanks);
   });
+  it("別の目的地を探索しても経路が混ざらず、盤面の端を越えて回り込まない", () => {
+    const w = new World(42, "lift");
+    w.nav.fill(0);
+    const a = w.field(),
+      b = w.field();
+    w.flow(-50, -50, a);
+    w.flow(w.W + 100, w.H + 100, b);
+    expect(a[0]).toBe(0);
+    expect(a[w.N - 1]).toBe(w.N - 1);
+    expect(a[a.length - 1]).toBe(w.N + w.M - 2);
+    expect(b[0]).toBe(w.N + w.M - 2);
+    expect(b[b.length - 1]).toBe(0);
+    w.flow(0, 0, b);
+    expect(b).toEqual(a);
+  });
   it("建物が射線と経路を遮り、破壊後に更新される", () => {
     const w = new World(1, "lift");
     const wall: Building = {

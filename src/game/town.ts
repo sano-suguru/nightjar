@@ -1,3 +1,5 @@
+import { itemAt } from "../core/collections";
+import type { AtlasUV } from "../world/shaftmap";
 // 地下街と第三塢。機体を降りたヨダカが歩く場所
 import type { Renderer } from "../render/gl";
 import type { Sound } from "../platform/audio";
@@ -71,7 +73,9 @@ const RUST: C = [0.3, 0.235, 0.2],
     [0.46, 0.36, 0.38],
   ];
 // 歩ける床 x0 y0 x1 y1
-const FLOORS = [
+type Floor = [number, number, number, number];
+type Arms = [[number, number, number], [number, number, number]];
+const FLOORS: Floor[] = [
   [120, 500, 430, 800],
   [235, 420, 315, 500],
   [40, 330, 940, 420],
@@ -103,7 +107,7 @@ export class Town {
   onUse = (_s: Spot) => {};
   private st: Box[] = [];
   private lamps: Lamp[] = [];
-  private solid: number[][] = [];
+  private solid: Floor[] = [];
   private grid = new Uint8Array(NX * NY);
   private win: {
     x: number;
@@ -128,9 +132,9 @@ export class Town {
   private mend = 0;
   gate = 0;
   launch = 0;
-  private arm = [
-    [MX - 40, MY - 6],
-    [MX + 40, MY - 6],
+  private arm: Arms = [
+    [MX - 40, MY - 6, 30],
+    [MX + 40, MY - 6, 30],
   ];
   private spark: {
     x: number;
@@ -166,7 +170,8 @@ export class Town {
   /** 続けて負けた回数 */ lost = 0;
   talk(id: string): Talk | undefined {
     const l = this.lost && LOSS[id];
-    if (l) return { need: "x" + this.lost, lines: l[Math.min(l.length, this.lost) - 1] };
+    if (l && l.length)
+      return { need: "x" + this.lost, lines: itemAt(l, Math.min(l.length, this.lost) - 1) };
     return FOLK[id]?.find((t) => this.has(t.need));
   }
   private b(
@@ -257,7 +262,7 @@ export class Town {
       [38, -34],
       [-38, 34],
       [38, 34],
-    ])
+    ] as const)
       b(MX + x, MY + y, 0, 6, 6, 5, 0.2, 5, 0, 0.2);
     for (let i = 0; i < 8; i++)
       for (const s of [-1, 1])
@@ -527,11 +532,18 @@ export class Town {
       b(X, Y, 9, 74, 36, 1.4, RUST);
       b(X, Y, 10.4, 71, 33, 0.5, 0.2);
       this.solid.push([X - 37, Y - 16, X + 37, Y + 16]);
-      const dead = [3.2, 2.4, 6.4, 2.8, 0, 2.6, 0],
-        heat = [3.4, 3.0, 6.2, 3.0, 0.8, 2.8, 13];
-      for (let i = 0; i < 7; i++) {
+      const gauges = [
+        [3.2, 3.4],
+        [2.4, 3],
+        [6.4, 6.2],
+        [2.8, 3],
+        [0, 0.8],
+        [2.6, 2.8],
+        [0, 13],
+      ] as const;
+      for (const [i, [dead, heat]] of gauges.entries()) {
         const x = X - 30 + i * 10;
-        for (const [a, c, l, v] of World.NUM[i + 1])
+        for (const [a, c, l, v] of World.numeral(i + 1))
           b(
             x + a * 0.24,
             Y - 12 + c * 0.24,
@@ -545,24 +557,15 @@ export class Town {
             0,
             v * 1.571,
           );
-        b(
-          x - 1.6,
-          Y - 7 + dead[i] / 2,
-          10.9,
-          2,
-          Math.max(0.01, dead[i]),
-          0.3,
-          [0.84, 0.84, 0.82],
-          3,
-        );
-        b(x + 1.6, Y - 7 + heat[i] / 2, 10.9, 2, heat[i], 0.3, [1, 0.48, 0.18], 3, 0.55);
+        b(x - 1.6, Y - 7 + dead / 2, 10.9, 2, Math.max(0.01, dead), 0.3, [0.84, 0.84, 0.82], 3);
+        b(x + 1.6, Y - 7 + heat / 2, 10.9, 2, heat, 0.3, [1, 0.48, 0.18], 3, 0.55);
       }
       b(X + 26, Y + 9, 10.9, 6, 2, 0.3, [0.45, 0.42, 0.38], 3, 0, 0, 0.3);
       this.lamp(X, Y - 14, 25, 46, 0.95);
       if (has("m1")) spot("board", X, 374, 18, X, Y - 27, 2);
     }
     // アズマから来た人の持ち物。七の字を、消さずにある
-    for (const [a, c, l, v] of World.NUM[7])
+    for (const [a, c, l, v] of World.numeral(7))
       b(
         380 + a * 0.34,
         572.8,
@@ -573,7 +576,7 @@ export class Town {
         [0.78, 0.74, 0.66],
         3,
       );
-    for (const [a, c, l, v] of World.NUM[7])
+    for (const [a, c, l, v] of World.numeral(7))
       b(
         411 + a * 0.16,
         628 + c * 0.16,
@@ -662,7 +665,7 @@ export class Town {
                   2.4,
                   0.3,
                   4,
-                  CLOTH[(R() * 6) | 0],
+                  itemAt(CLOTH, (R() * 6) | 0),
                   3,
                 );
           }
@@ -721,7 +724,7 @@ export class Town {
       [700, 476, 26],
       [808, 470, 26],
       [716, 432, 18],
-    ]) {
+    ] as const) {
       b(x, y, 0, w, 5, 1.4, 0.2, 3);
       b(x, y, 1.4, w, 5.6, 0.7, [0.36, 0.3, 0.24], 3);
       this.solid.push([x - w / 2, y - 3, x + w / 2, y + 3]);
@@ -749,7 +752,7 @@ export class Town {
       );
     }
     if (has("f1") || has("f2"))
-      for (let i = 0; i < 14; i++) b(340 + i * 21, 410, 0, 9, 4, 0.5, CLOTH[i % 6], 3);
+      for (let i = 0; i < 14; i++) b(340 + i * 21, 410, 0, 9, 4, 0.5, itemAt(CLOTH, i % 6), 3);
     this.nav();
   }
   private nav() {
@@ -786,7 +789,7 @@ export class Town {
     q[t++] = S;
     from[S] = S;
     while (h < t) {
-      const i = q[h++],
+      const i = itemAt(q, h++),
         ix = i % NX,
         iy = (i / NX) | 0,
         d = Math.hypot((ix + 0.5) * CELL - x, (iy + 0.5) * CELL - y);
@@ -803,7 +806,7 @@ export class Town {
         [1, -1],
         [-1, 1],
         [-1, -1],
-      ]) {
+      ] as const) {
         const nx = ix + a,
           ny = iy + e,
           k = ny * NX + nx;
@@ -812,7 +815,7 @@ export class Town {
           ny < 0 ||
           nx >= NX ||
           ny >= NY ||
-          from[k] >= 0 ||
+          from[k] !== -1 ||
           this.grid[k] ||
           (a && e && (this.grid[iy * NX + nx] || this.grid[ny * NX + ix]))
         )
@@ -822,7 +825,7 @@ export class Town {
       }
     }
     const p: [number, number][] = [];
-    for (let i = best; i !== S; i = from[i])
+    for (let i = best; i !== S; i = itemAt(from, i))
       p.push([((i % NX) + 0.5) * CELL, (((i / NX) | 0) + 0.5) * CELL]);
     p.reverse();
     if (bd < 12 && this.free(x, y, 2)) p.push([x, y]);
@@ -839,7 +842,7 @@ export class Town {
         w = this.want;
       this.go(0, 0, s);
       const q = this.path;
-      this.leadP = q.length ? q[Math.min(q.length - 1, 5)] : [s.x, s.y];
+      this.leadP = q[Math.min(q.length - 1, 5)] ?? [s.x, s.y];
       this.path = p;
       this.want = w;
     }
@@ -897,7 +900,7 @@ export class Town {
     if (l > 0.2) {
       this.path = [];
       this.want = null;
-    } else if (this.path.length) {
+    } else if (this.path[0]) {
       const [x, y] = this.path[0],
         d = Math.hypot(x - this.x, y - this.y);
       if (d < 3.4) {
@@ -1135,7 +1138,7 @@ export class Town {
         legs: [9, 5, 10],
         gen: [0, -11, 27],
       };
-    let tg = [
+    let tg: Arms = [
       [MX - 30, MY + 14, 30],
       [MX + 30, MY + 14, 30],
     ];
@@ -1188,16 +1191,15 @@ export class Town {
         [MX - 46, MY - 24, 38],
         [MX + 46, MY - 24, 38],
       ];
-    [
-      [MX - 40, MY - 6],
-      [MX + 40, MY - 6],
-    ].forEach(([bx, by], i) => {
-      const a = this.arm[i],
+    for (const i of [0, 1] as const) {
+      const bx = MX + (i === 0 ? -40 : 40),
+        by = MY - 6,
+        a = this.arm[i],
         g = tg[i],
         k = 1 - Math.exp(-dt * 9);
       a[0] += (g[0] - a[0]) * k;
       a[1] += (g[1] - a[1]) * k;
-      a[2] = (a[2] ?? 30) + (g[2] - (a[2] ?? 30)) * k;
+      a[2] += (g[2] - a[2]) * k;
       const Z = Math.max(46, a[2] + 12),
         dx = a[0] - bx,
         dy = a[1] - by,
@@ -1231,7 +1233,7 @@ export class Town {
       R.addBox(a[0], a[1], a[2], 2.2, 2.2, Z - a[2], 0, 0, 0.62, 0.62, 0.63, 0);
       for (const s of [-1, 1])
         R.addBox(a[0] + s * 1.6, a[1], a[2] - 3, 0.9, 2.4, 4, 0, 0.2, 0.2, 0.2, 0.2, 0);
-    });
+    }
     // 門と桟橋。開くと外の明るさが流れこむ
     const o = ease(this.gate);
     if (L)
@@ -1239,7 +1241,7 @@ export class Town {
         [812, 170],
         [770, 150],
         [720, 120],
-      ])
+      ] as const)
         R.addLight(MX, y, 4, q, 1.1 * o, 1.16 * o, 1.26 * o);
     for (const s of [-1, 1]) {
       const x = MX + s * (20 + o * 38);
@@ -1411,7 +1413,7 @@ export class Town {
     for (const [y, z, n] of [
       [620, -240, 4],
       [800, -430, 3],
-    ]) {
+    ] as const) {
       R.box(R.mid, 700, y, z - 8, 1500, 14, 8, 0, 0, 0.28, 0.28, 0.29, 1, 0, 0.4);
       for (const s of [-1, 1])
         R.box(R.mid, 700, y + s * 7, z, 1500, 0.8, 5, 0, 0, 0.2, 0.2, 0.21, 3);
@@ -1503,7 +1505,7 @@ export class Town {
       });
     const eat = Math.min(5, Math.ceil(n * 0.7));
     for (let i = 0; i < eat; i++) {
-      const k = [1, 4, 0, 5, 3][i];
+      const k = itemAt([1, 4, 0, 5, 3], i);
       if (k === 1 && has("n1") && me && Math.abs(this.x - 522) < 14) continue;
       P(
         506 + k * 16,
@@ -1511,7 +1513,7 @@ export class Town {
         -1.57,
         0,
         {
-          coat: CLOTH[(k * 5 + 2) % 6],
+          coat: itemAt(CLOTH, (k * 5 + 2) % 6),
           sit: true,
           arm: 0.4 + 0.4 * Math.max(0, Math.sin(t * 1.2 + k * 2)),
           h: 0.96,
@@ -1532,11 +1534,11 @@ export class Town {
         x = x0 + f * span,
         y = 346 + ((i * 29) % 54) + Math.sin(x * 0.02 + i) * 4;
       P(x, y, rest ? look(x, y, i % 2 ? 1.4 : -1.4) : u < T ? 0 : Math.PI, rest ? 0 : x * 0.33, {
-        coat: CLOTH[i % 6],
+        coat: itemAt(CLOTH, i % 6),
         pack: i % 3 === 0,
         lamp: i % 5 === 1,
         h: 0.92 + (i % 4) * 0.05,
-        hood: i % 2 ? CLOTH[(i + 2) % 6] : undefined,
+        ...(i % 2 === 1 && { hood: itemAt(CLOTH, (i + 2) % 6) }),
       });
     }
     if (n) {
@@ -1546,7 +1548,7 @@ export class Town {
         if (hot && i % 2 === 0) {
           const a = i * 1.05 + 0.5;
           P(752 + Math.cos(a) * 17, 450 + Math.sin(a) * 15, a + Math.PI, 0, {
-            coat: CLOTH[(i + 3) % 6],
+            coat: itemAt(CLOTH, (i + 3) % 6),
             h: 0.62,
             arm: 0.9,
             hood: [0.18, 0.14, 0.12],
@@ -1557,9 +1559,9 @@ export class Town {
             x = 752 + Math.cos(w) * r1,
             y = 449 + Math.sin(w) * 19;
           P(x, y, Math.atan2(Math.cos(w) * 19, -Math.sin(w) * r1), w * 11, {
-            coat: CLOTH[(i * 2 + 1) % 6],
+            coat: itemAt(CLOTH, (i * 2 + 1) % 6),
             h: 0.6,
-            scarf: i % 3 === 1 ? [0.62, 0.5, 0.26] : undefined,
+            ...(i % 3 === 1 && { scarf: [0.62, 0.5, 0.26] }),
             wind: 1,
           });
         }
@@ -1572,7 +1574,7 @@ export class Town {
         { coat: [0.27, 0.26, 0.25], hood: [0.64, 0.63, 0.61], sit: true, h: 0.95, gear: "cane" },
         0.8,
       );
-      P(700, 474, -0.4, 0, { coat: CLOTH[2], sit: true }, 0.8);
+      P(700, 474, -0.4, 0, { coat: itemAt(CLOTH, 2), sit: true }, 0.8);
     }
     if (this.flags.includes("spare") && has("m5"))
       P(372, 742, look(372, 742, 2.2), 0, {
@@ -1594,7 +1596,7 @@ export class Town {
           408,
           -1.4 + Math.sin(i * 3) * 0.6,
           0,
-          { coat: CLOTH[(i * 5) % 6], sit: true, h: i % 3 === 2 ? 0.62 : 0.95 },
+          { coat: itemAt(CLOTH, (i * 5) % 6), sit: true, h: i % 3 === 2 ? 0.62 : 0.95 },
           0.3,
         );
     if (n)
@@ -1605,9 +1607,9 @@ export class Town {
         });
   }
   /** 通りの看板と床の文字 */
-  signs(r: Renderer, uv: Record<string, number[]>) {
+  signs(r: Renderer, uv: AtlasUV) {
     const g = (
-        k: string,
+        k: keyof AtlasUV,
         x: number,
         y: number,
         z: number,
@@ -1617,7 +1619,7 @@ export class Town {
         e = 0,
         worn = 0,
       ) => {
-        if (uv[k]) r.glyph(true, x, y, z, w, h, uv[k], ...c, e, 0, worn);
+        r.glyph(true, x, y, z, w, h, uv[k], ...c, e, 0, worn);
       },
       P: C = [0.8, 0.79, 0.75],
       on = this.stage;
@@ -1691,7 +1693,7 @@ export class Town {
       [322, 938, 386],
       [126, 424, 796],
       [652, 848, 491],
-    ]) {
+    ] as const) {
       cliff(x0, x1, y, -14, x1 - x0 > 400 ? 330 : 110, y > 480 && y < 500 ? 260 : 1900);
       for (let i = 0; i < (x1 - x0) / 60; i++) {
         const x = x0 + q() * (x1 - x0),

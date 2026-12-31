@@ -44,11 +44,7 @@ export class Input {
   private dev: Gamepad | null = null;
   rumble(k: number, ms: number) {
     if (!this.pad || !this.vibe) return;
-    const v = (
-      this.dev as unknown as {
-        vibrationActuator?: { playEffect(t: string, o: object): Promise<unknown> };
-      } | null
-    )?.vibrationActuator;
+    const v = this.dev?.vibrationActuator;
     try {
       v?.playEffect("dual-rumble", {
         duration: ms,
@@ -80,7 +76,7 @@ export class Input {
       }
       return;
     }
-    const dz = (x: number, y: number) => {
+    const dz = (x = 0, y = 0): [number, number] => {
         const l = Math.hypot(x, y);
         if (l < 0.2) return [0, 0];
         const k = Math.min(1, (l - 0.2) / 0.75) / l;
@@ -101,10 +97,10 @@ export class Input {
     }
     if (hit(9)) (this.active ? this.onPause : this.onBack)();
     this.gb = {
-      r: this.active && b[7],
-      l: this.active && b[6],
-      b: this.active && (b[5] || b[4]),
-      dash: this.active && (b[0] || b[10]),
+      r: this.active && Boolean(b[7]),
+      l: this.active && Boolean(b[6]),
+      b: this.active && Boolean(b[5] || b[4]),
+      dash: this.active && Boolean(b[0] || b[10]),
     };
     if (this.active) {
       if (hit(7)) this.buf.r = 0.15;

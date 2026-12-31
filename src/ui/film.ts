@@ -1,4 +1,5 @@
-import { caption } from "./captions";
+import type { AtlasUV } from "../world/shaftmap";
+import { caption, playCues } from "./captions";
 // 冒頭の映像。すべてゲーム内の描画で作り、いつでも飛ばせる
 import { tr } from "../i18n/i18n";
 import type { Renderer } from "../render/gl";
@@ -39,7 +40,7 @@ export class Film {
     private snd: Sound,
     private sp: Spec,
   ) {}
-  render(r: Renderer, w: World, uv: Record<string, number[]>, T: number, dt: number): boolean {
+  render(r: Renderer, w: World, uv: AtlasUV, T: number, dt: number): boolean {
     const t = (this.t += dt),
       cues: [number, () => void][] = [
         [0.2, () => this.snd.ambience("wind")],
@@ -54,7 +55,7 @@ export class Film {
         [33.8, () => this.snd.play("clamp", 0.8)],
         [34.8, () => this.snd.play("step", 3)],
       ];
-    while (this.cue < cues.length && t > cues[this.cue][0]) cues[this.cue++][1]();
+    this.cue = playCues(cues, this.cue, t);
     const tx = TEXT.find((q) => t > q[0] && t < q[1]),
       s = tx ? tr(tx[2]) : "";
     if (s !== this.text) {

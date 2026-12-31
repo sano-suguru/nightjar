@@ -1,48 +1,8 @@
+import { itemAt } from "../core/collections";
 // 効果音と曲。CC0の録音から作った snd/*.mp3 を鳴らし、読めないときだけ合成音で代える
-type Snd =
-  | "rifle"
-  | "mg"
-  | "sg"
-  | "bz"
-  | "laser"
-  | "ray"
-  | "ms"
-  | "blade"
-  | "pile"
-  | "boom"
-  | "big"
-  | "hit"
-  | "hurt"
-  | "dash"
-  | "step"
-  | "stun"
-  | "alert"
-  | "ui"
-  | "ok"
-  | "radio"
-  | "repair"
-  | "empty"
-  | "snipe"
-  | "crush"
-  | "line"
-  | "charge"
-  | "slab"
-  | "clash"
-  | "quake"
-  | "measure"
-  | "cutwire"
-  | "dmr"
-  | "bladehit"
-  | "fell"
-  | "chip"
-  | "clamp"
-  | "hydro"
-  | "wrench"
-  | "weld"
-  | "gate"
-  | "foot";
+type Snd = keyof typeof VAR;
 export type Tune = "" | "title" | "town" | "field" | "battle" | "boss";
-const VAR: Record<string, number> = {
+const VAR = {
   alert: 1,
   big: 2,
   blade: 3,
@@ -86,7 +46,7 @@ const VAR: Record<string, number> = {
   wrench: 1,
 };
 // 一つずつの大きさ。録音は最大音量をそろえてあるので、ここで役割の順に並べる
-const VOL: Record<string, number> = {
+const VOL: Record<Snd, number> = {
   rifle: 0.42,
   mg: 0.3,
   sg: 0.62,
@@ -226,11 +186,12 @@ export class Sound {
   /** 先に短い音、次に環境音、曲は使う直前に読む */
   private async fetchAll() {
     if (this.want) this.music(this.want);
-    const names = Object.keys(VAR).flatMap((k) => Array.from({ length: VAR[k] }, (_, i) => k + i));
-    let i = 0;
+    const names = Object.entries(VAR).flatMap(([k, length]) =>
+      Array.from({ length }, (_, i) => k + i),
+    );
+    const queue = names.values();
     const run = async () => {
-      while (i < names.length) {
-        const n = names[i++];
+      for (const n of queue) {
         try {
           this.trim(n, await this.get(n));
         } catch {
@@ -243,7 +204,7 @@ export class Sound {
       ["l_wind", "wind"],
       ["l_town", "town"],
       ["l_thrust", "thr"],
-    ])
+    ] as const)
       try {
         const b = await this.get(n),
           c = this.ctx!,
@@ -272,15 +233,18 @@ export class Sound {
   private trim(n: string, b: AudioBuffer) {
     const d = b.getChannelData(0);
     let i = 0;
-    while (i < d.length && Math.abs(d[i]) < 0.012) i++;
+    for (const sample of d) {
+      if (Math.abs(sample) >= 0.012) break;
+      i++;
+    }
     this.off[n] = Math.max(0, i / b.sampleRate - 0.002);
   }
   /** 場所の音。wind:外 town:地下 */
   ambience(k: string) {
     this.ambWant = k;
     if (!this.ctx) return;
-    for (const n in this.amb)
-      this.amb[n].gain.setTargetAtTime(
+    for (const [n, node] of Object.entries(this.amb))
+      node.gain.setTargetAtTime(
         n === k ? (n === "wind" ? 0.16 : 0.14) : 0,
         this.ctx.currentTime,
         0.8,
@@ -300,7 +264,7 @@ export class Sound {
       delete this.srcs[old];
       g.gain.cancelScheduledValues(c.currentTime);
       g.gain.setTargetAtTime(0, c.currentTime, fade / 3);
-      s.stop(c.currentTime + fade * 2.4);
+      s?.stop(c.currentTime + fade * 2.4);
     }
     if (!t) return;
     this.get("m_" + t)
@@ -554,7 +518,7 @@ export class Sound {
         b = this.beat++,
         L = this.level,
         st = L > 1 ? 0.2 : 0.24,
-        root = [41.2, 41.2, 49, 36.7][(b >> 5) & 3];
+        root = itemAt([41.2, 41.2, 49, 36.7], (b >> 5) & 3);
       if (b % 16 === 0)
         for (const k of [1, 1.5, 2.005])
           this.o(
@@ -573,7 +537,7 @@ export class Sound {
           this.o(t, 0.16, root * 2, root * 2, 0.1, "square", this.lp(t, 520, 0.2));
         if (L > 1 && b % 4 === 2) this.n(t, 0.06, 7000, 5000, 0.035, "highpass");
       } else if (b % 32 === 12) {
-        const f = [329.6, 293.7, 246.9, 392][(b >> 5) & 3];
+        const f = itemAt([329.6, 293.7, 246.9, 392], (b >> 5) & 3);
         this.o(t, 3.4, f, f, 0.035, "triangle", this.mus, 0.1);
         this.o(t + 0.7, 3, f * 0.75, f * 0.75, 0.025, "triangle", this.mus, 0.1);
       }
