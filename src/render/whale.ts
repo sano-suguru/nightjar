@@ -1,3 +1,4 @@
+import { itemAt } from "../core/collections";
 // ハクゲイ。奈落を泳ぐ、街より長い設備。役割の違う区画の連なりが、離れて見ると鯨になる
 import type { Renderer, Batch } from "./gl";
 const cl = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v),
@@ -22,8 +23,8 @@ function skin(
         b = at(Math.max(0, (i - e) / nu), j / nv),
         c = at(i / nu, Math.min(1, (j + e) / nv)),
         d = at(i / nu, Math.max(0, (j - e) / nv)),
-        x = [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
-        y = [c[0] - d[0], c[1] - d[1], c[2] - d[2]];
+        x: V3 = [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+        y: V3 = [c[0] - d[0], c[1] - d[1], c[2] - d[2]];
       let n: V3 = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
       const l = Math.hypot(...n) || 1,
         k = flip ? -1 : 1;
@@ -43,7 +44,8 @@ function skin(
     for (let j = 0; j < nv; j++) {
       const a = i * (nv + 1) + j,
         b = a + nv + 1;
-      for (const k of [a, b, a + 1, a + 1, b, b + 1]) o.push(...pt[k], ...nm[k], ...tx[k], part);
+      for (const k of [a, b, a + 1, a + 1, b, b + 1])
+        o.push(...itemAt(pt, k), ...itemAt(nm, k), ...itemAt(tx, k), part);
     }
   return o;
 }
@@ -74,7 +76,7 @@ const paddle = (
     part,
     q > 0,
   );
-export const MESH: Record<string, () => Float32Array> = {
+export const MESH = {
   // 夜鷹。細く反った翼と、長い尾
   bird: () =>
     new Float32Array([
@@ -139,9 +141,10 @@ const LS = [340, 330, 330, 330, 330, 330, 330, 320, 320, 310, 290, 280, 260, 240
 export const HALF = LS.reduce((a, b) => a + b, 0) / 2;
 /** 背の歩ける幅の半分 */ export const SIDE = 205;
 /** 区画の中心の、胴に沿った位置 */
-const MID = LS.map((L, i) => HALF - LS.slice(0, i).reduce((a, b) => a + b, 0) - L / 2);
+const centers = LS.map((L, i) => HALF - LS.slice(0, i).reduce((a, b) => a + b, 0) - L / 2);
+const center = (index: number) => itemAt(centers, index);
 /** 肋骨の区画で、床が抜けている範囲 [始, 終, 内, 外] */
-export const BAY: [number, number, number, number] = [MID[6] - 118, MID[6] + 118, 64, 196];
+export const BAY: [number, number, number, number] = [center(6) - 118, center(6) + 118, 64, 196];
 class Seg {
   c: number;
   s: number;
@@ -391,30 +394,30 @@ const stack = (o: Seg, f: number, q: number, t: number, z = 0, h = 92) => {
 };
 /** 背の上の物。戦うときは当たり判定になる [胴に沿った位置, 横, 長さ, 幅, 高さ, 種類] */
 export const TOP: [number, number, number, number, number, "stack" | "vat" | "duct"][] = [
-  [MID[3] + 112, -160, 46, 46, 92, "stack"],
-  [MID[3] - 112, 160, 46, 46, 92, "stack"],
-  [MID[4] - 96, -128, 60, 40, 28, "duct"],
-  [MID[4] + 104, -96, 40, 74, 28, "duct"],
-  [MID[5] + 110, 160, 46, 46, 92, "stack"],
-  [MID[5] - 110, -160, 46, 46, 92, "stack"],
-  [MID[7] + 104, 118, 40, 74, 28, "duct"],
-  [MID[7] - 104, 126, 42, 58, 34, "vat"],
-  [MID[7] - 104, 60, 42, 58, 34, "vat"],
-  [MID[8] + 106, -160, 46, 46, 92, "stack"],
-  [MID[8] - 106, 158, 46, 46, 92, "stack"],
-  [MID[9] - 70, -126, 42, 58, 34, "vat"],
-  [MID[9] - 70, -62, 42, 58, 34, "vat"],
-  [MID[9] - 18, -126, 42, 58, 34, "vat"],
-  [MID[9] - 96, 128, 42, 58, 34, "vat"],
+  [center(3) + 112, -160, 46, 46, 92, "stack"],
+  [center(3) - 112, 160, 46, 46, 92, "stack"],
+  [center(4) - 96, -128, 60, 40, 28, "duct"],
+  [center(4) + 104, -96, 40, 74, 28, "duct"],
+  [center(5) + 110, 160, 46, 46, 92, "stack"],
+  [center(5) - 110, -160, 46, 46, 92, "stack"],
+  [center(7) + 104, 118, 40, 74, 28, "duct"],
+  [center(7) - 104, 126, 42, 58, 34, "vat"],
+  [center(7) - 104, 60, 42, 58, 34, "vat"],
+  [center(8) + 106, -160, 46, 46, 92, "stack"],
+  [center(8) - 106, 158, 46, 46, 92, "stack"],
+  [center(9) - 70, -126, 42, 58, 34, "vat"],
+  [center(9) - 70, -62, 42, 58, 34, "vat"],
+  [center(9) - 18, -126, 42, 58, 34, "vat"],
+  [center(9) - 96, 128, 42, 58, 34, "vat"],
 ];
 /** 砲と炉の置き場所 [位置, 横, 炉か] */
 export const POST: [number, number, boolean][] = [
-  [MID[3], 0, true],
-  [MID[4], 62, false],
-  [MID[5], 0, true],
-  [MID[7], -72, false],
-  [MID[8], 0, true],
-  [MID[9] + 60, 78, false],
+  [center(3), 0, true],
+  [center(4), 62, false],
+  [center(5), 0, true],
+  [center(7), -72, false],
+  [center(8), 0, true],
+  [center(9) + 60, 78, false],
 ];
 /** cx,cy: 胴の中心 a: 向き z(f): 背の高さ out: 尾から数えて消えた割合 deck: 背で戦うとき roll: 傾き */
 export function body(
@@ -434,8 +437,9 @@ export function body(
     y = cy + Math.sin(a) * HALF,
     q = a;
   for (let i = 0; i < N; i++) {
-    const L = LS[i],
-      w = WS[i];
+    const L = itemAt(LS, i),
+      w = itemAt(WS, i),
+      mid = center(i);
     q =
       a +
       (deck
@@ -445,7 +449,7 @@ export function body(
         : Math.sin(i * 0.55 - t * 0.5) * 0.032 * i);
     const mx = x - (Math.cos(q) * L) / 2,
       my = y - (Math.sin(q) * L) / 2,
-      Z = z(MID[i]);
+      Z = z(mid);
     x -= Math.cos(q) * L;
     y -= Math.sin(q) * L;
     if (!r.vis(mx, my, 640, Z)) continue;
@@ -457,7 +461,7 @@ export function body(
     o.k =
       cl(((N - i) / N - out) * N, 0, 1) * (out >= 1 ? 0 : 1) * (0.9 + 0.1 * Math.sin(t * 2 - i));
     hull(o, d, k, rib);
-    if (i < N - 1) joint(o, Math.min(w, WS[i + 1]), d);
+    if (i < N - 1) joint(o, Math.min(w, itemAt(WS, i + 1)), d);
     if (i === 0) {
       drum(o, L / 2 + 74, 132, w * 0.86, -150, t);
       for (const s of [-1, 1]) {
@@ -502,15 +506,15 @@ export function body(
     if (i === 7) for (const s of [-1, 1]) crane(o, s * (w * 0.5 - 24), t);
     if (!deck) {
       for (const [f, qq, , , , T] of TOP)
-        if (Math.abs(f - MID[i]) < L / 2) {
-          if (T === "stack") stack(o, f - MID[i], qq, t);
-          else if (T === "vat") vat(o, f - MID[i], qq);
-          else o.b(f - MID[i], qq, 0, 60, 44, 28, G(0.5), 5);
+        if (Math.abs(f - mid) < L / 2) {
+          if (T === "stack") stack(o, f - mid, qq, t);
+          else if (T === "vat") vat(o, f - mid, qq);
+          else o.b(f - mid, qq, 0, 60, 44, 28, G(0.5), 5);
         }
       for (const [f, qq, gl] of POST)
-        if (Math.abs(f - MID[i]) < L / 2) {
-          if (gl) grate(o, f - MID[i], qq, 1, t);
-          else cannon(o, f - MID[i], qq, Math.sin(t * 0.3 + i) * 0.5, 1.15);
+        if (Math.abs(f - mid) < L / 2) {
+          if (gl) grate(o, f - mid, qq, 1, t);
+          else cannon(o, f - mid, qq, Math.sin(t * 0.3 + i) * 0.5, 1.15);
         }
     }
     if (i === 13) plates(o, t);
@@ -746,11 +750,13 @@ export function fluke(
   r.axle(1, x, y, Math.sin(a), -Math.cos(a), z, pitch);
   const c = Math.cos(a),
     s = Math.sin(a);
-  [
-    [-60, 200, 150],
-    [130, 176, 130],
-    [300, 160, 112],
-  ].forEach(([f, L, w], i) => {
+  (
+    [
+      [-60, 200, 150],
+      [130, 176, 130],
+      [300, 160, 112],
+    ] as const
+  ).forEach(([f, L, w], i) => {
     const o = new Seg(r, r.fort2, x + c * f, y + s * f, a + Math.PI, z + 30, w, L, 11 + i, hurt);
     o.k = dark ? 0 : 1;
     o.b(0, 0, -76, L - 16, w, 50, G(0.52), 1);

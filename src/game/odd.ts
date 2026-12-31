@@ -1,6 +1,7 @@
+import { itemAt } from "../core/collections";
 // 遊び方の違う任務。潜入・熱が尽きる探索・撤退戦・戦わずに歩く
 import { tr, lang } from "../i18n/i18n";
-import type { Game, Unit, Kind } from "./game";
+import type { Game, Unit, FoeKind } from "./game";
 import type { Renderer } from "../render/gl";
 import { person } from "../render/models";
 import { fan, loop, squads } from "./roles";
@@ -38,51 +39,47 @@ const COAT: [number, number, number][] = [
 ];
 /** 見える範囲 */ const SEE = { walker: 250, turret: 300 } as Record<string, number>,
   HALF = 0.5;
-const NOTES: Record<string, { x: number; y: number; r: number; l: [string, string][] }[]> = {
-  s5: [
-    {
-      x: 1200,
-      y: 2020,
-      r: 170,
-      l: [[T, "灯、ぜんぶ点いてる。……でも、足跡がない。私たちのしか。"]],
-    },
-    {
-      x: 900,
-      y: 1640,
-      r: 180,
-      l: [
-        ["シルベの放送", "本日の配給は、通常どおりです。"],
-        [T, "食堂だ。椀が並べてある。雪が、よそってあるみたいに積もって。"],
-      ],
-    },
-    {
-      x: 1500,
-      y: 1330,
-      r: 180,
-      l: [
-        [T, "学校。黒板の日付、八年前の冬で止まってる。"],
-        [T, "……外套が三十。迎えを待つ順に、掛けたまま。"],
-      ],
-    },
-    {
-      x: 900,
-      y: 960,
-      r: 180,
-      l: [
-        [T, "壁に紙がある。最後の一枚。「死者を届け出れば、よその熱が減る。うちは、なしでいい」"],
-      ],
-    },
-    {
-      x: 1200,
-      y: 700,
-      r: 190,
-      l: [
-        [T, "毎晩、異常なしって。死者なしって。だから、だれも来なかった。"],
-        [T, "ミミズクは、一つを消して六つを残した、って言った。……五つだったんだ。ずっと。"],
-      ],
-    },
-  ],
-};
+const NOTES: { x: number; y: number; r: number; l: [string, string][] }[] = [
+  {
+    x: 1200,
+    y: 2020,
+    r: 170,
+    l: [[T, "灯、ぜんぶ点いてる。……でも、足跡がない。私たちのしか。"]],
+  },
+  {
+    x: 900,
+    y: 1640,
+    r: 180,
+    l: [
+      ["シルベの放送", "本日の配給は、通常どおりです。"],
+      [T, "食堂だ。椀が並べてある。雪が、よそってあるみたいに積もって。"],
+    ],
+  },
+  {
+    x: 1500,
+    y: 1330,
+    r: 180,
+    l: [
+      [T, "学校。黒板の日付、八年前の冬で止まってる。"],
+      [T, "……外套が三十。迎えを待つ順に、掛けたまま。"],
+    ],
+  },
+  {
+    x: 900,
+    y: 960,
+    r: 180,
+    l: [[T, "壁に紙がある。最後の一枚。「死者を届け出れば、よその熱が減る。うちは、なしでいい」"]],
+  },
+  {
+    x: 1200,
+    y: 700,
+    r: 190,
+    l: [
+      [T, "毎晩、異常なしって。死者なしって。だから、だれも来なかった。"],
+      [T, "ミミズクは、一つを消して六つを残した、って言った。……五つだったんだ。ずっと。"],
+    ],
+  },
+];
 const NAMES: [string, string][] = [
   ["下の階の女", "名簿では、去年の冬に死にました。熱が、一人ぶん増えたそうです。"],
   ["下の階の男", "死んだことにすると、上の子に毛布が出る。それだけの話だよ。"],
@@ -103,7 +100,8 @@ export class Odd {
   shots = 0;
   crowd: Soul[] = [];
   path: P[] = [];
-  len: number[] = [];
+  private len: number[] = [];
+  private pathLength = 0;
   s = 0;
   total = 0;
   lost = 0;
@@ -114,7 +112,7 @@ export class Odd {
   rest = 0;
   private route = new Map<Unit, { p: P[]; i: number; w: number }>();
   frozen = new Set<Unit>();
-  private notes = [] as { x: number; y: number; r: number; l: [string, string][] }[];
+  private notes: typeof NOTES = [];
   private last = 0;
   private lit0: P[] = [];
   constructor(
@@ -204,11 +202,15 @@ export class Odd {
           [900, 900],
         ],
       ];
-    const go = (k: Kind, l: number, i: number, back = false) => {
-      const p = back ? [...L[l]].reverse() : L[l],
-        u = g.spawn(k, p[i][0], p[i][1], { awake: false });
-      this.route.set(u, { p, i: (i + 1) % p.length, w: 0 });
-      u.aim = atan2(p[(i + 1) % 4][1] - p[i][1], p[(i + 1) % 4][0] - p[i][0]);
+    const go = (k: FoeKind, l: number, i: number, back = false) => {
+      const route = itemAt(L, l);
+      const p = back ? [...route].reverse() : route;
+      const [x, y] = itemAt(p, i);
+      const next = (i + 1) % p.length;
+      const [nx, ny] = itemAt(p, next);
+      const u = g.spawn(k, x, y, { awake: false });
+      this.route.set(u, { p, i: next, w: 0 });
+      u.aim = atan2(ny - y, nx - x);
     };
     go("walker", 0, 1);
     go("walker", 1, 1);
@@ -224,7 +226,7 @@ export class Odd {
       [1860, 1640],
       [600, 620],
       [1800, 640],
-    ]) {
+    ] as const) {
       const [a, b] = w.near(x, y, 40, g.R);
       g.spots.push({ x: a, y: b, done: false, p: 0 });
     }
@@ -260,7 +262,7 @@ export class Odd {
       else u.aim += dt * 0.4 * u.sd;
       return;
     }
-    const [x, y] = r.p[r.i],
+    const [x, y] = itemAt(r.p, r.i),
       d = hypot(x - u.x, y - u.y),
       a = atan2(y - u.y, x - u.x);
     if (r.w > 0) {
@@ -269,8 +271,7 @@ export class Odd {
       u.vy *= 0.8;
       u.aim = u.leg + sin((1.9 - r.w) * 3.3) * 0.9;
       if (r.w <= 0) {
-        const n = r.p[r.i];
-        u.leg = atan2(n[1] - u.y, n[0] - u.x);
+        u.leg = a;
       }
       return;
     }
@@ -386,17 +387,21 @@ export class Odd {
           u.st = 0;
           u.look = 0;
           if (!this.route.has(u) && u.kind !== "turret") {
-            const c = [
-                [900, 1500],
-                [1500, 1500],
-                [1500, 900],
-                [900, 900],
-              ] as P[],
-              i = c.reduce(
-                (b, q, k) =>
-                  hypot(q[0] - u.x, q[1] - u.y) < hypot(c[b][0] - u.x, c[b][1] - u.y) ? k : b,
-                0,
-              );
+            const c: P[] = [
+              [900, 1500],
+              [1500, 1500],
+              [1500, 900],
+              [900, 900],
+            ];
+            let best = Infinity,
+              i = 0;
+            for (const [index, [x, y]] of c.entries()) {
+              const distance = hypot(x - u.x, y - u.y);
+              if (distance < best) {
+                best = distance;
+                i = index;
+              }
+            }
             this.route.set(u, { p: c, i, w: 0 });
           }
         }
@@ -429,7 +434,7 @@ export class Odd {
     this.shots = fired;
     if (this.hot <= 0)
       this.collect(dt, 1.8, (k) => {
-        const [w, x] = NAMES[k];
+        const [w, x] = itemAt(NAMES, k);
         g.cut();
         g.say(w, x);
         if (k === 3) {
@@ -508,7 +513,7 @@ export class Odd {
       ["walker", 840, 640],
       ["sniper", 1500, 440],
       ["shield", 1600, 600],
-    ] as [Kind, number, number][]) {
+    ] as const) {
       const u = g.at(k, x, y, 40, { awake: false });
       if (k === "sniper") u.guard = 1;
       this.frozen.add(u);
@@ -584,7 +589,7 @@ export class Odd {
       }
     this.collect(dt, 1.6, (k) => {
       g.cut();
-      g.say(...SEEDS[k]);
+      g.say(...itemAt(SEEDS, k));
       if (k === 1) g.wave(["drone"], 0, true);
       if (k === 3) g.exit = { x: 1200, y: 2270 };
     });
@@ -622,11 +627,13 @@ export class Odd {
           [1200, 2300],
         ];
     this.len = [0];
-    for (let i = 1; i < this.path.length; i++)
-      this.len.push(
-        this.len[i - 1] +
-          hypot(this.path[i][0] - this.path[i - 1][0], this.path[i][1] - this.path[i - 1][1]),
-      );
+    this.pathLength = 0;
+    for (let i = 1; i < this.path.length; i++) {
+      const [x, y] = itemAt(this.path, i),
+        [px, py] = itemAt(this.path, i - 1);
+      this.pathLength += hypot(x - px, y - py);
+      this.len.push(this.pathLength);
+    }
     this.total = big ? 40 : 24;
     this.s = big ? 360 : 260;
     for (let i = 0; i < this.total; i++)
@@ -672,8 +679,8 @@ export class Odd {
   private dist(x: number, y: number) {
     let b = 1e9;
     for (let i = 1; i < this.path.length; i++) {
-      const [a, c] = this.path[i - 1],
-        [e, f] = this.path[i],
+      const [a, c] = itemAt(this.path, i - 1),
+        [e, f] = itemAt(this.path, i),
         l = hypot(e - a, f - c) || 1,
         k = cl(((x - a) * (e - a) + (y - c) * (f - c)) / l / l);
       b = min(b, hypot(a + (e - a) * k - x, c + (f - c) * k - y));
@@ -681,12 +688,13 @@ export class Odd {
     return b;
   }
   along(s: number): P {
-    s = cl(s, 0, this.len[this.len.length - 1]);
+    s = cl(s, 0, this.pathLength);
     let i = 1;
-    while (i < this.len.length - 1 && this.len[i] < s) i++;
-    const k = (s - this.len[i - 1]) / (this.len[i] - this.len[i - 1]),
-      [a, b] = this.path[i - 1],
-      [c, d] = this.path[i];
+    while (i < this.len.length - 1 && itemAt(this.len, i) < s) i++;
+    const start = itemAt(this.len, i - 1),
+      k = (s - start) / (itemAt(this.len, i) - start),
+      [a, b] = itemAt(this.path, i - 1),
+      [c, d] = itemAt(this.path, i);
     return [a + (c - a) * k, b + (d - b) * k];
   }
   private place(dt: number) {
@@ -725,7 +733,7 @@ export class Odd {
       p = g.p,
       c = g.core!,
       big = g.m.id === "f3",
-      L = this.len[this.len.length - 1],
+      L = this.pathLength,
       [hx, hy] = this.along(this.s),
       F = g.foes(),
       end = this.s >= L - 6;
@@ -766,7 +774,7 @@ export class Odd {
       : `歩く人を守る 残り${this.left}人` + (far ? "(待っている)" : "");
     // 進んだ割合ごとに、後ろと脇から追手が来る
     const k = this.s / L,
-      W: [number, Kind[], number][] = big
+      W: [number, FoeKind[], number][] = big
         ? [
             [0.1, ["walker", "walker", "drone"], 0],
             [0.2, ["shield", "walker", "walker", "drone"], 1],
@@ -786,8 +794,9 @@ export class Odd {
             [0.68, ["plow"], 0],
             [0.82, ["walker", "walker", "shield", "drone", "drone"], 1],
           ];
-    while (this.cue < W.length && k > W[this.cue][0]) {
-      const [, l, side] = W[this.cue++];
+    for (let wave = W[this.cue]; wave && k > wave[0]; wave = W[this.cue]) {
+      const [, l, side] = wave;
+      this.cue++;
       let at = this.along(this.s - this.total * 9 - 330);
       if (side) {
         const [x, y] = this.along(this.s + 60),
@@ -795,7 +804,7 @@ export class Odd {
         at = [cl(x + cos(a) * 420, 60, 2340), cl(y + sin(a) * 420, 60, 2340)];
       }
       squads(l).forEach((q, i) => {
-        for (const k of q as Kind[]) {
+        for (const k of q) {
           const u = g.at(k, at[0], at[1], 70, {
             awake: true,
             obj: k !== "drone" && (k === "plow" || i % 2 === 0),
@@ -858,7 +867,7 @@ export class Odd {
   // ---- 戦わずに歩く
   private quiet() {
     const g = this.g;
-    this.notes = [...NOTES.s5];
+    this.notes = [...NOTES];
     g.autoFire = false;
     g.w.tanks = [];
     g.w.vents = [];
@@ -891,15 +900,19 @@ export class Odd {
     }
     if (!this.cut && !g.radio.length && (this.tape -= dt) <= 0) {
       this.tape = 21;
-      g.say("シルベの放送", ["第五塔シルベ、定時連絡。", "異常なし。死者なし。"][this.last++ % 2]);
+      g.say(
+        "シルベの放送",
+        this.last++ % 2 === 0 ? "第五塔シルベ、定時連絡。" : "異常なし。死者なし。",
+      );
       g.snd.play("radio", 0.6);
     }
+    const tower = itemAt(g.spots, 0);
     this.collect(dt, this.read ? 3.4 : 2.2, () => {
       g.cut();
       if (!this.read) {
         this.read = true;
-        g.spots[0].done = false;
-        g.spots[0].p = 0;
+        tower.done = false;
+        tower.p = 0;
         g.mid(0);
         g.mid(1);
         g.mid(2);
@@ -913,8 +926,7 @@ export class Odd {
         g.mid(3);
       }
     });
-    if (this.read && !this.cut && hypot(g.spots[0].x - p.x, g.spots[0].y - p.y) > 60)
-      g.spots[0].p = 0;
+    if (this.read && !this.cut && hypot(tower.x - p.x, tower.y - p.y) > 60) tower.p = 0;
     if (g.exit && hypot(g.exit.x - p.x, g.exit.y - p.y) < 80) {
       g.end(true, this.cut ? "第五塔の声は、止まった" : "第五塔の声は、今夜も流れている");
       if (g.result) g.result.flag = this.cut ? "mute" : "voice";
@@ -946,7 +958,7 @@ export class Odd {
       for (const s of g.spots)
         if (!s.done && r.vis(s.x, s.y, 40))
           person(r, s.x, s.y + 2, 0, 1.57, 0, {
-            coat: COAT[(s.x | 0) % 6],
+            coat: itemAt(COAT, (s.x | 0) % 6),
             hood: [0.3, 0.3, 0.31],
             h: 1.35,
             sit: true,
@@ -978,7 +990,7 @@ export class Odd {
             [-9, 3, 0, 0.3],
             [9, 2, 0, -0.2],
             [0, -3, 11, 0.9],
-          ] as number[][]) {
+          ] as const) {
             r.addBox(s.x + a, s.y + b, z, 19, 13, 11, q, 0.16, 0.62, 0.52, 0.36, 3);
             r.addBox(s.x + a, s.y + b, z + 4, 19.6, 13.6, 2, q, 0.1, 0.36, 0.27, 0.17, 3);
           }
@@ -991,7 +1003,7 @@ export class Odd {
           [x, y] = this.along(s),
           [u, v] = this.along(s + 10),
           a = atan2(v - y, u - x);
-        if (s > this.len[this.len.length - 1] - 30 || !r.vis(x, y, 30)) continue;
+        if (s > this.pathLength - 30 || !r.vis(x, y, 30)) continue;
         for (const e of [-1, 1]) {
           r.addSpr(
             4,
@@ -1024,13 +1036,13 @@ export class Odd {
       for (const f of this.crowd)
         if (f.out < 1.6 && r.vis(f.x, f.y, 20))
           person(r, f.x, f.y, 0, f.a, f.ph, {
-            coat: COAT[f.c],
-            hood: COAT[(f.c + 2) % 6],
+            coat: itemAt(COAT, f.c),
+            hood: itemAt(COAT, (f.c + 2) % 6),
             h: f.h,
             pack: f.pack,
             lamp: f.lamp,
           });
-      const [x, y] = this.path[this.path.length - 1];
+      const [x, y] = itemAt(this.path, this.path.length - 1);
       if (r.vis(x, y, 200)) {
         for (const s of [-1, 1])
           r.addBox(x + s * 74, y + 6, 0, 26, 34, 62, 0, 0.06, 0.34, 0.34, 0.35, 1);

@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 const baseURL = "http://127.0.0.1:4173";
+const executablePath = process.env["PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"];
 export default defineConfig({
   testDir: "tests",
   testMatch: "**/*.spec.ts",
@@ -13,7 +14,7 @@ export default defineConfig({
     locale: "ja-JP",
     viewport: { width: 800, height: 450 },
     launchOptions: {
-      executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
+      ...(executablePath ? { executablePath } : {}),
       args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
     },
     screenshot: "only-on-failure",

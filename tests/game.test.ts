@@ -1,20 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { MISSIONS, RANGE, START, type Mission, type Loadout } from "../src/content/data";
 import { Game } from "../src/game/game";
 import { Sound } from "../src/platform/audio";
 import { DEFAULT_KEYS } from "../src/platform/keys";
 import { World, type Building } from "../src/world/world";
-
-beforeEach(() => {
-  vi.stubGlobal("document", {
-    createElement() {
-      return {
-        getContext: () => ({ fillRect() {}, scale() {}, arc() {}, beginPath() {}, fill() {} }),
-      };
-    },
-  });
-});
-afterEach(() => vi.unstubAllGlobals());
 
 function game(mission: Mission = RANGE, conditions: string[] = [], parts: Partial<Loadout> = {}) {
   return new Game(
@@ -185,6 +174,21 @@ describe("地形と経路", () => {
       second = new World(42, "city");
     expect(first.b).toEqual(second.b);
     expect(first.tanks).toEqual(second.tanks);
+  });
+  it("別の目的地を探索しても経路が混ざらず、盤面の端を越えて回り込まない", () => {
+    const w = new World(42, "lift");
+    w.nav.fill(0);
+    const a = w.field(),
+      b = w.field();
+    w.flow(-50, -50, a);
+    w.flow(w.W + 100, w.H + 100, b);
+    expect(a[0]).toBe(0);
+    expect(a[w.N - 1]).toBe(w.N - 1);
+    expect(a[a.length - 1]).toBe(w.N + w.M - 2);
+    expect(b[0]).toBe(w.N + w.M - 2);
+    expect(b[b.length - 1]).toBe(0);
+    w.flow(0, 0, b);
+    expect(b).toEqual(a);
   });
   it("建物が射線と経路を遮り、破壊後に更新される", () => {
     const w = new World(1, "lift");

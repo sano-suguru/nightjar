@@ -144,8 +144,8 @@ export function Results({
           <summary>{tr("無線を読み返す")}</summary>
           {log.map(([name, text], i) => (
             <p key={i}>
-              <b>{tr(name)}</b>
-              {tr(text)}
+              <b>{name}</b>
+              {text}
             </p>
           ))}
         </details>

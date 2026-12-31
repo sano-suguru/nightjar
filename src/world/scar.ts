@@ -1,3 +1,4 @@
+import { itemAt } from "../core/collections";
 // 傷の地図。攻撃が壁や床に残した跡を、描画と当たり判定の両方が見る
 const CS = 8;
 export class Scar {
@@ -28,7 +29,7 @@ export class Scar {
         const d = Math.hypot((i + 0.5) * CS - x, (j + 0.5) * CS - y);
         if (d > r + CS) continue;
         const k = (j * nx + i) * 2 + ch;
-        a[k] = Math.min(255, a[k] + amt * Math.min(1, (r + CS - d) / CS));
+        a[k] = Math.min(255, itemAt(a, k) + amt * Math.min(1, (r + CS - d) / CS));
       }
     this.lo = Math.min(this.lo, y0);
     this.hi = Math.max(this.hi, y1);
@@ -50,7 +51,11 @@ export class Scar {
     const i = Math.floor(x / CS),
       j = Math.floor(y / CS);
     return (
-      i > 0 && j > 0 && i < this.nx - 1 && j < this.ny - 1 && this.a[(j * this.nx + i) * 2] >= 128
+      i > 0 &&
+      j > 0 &&
+      i < this.nx - 1 &&
+      j < this.ny - 1 &&
+      itemAt(this.a, (j * this.nx + i) * 2) >= 128
     );
   }
   near(x: number, y: number, r: number) {
@@ -60,7 +65,7 @@ export class Scar {
       y0 = Math.max(0, Math.floor((y - r) / CS)),
       y1 = Math.min(ny - 1, Math.floor((y + r) / CS));
     for (let j = y0; j <= y1; j++)
-      for (let i = x0; i <= x1; i++) if (a[(j * nx + i) * 2] >= 128) return true;
+      for (let i = x0; i <= x1; i++) if (itemAt(a, (j * nx + i) * 2) >= 128) return true;
     return false;
   }
 }
