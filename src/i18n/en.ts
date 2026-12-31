@@ -1,6 +1,12 @@
 // 英語版の本文。日本語の原文を鍵にして引く
 import { EN2 } from "./en2";
 export const EN: Record<string, string> = {
+  "体験版の記録を引き継ぎました。": "Progress imported from the demo.",
+  "バックアップから復元しました。": "Save restored from backup.",
+  "セーブを読み込めません。新しい記録で始めます。": "No readable save found. Starting a new game.",
+  "セーブを読み込めません。": "Could not read your save.",
+  "保存できませんでした。空き容量と保存の設定を確認してください。":
+    "Could not save. Check available space and storage permissions.",
   ...EN2,
   "もう一組来る。屋根の上にもいるよ。": "Another group coming. One on the roofs, too.",
   "照らす機体を先に落とす。狙いが甘くなる":

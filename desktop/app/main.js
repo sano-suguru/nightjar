@@ -18,37 +18,16 @@ app.commandLine.appendSwitch("disable-component-update");
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 app.commandLine.appendSwitch("force_high_performance_gpu");
 const root = path.join(__dirname, "web"),
-  dir = path.join(app.getPath("userData"), "save"),
-  file = path.join(dir, "save.json"),
   view = path.join(app.getPath("userData"), "window.json");
-// 書きかけで電源が落ちても壊れないよう、別名で書いてから置き換える。一つ前も残す
-ipcMain.on("save", (_e, text) => {
+const files = require("./saves.cjs").saveFiles(app.getPath("appData"), demo);
+ipcMain.handle("save", (_event, text, backup) => files.save(text, backup));
+ipcMain.on("load", (event) => {
   try {
-    if (typeof text !== "string" || text.length > 1e6) return;
-    JSON.parse(text);
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(file + ".tmp", text);
-    if (fs.existsSync(file)) fs.copyFileSync(file, file + ".bak");
-    fs.renameSync(file + ".tmp", file);
-  } catch (e) {
-    console.error("保存できません", e.message);
+    event.returnValue = files.load();
+  } catch (error) {
+    console.error("読み込めません", error.message);
+    event.returnValue = null;
   }
-});
-ipcMain.on("load", (e) => {
-  e.returnValue = null;
-  for (const f of [
-    file,
-    file + ".bak",
-    ...(demo ? [] : [path.join(app.getPath("appData"), "NightjarDemo", "save", "save.json")]),
-  ])
-    try {
-      const t = fs.readFileSync(f, "utf8");
-      JSON.parse(t);
-      e.returnValue = t;
-      return;
-    } catch {
-      /* 次の控えへ */
-    }
 });
 // Steam の実績。steam_appid.txt と steamworks.js が入っている時だけ動く。無ければ何もしない
 let steam = null;

@@ -1,3 +1,4 @@
+import { fresh } from "../src/save/profile";
 import { test, expect, type Page } from "@playwright/test";
 
 async function pauseBackground(page: Page) {
@@ -8,13 +9,13 @@ async function pauseBackground(page: Page) {
 
 async function continueGame(page: Page) {
   await pauseBackground(page);
-  await page.addInitScript(() => {
-    if (!localStorage.getItem("kaiiki-save-1"))
-      localStorage.setItem(
-        "kaiiki-save-1",
-        JSON.stringify({ done: ["m1"], own: [], lo: {}, money: 60000 }),
-      );
-  });
+  await page.addInitScript(
+    (profile) => {
+      if (!localStorage.getItem("nightjar"))
+        localStorage.setItem("nightjar", JSON.stringify(profile));
+    },
+    { ...fresh("ja", false), done: ["m1"], money: 60000 },
+  );
   await page.goto("/");
   await page.getByRole("button", { name: "続きから" }).press("Enter");
 }

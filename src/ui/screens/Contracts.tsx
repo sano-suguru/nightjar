@@ -1,7 +1,7 @@
 import { ALIAS, COND, MISSIONS, OP, spec, type Mission } from "../../content/data";
 import { contract, pendingChoice, unlocked } from "../../game/missions/progress";
 import { tr } from "../../i18n/i18n";
-import type { Save } from "../../save/types";
+import type { Save } from "../../save/profile";
 import { Sheet, credits } from "./Sheet";
 
 const paper: Record<string, string> = {

@@ -20,7 +20,8 @@
     "knip": "knip --treat-config-hints-as-errors"
   },
   "dependencies": {
-    "preact": "11.3.0"
+    "preact": "11.3.0",
+    "valibot": "1.6.0"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",

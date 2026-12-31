@@ -126,6 +126,7 @@ button.red:hover {
 #say,
 #quick,
 #film,
+#saveNotice,
 #toast,
 #place,
 #pause {
@@ -286,6 +287,7 @@ button.red:hover {
   font-size: 12px;
   color: var(--dim);
 }
+#saveNotice,
 #toast {
   position: fixed;
   left: 50%;
@@ -298,6 +300,7 @@ button.red:hover {
   z-index: 9;
   animation: fi 0.4s ease both;
 }
+#saveNotice[hidden],
 #toast[hidden] {
   display: none;
 }
