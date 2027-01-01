@@ -1,6 +1,7 @@
 import { h, render as mount } from "preact";
 
 import { tr } from "../i18n/i18n";
+import { MIN_QUALITY } from "../render/adaptive-quality";
 import { renderBattle, trackPlayer } from "../render/battle";
 import { Display } from "../render/display";
 import { element } from "../ui/elements";
@@ -32,6 +33,8 @@ const MOOD: Record<string, [number, number, number, number]> = {
 export function start(app: Session) {
   const { inp, hud, view, snd } = app;
   let prev = 0,
+    skippedMs = 0,
+    pendingDt = 0,
     time = 0,
     lostT = 0;
   function insets() {
@@ -71,14 +74,25 @@ export function start(app: Session) {
     prev = now;
     if (app.drawing !== "ready" || R.gl.isContextLost()) return;
 
+    if (app.paused && !app.needsFrame) {
+      snd.tick();
+      return;
+    }
     if (!app.paused) time += raw;
-    if (!R.readyForFrame(app.screen === "title") || (app.paused && !app.needsFrame)) {
+    const current = level(display);
+    const loaded = R.scar === current.scar;
+    const playing = app.screen === "play" && !app.paused;
+    const limit = app.screen === "title" ? 1 : playing && R.quality <= MIN_QUALITY ? 2 : 0;
+    let ready = R.frames.ready(limit, app.needsFrame || !loaded);
+    if (app.screen !== "play" || !loaded) skippedMs = pendingDt = 0;
+    if (!ready && !playing) {
       snd.tick();
       return;
     }
     app.needsFrame = false;
-    const current = level(display);
-    if (app.screen === "play" && !app.paused && R.scar === current.scar) display.adapt(intervalMs);
+    const frameMs = skippedMs + intervalMs;
+    if (playing && ready && loaded) display.adapt(frameMs);
+    skippedMs = ready ? 0 : frameMs;
     display.fit(hud, inp.touch);
     const changed = display.load(current);
     if (changed && app.screen !== "play") R.zoom = 0;
@@ -123,6 +137,8 @@ export function start(app: Session) {
           const previous = g.w;
           g.step(1 / 60, R);
           if (g.w !== previous) {
+            skippedMs = pendingDt = 0;
+            ready = R.frames.ready(limit, true);
             display.load(g.w);
             [R.camX, R.camY] = g.w.start;
           }
@@ -134,8 +150,12 @@ export function start(app: Session) {
       }
       R.dim = g.p.dead ? Math.min(0.45, (2.8 - g.ended) * 0.2) : 0;
       renderBattle(g, R, dt, signs.uv);
-      R.draw(time, dt, g.p.x, g.p.y);
-      hud.draw(g, R, inp.touch, raw);
+      pendingDt += dt;
+      if (ready) {
+        R.draw(time, pendingDt, g.p.x, g.p.y);
+        pendingDt = 0;
+        hud.draw(g, R, inp.touch, Math.min(0.1, frameMs / 1000));
+      }
       if (inp.touch) app.touch.update(g);
       if (g.result && g.ended <= 0) app.finish();
     } else if (app.scene && app.screen === "film") {

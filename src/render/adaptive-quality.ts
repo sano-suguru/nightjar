@@ -1,6 +1,6 @@
 const FRAME_BUDGET_MS = 24;
 const QUALITY_STEP = 0.15;
-const MIN_QUALITY = 0.5;
+export const MIN_QUALITY = 0.5;
 
 interface QualitySettings {
   quality: number;

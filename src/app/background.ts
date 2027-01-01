@@ -64,7 +64,7 @@ export function stageView(app: Session, d: Display, t: number, dt: number) {
   );
   R.addLight(x + 34, y + 44, 40, 150, 0.22, 0.23, 0.26);
   R.addLight(x - 95, y - 10, 14, 120, 0.5, 0.11, 0.06);
-  R.draw(t, dt, x, y, ti);
+  R.draw(t, dt, x, y);
 }
 
 export function townView(app: Session, R: Renderer, uv: AtlasUV, t: number, dt: number) {
