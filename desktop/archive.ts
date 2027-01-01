@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { createWriteStream, readdirSync } from "node:fs";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 import { ZipFile } from "yazl";
@@ -16,7 +17,7 @@ const executables = new Set([
   "libvulkan.so.1",
 ]);
 
-export async function archive(source, file, prefix = "") {
+export async function archive(source: string, file: string, prefix = "") {
   const zip = new ZipFile();
   const files = readdirSync(source, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
@@ -24,7 +25,9 @@ export async function archive(source, file, prefix = "") {
       path.relative(source, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"),
     )
     .toSorted();
-  zip.on("error", (error) => zip.outputStream.destroy(error));
+  const stream = zip.outputStream;
+  if (!(stream instanceof Readable)) throw new Error("ZIP を出力できません");
+  zip.on("error", (error: Error) => stream.destroy(error));
   for (const name of files) {
     zip.addFile(path.join(source, name), prefix + name, {
       mtime: new Date(2000, 0, 1),
@@ -34,8 +37,8 @@ export async function archive(source, file, prefix = "") {
     });
   }
   const hash = createHash("sha256");
-  zip.outputStream.on("data", (chunk) => hash.update(chunk));
+  stream.on("data", (chunk: Buffer) => hash.update(chunk));
   zip.end();
-  await pipeline(zip.outputStream, createWriteStream(file));
+  await pipeline(stream, createWriteStream(file));
   return `${hash.digest("hex")}  ${path.basename(file)}\n`;
 }
