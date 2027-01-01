@@ -21,4 +21,12 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm exec playwright install --no-shell chromium
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .benchmark-base
+          persist-credentials: false
       - run: pnpm bench:render --metal
+        env:
+          BENCHMARK_BASE: ${{ github.event_name == 'pull_request' && '.benchmark-base' || '' }}

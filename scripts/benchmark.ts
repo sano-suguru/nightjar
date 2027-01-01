@@ -13,8 +13,9 @@ declare const kaiiki: {
 declare function nextFrame(): void;
 
 const metal = process.argv.includes("--metal");
-const viewport = { width: 800, height: 500 };
-const scenes = ["m1", "n2", "k2"];
+const sizes = [{ width: 800, height: 500 }];
+if (metal) sizes.push({ width: 1920, height: 1080 });
+const scenes = { m1: "第三配管区", n2: "大竪坑", k2: "アズマ 居住塔" };
 
 async function measure(page: Page, url: string, scene: string) {
   await page.addInitScript(() => {
@@ -31,6 +32,8 @@ async function measure(page: Page, url: string, scene: string) {
     });
   });
   await page.goto(url);
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error("Missing viewport");
   return page.evaluate(
     async ({ id, requireMetal, width, height }) => {
       kaiiki.snd.mute(true);
@@ -91,51 +94,64 @@ async function measure(page: Page, url: string, scene: string) {
   );
 }
 
-const server = await createServer({
-  logLevel: "error",
-  server: { host: "127.0.0.1", port: 0, strictPort: false, hmr: false },
-});
-try {
+async function serve(root: string) {
+  const server = await createServer({
+    root,
+    logLevel: "error",
+    server: { host: "127.0.0.1", port: 0, strictPort: false, hmr: false },
+  });
   await server.listen();
-  const url = server.resolvedUrls?.local[0];
-  if (!url) throw new Error("No local benchmark server");
+  return server;
+}
+
+const base = process.env["BENCHMARK_BASE"];
+const servers = [];
+try {
+  if (base) servers.push({ label: "変更前", server: await serve(base) });
+  servers.push({ label: base ? "変更後" : "対象", server: await serve(".") });
   const browser = await chromium.launch(
     metal ? { headless: false, channel: "chromium", args: ["--use-angle=metal"] } : {},
   );
   try {
-    const report = [
-      "## WebGL 2 · " +
-        viewport.width +
-        " × " +
-        viewport.height +
-        " · Chromium " +
-        browser.version(),
-      "",
-      "固定60 Hzで戦闘を進め、8フレームずつ描画完了まで計測。初回を除く11組の1フレームあたりの時間です。",
-      "",
-      "| 場面 | 描画デバイス | 中央値 (ms) | p90 (ms) |",
-      "| --- | --- | ---: | ---: |",
-    ];
-    for (const scene of scenes) {
-      const page = await browser.newPage({
-        viewport,
-        deviceScaleFactor: 1,
-        locale: "ja-JP",
-        reducedMotion: "reduce",
-      });
-      const result = await measure(page, url, scene);
-      const [error] = await page.pageErrors();
-      if (error) throw error;
-      await page.close();
-      console.log(scene, JSON.stringify(result));
-      const times = result.samples.toSorted((a, b) => a - b);
-      report.push(
-        ["", scene, result.device, times[5]?.toFixed(2), times[9]?.toFixed(2), ""]
-          .join(" | ")
-          .trim(),
-      );
+    const rows = [];
+    const devices = new Set<string>();
+    for (const viewport of sizes) {
+      for (const [id, name] of Object.entries(scenes)) {
+        for (const { label, server } of servers) {
+          const url = server.resolvedUrls?.local[0];
+          if (!url) throw new Error("No local benchmark server");
+          const page = await browser.newPage({
+            viewport,
+            deviceScaleFactor: 1,
+            locale: "ja-JP",
+            reducedMotion: "reduce",
+          });
+          const { device, samples } = await measure(page, url, id);
+          const [error] = await page.pageErrors();
+          if (error) throw error;
+          await page.close();
+          devices.add(device);
+          const size = viewport.width + "×" + viewport.height;
+          console.log(id, size, label, device, samples.map((ms) => ms.toFixed(2)).join(" "));
+          const times = samples.toSorted((a, b) => a - b);
+          const stat = (q: number) => times.at(Math.ceil(q * times.length) - 1)?.toFixed(2);
+          rows.push(["", size, name, label, stat(0.5), stat(0.9), ""].join(" | ").trim());
+        }
+      }
     }
-    const summary = report.join("\n") + "\n";
+    if (devices.size !== 1) throw new Error("WebGL device changed during benchmark");
+    const summary = [
+      "## WebGL 2 · Chromium " + browser.version(),
+      "",
+      [...devices].join(""),
+      "",
+      "ゲーム内の時間を毎回1/60秒進め、8フレームずつWebGLの描画完了まで計測します。初回を除く11組の1フレームあたりの時間で、画面表示の待ち時間は含みません。",
+      "",
+      "| 解像度 | 場面 | 対象 | 中央値 (ms) | p90 (ms) |",
+      "| --- | --- | --- | ---: | ---: |",
+      ...rows,
+      "",
+    ].join("\n");
     console.log(summary);
     const file = process.env["GITHUB_STEP_SUMMARY"];
     if (file) await appendFile(file, summary);
@@ -143,5 +159,5 @@ try {
     await browser.close();
   }
 } finally {
-  await server.close();
+  await Promise.all(servers.map(({ server }) => server.close()));
 }
