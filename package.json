@@ -16,6 +16,7 @@
     "test": "pnpm test:unit && pnpm build && pnpm test:e2e",
     "desktop:prepare": "pnpm build && pnpm --dir desktop run stage",
     "desktop:build": "pnpm desktop:prepare && pnpm --dir desktop run package",
+    "bench:render": "node scripts/benchmark.ts",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
     "test:desktop": "node desktop/smoke.ts",
