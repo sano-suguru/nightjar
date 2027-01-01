@@ -173,7 +173,7 @@ export function bindControls(app: Session) {
     }
     if (app.paused && !e.defaultPrevented && (e.code === "Escape" || e.code === "KeyP")) {
       e.preventDefault();
-      app.pause(false);
+      if (!e.repeat) app.actions.resume();
     }
   });
   document.addEventListener("fullscreenchange", () => {

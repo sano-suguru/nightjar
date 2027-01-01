@@ -131,7 +131,9 @@ export function createActions(app: Session) {
       }
       app.sortie();
     },
-    resume: () => app.pause(false),
+    resume: () => {
+      if (app.drawing === "ready") app.pause(false);
+    },
     abort: () => {
       app.pause(false);
       const r = app.mission.type === "range";

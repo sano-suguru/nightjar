@@ -68,7 +68,7 @@ export function start(app: Session) {
     const raw = Math.min(0.1, (now - prev) / 1000 || 0);
     inp.poll(raw);
     prev = now;
-    if (R.gl.isContextLost()) return;
+    if (app.drawing !== "ready" || R.gl.isContextLost()) return;
 
     if (!app.paused) time += raw;
     if (!R.readyForFrame(app.screen === "title") || (app.paused && !app.needsFrame)) {
@@ -177,20 +177,23 @@ export function start(app: Session) {
 
   view.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
+    app.drawing = "interrupted";
+    app.pause(true);
     clearTimeout(lostT);
     lostT = window.setTimeout(() => {
-      app.lost = true;
-      if (app.screen === "play") {
-        if (app.paused) app.render();
-        else app.pause(true);
-      }
+      app.drawing = "stalled";
+      if (app.paused) app.render();
     }, 1500);
-    app.pause(true);
   });
   view.addEventListener("webglcontextrestored", () => {
     clearTimeout(lostT);
-    app.lost = false;
-    if (app.display) app.display.restore(level(app.display));
+    try {
+      if (app.display) app.display.restore(level(app.display));
+      app.drawing = "ready";
+    } catch (error) {
+      app.drawing = "stalled";
+      console.error(error);
+    }
     if (app.paused) app.render();
   });
   insets();

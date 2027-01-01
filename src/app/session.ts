@@ -109,7 +109,7 @@ export class Session {
   last: Report | null = null;
   back: Screen = "title";
   pick = "";
-  lost = false;
+  drawing: "ready" | "interrupted" | "stalled" = "ready";
   acc = 0;
   needsFrame = true;
 
@@ -282,6 +282,7 @@ export class Session {
     this.game.easy = this.save.set.easy;
     this.acc = 0;
     this.show("play");
+    if (this.drawing !== "ready") this.pause(true);
     const pl = this.placeEl;
     mount(
       [
