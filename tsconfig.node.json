@@ -13,6 +13,7 @@
     "playwright.config.ts",
     "desktop/*.ts",
     "desktop/app/*.ts",
+    "scripts/*.ts",
     "tests"
   ]
 }
