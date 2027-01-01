@@ -1,6 +1,6 @@
 import { itemAt } from "../core/collections";
 import type { Scar } from "../world/scar";
-import { CAMERA_HEIGHT } from "./shaders/common";
+import { CAMERA_HEIGHT, NEAR_HEIGHT } from "./shaders/common";
 
 export const VEIL_HEIGHT = 30;
 export const SCAR_HEIGHT = 0.6;
@@ -61,6 +61,7 @@ export function bakeMaterials(boxes: Float32Array, count: number, buffer?: Float
   const height = Math.ceil(count / BOXES_PER_ROW);
   const size = width * height * 4;
   const walls: Occluder[] = [];
+  let cullEnd = count;
   const pixels = buffer && buffer.length >= size ? buffer : new Float32Array(size);
   pixels.set(boxes.subarray(0, count * BOX_FLOATS));
   for (let i = 0; i < count; i++) {
@@ -71,20 +72,25 @@ export function bakeMaterials(boxes: Float32Array, count: number, buffer?: Float
     const seed = itemAt(boxes, offset + 13);
     const lean = itemAt(boxes, offset + 14);
     const finish = Math.fround(seed * Math.fround(7.31));
-    const dx = itemAt(boxes, offset + 4) * taper;
-    const dy = itemAt(boxes, offset + 5) * taper;
+    const sx = itemAt(boxes, offset + 4);
+    const sy = itemAt(boxes, offset + 5);
+    const dx = sx * taper;
+    const dy = sy * taper;
     const rise = Math.max(0.0001, h);
     const cos = Math.cos(yaw),
       sin = Math.sin(yaw);
     const topZ = Math.fround(itemAt(boxes, offset + 2) + h);
+    // 手前のクリップ面で天面が切れると、外からでも裏側が見える。
+    if (topZ >= Math.floor(NEAR_HEIGHT) || Math.min(sx, sy, h) <= 0 || taper >= 0.5)
+      cullEnd = Math.min(cullEnd, i);
     const material = itemAt(boxes, offset + 11);
     const broken = material > 3.5 && material < 4.5;
     if (topZ >= SCAR_HEIGHT || broken) {
       const x = itemAt(boxes, offset),
         y = itemAt(boxes, offset + 1);
       const factor = 0.5 * Math.max(1, Math.abs(1 - 2 * taper));
-      const w = itemAt(boxes, offset + 4) * factor + Math.abs(lean);
-      const depth = itemAt(boxes, offset + 5) * factor;
+      const w = sx * factor + Math.abs(lean);
+      const depth = sy * factor;
       const rx = Math.abs(cos) * w + Math.abs(sin) * depth;
       const ry = Math.abs(sin) * w + Math.abs(cos) * depth;
       walls.push({
@@ -106,5 +112,5 @@ export function bakeMaterials(boxes: Float32Array, count: number, buffer?: Float
     pixels[offset + 7] = finish - Math.floor(finish);
     pixels[offset + 14] = seed * 731;
   }
-  return { width, height, pixels, walls };
+  return { width, height, pixels, walls, cullEnd };
 }

@@ -1,6 +1,7 @@
 export const CAMERA_HEIGHT = 1100;
 const DEPTH_A = -0.7283,
   DEPTH_B = 1.0809; // 奥行きの割り当て(高さ+700 から -8800 まで)
+export const NEAR_HEIGHT = CAMERA_HEIGHT * (1 + DEPTH_A / (1 + DEPTH_B));
 export const HEAD = `#version 300 es
 precision highp float;
 precision highp int;

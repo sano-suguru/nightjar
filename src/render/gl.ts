@@ -109,6 +109,7 @@ export class Renderer {
   private main?: MainTarget;
   private materials!: WebGLTexture;
   private occluders: Occluder[] = [];
+  private cullEnd = 0;
   private materialPixels?: Float32Array;
   private readonly emptyPattern = new Float32Array(4);
   private readonly noFace = new Uint32Array(4);
@@ -830,18 +831,15 @@ export class Renderer {
           front,
           this.scar,
         );
-    if (!range) {
-      this.use("solidDepth");
-      this.go(batch, true);
-      return;
-    }
-
-    // 同じ奥行きの面の描画順と材質番号を維持したまま、透過が必要な区間を分ける。
     gl.bindVertexArray(batch.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, batch.buf);
-    const draw = (first: number, end: number, clip: boolean) => {
+    // 投影で Y を反転するため、正面から見た頂点は時計回り。
+    gl.frontFace(gl.CW);
+    let shifted = false;
+    const draw = (first: number, end: number, mode: "cull" | "solid" | "clip") => {
       if (first === end) return;
-      const damaged = clip && range.damaged;
+      const clip = mode === "clip";
+      const damaged = clip && range?.damaged;
       const u = this.use(damaged ? "farDepth" : clip ? "intactDepth" : "solidDepth");
       if (clip) gl.uniform4f(u.uP, this.pv[0], this.pv[1], veilRadius, front);
       if (damaged) {
@@ -850,14 +848,26 @@ export class Renderer {
         gl.uniform2f(u.uWorld, this.W, this.H);
       }
       gl.uniform1ui(u.uFirst, first);
-      if (first) this.instanceOffset(batch, first);
+      if (first) {
+        this.instanceOffset(batch, first);
+        shifted = true;
+      }
+      if (mode === "cull") gl.enable(gl.CULL_FACE);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, end - first);
-      if (first && !clip) gl.uniform1ui(u.uFirst, 0);
+      if (mode === "cull") gl.disable(gl.CULL_FACE);
     };
-    draw(0, range.first, false);
-    draw(range.first, range.end, true);
-    draw(range.end, batch.n, false);
-    if (range.first || range.end < batch.n) this.instanceOffset(batch, 0);
+    const solid = (first: number, end: number) => {
+      const split = Math.max(first, Math.min(end, this.cullEnd));
+      draw(first, split, "cull");
+      draw(split, end, "solid");
+    };
+    if (range) {
+      solid(0, range.first);
+      draw(range.first, range.end, "clip");
+      solid(range.end, batch.n);
+    } else solid(0, batch.n);
+    if (shifted) this.instanceOffset(batch, 0);
+    gl.frontFace(gl.CCW);
   }
 
   private drawFar(main: MainTarget, veilRadius: number, front: number) {
@@ -895,12 +905,13 @@ export class Renderer {
     }
     if (this.far.dirty && this.far.n) {
       this.up(this.far);
-      const { width, height, pixels, walls } = bakeMaterials(
+      const { width, height, pixels, walls, cullEnd } = bakeMaterials(
         this.far.a,
         this.far.n,
         this.materialPixels,
       );
       this.occluders = walls;
+      this.cullEnd = cullEnd;
       gl.bindTexture(gl.TEXTURE_2D, this.materials);
       if (pixels === this.materialPixels) {
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, height, gl.RGBA, gl.FLOAT, pixels);
