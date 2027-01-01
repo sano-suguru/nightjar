@@ -148,6 +148,7 @@ export class Renderer {
   constructor(public cv: HTMLCanvasElement) {
     const gl = cv.getContext("webgl2", {
       antialias: false,
+      depth: false,
       alpha: false,
       powerPreference: "high-performance",
     });
@@ -804,9 +805,9 @@ export class Renderer {
     // 床は発光しない。手前の船体をまだ描いていなければ、発光用の出力先を一時的に借りられる。
     const mode = this.fort.n || this.fort2.n ? "live" : state.update(this);
     const bake = mode === "bake";
-    gl.activeTexture(gl.TEXTURE5);
-    state.texture ??= this.surface(main.w, main.h);
     if (bake) {
+      gl.activeTexture(gl.TEXTURE5);
+      state.texture ??= this.surface(main.w, main.h);
       gl.framebufferTexture2D(
         gl.FRAMEBUFFER,
         gl.COLOR_ATTACHMENT1,
@@ -817,7 +818,7 @@ export class Renderer {
       gl.clearBufferfv(gl.COLOR, 1, this.emptyPattern);
     }
     gl.uniform1i(u.uBakeRoad, bake ? 1 : 0);
-    this.bind(u.uRoad, 5, bake ? main.emission : state.texture);
+    this.bind(u.uRoad, 5, mode === "reuse" && state.texture ? state.texture : this.blank);
     gl.uniform4fv(u.uRoadRegion, mode === "reuse" ? state.region : this.emptyPattern);
     this.go(this.deck, true);
     if (bake)
