@@ -1,4 +1,5 @@
 import { CUT_R } from "../../core/geometry";
+import { TRACK_GRID } from "../tracks";
 import { HEAD, PROJECTION, CUTS } from "./common";
 
 export const glyphVertex =
@@ -204,11 +205,18 @@ layout(location = 0) in vec2 aP;
 layout(location = 2) in vec4 i0;
 layout(location = 3) in vec4 i1;
 uniform vec2 uWorld;
+uniform float uFade;
 out vec2 vP;
 flat out vec2 vA;
 out vec2 vG;
 void main() {
   vG = i0.xy;
+  if (uFade > 0.) {
+    vP = vec2(0.);
+    vA = vec2(0., uFade);
+    gl_Position = vec4((i0.xy + .5 + .5 * aP) * (2. / ${TRACK_GRID}.) - 1., 0., 1.);
+    return;
+  }
   vP = aP;
   vA = i1.yz;
   vec2 q = aP * i0.zw;

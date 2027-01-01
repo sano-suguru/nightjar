@@ -10,6 +10,7 @@ import { noiseTexture } from "./noise";
 import { createPrograms, type Uniforms } from "./program";
 import { RoadPattern } from "./road-pattern";
 import { CAMERA_HEIGHT } from "./shaders/common";
+import { includeTrack, TRACK_GRID } from "./tracks";
 import { MESH } from "./whale";
 
 const BOX_VERTICES = 30;
@@ -85,7 +86,8 @@ export class Renderer {
   readonly act = new Batch(4200, BOX_FLOATS);
   readonly spr = new Batch(3000, SF);
   readonly lit = new Batch(240, LF);
-  private readonly stamps = new Batch(400, 8);
+  private readonly stamps = new Batch(Math.max(400, TRACK_GRID ** 2), 8);
+  private readonly tracks = new Set<number>();
   readonly g0 = new Batch(200, GF);
   readonly g1 = new Batch(200, GF);
   private readonly boxes = [
@@ -239,6 +241,7 @@ export class Renderer {
     scar.lo = 0;
     scar.hi = scar.ny - 1;
     this.stamps.n = 0;
+    this.tracks.clear();
     this.cuts = [];
     if (this.district !== district) this.setMask(district);
     if (this.scarT) gl.deleteTexture(this.scarT);
@@ -559,6 +562,7 @@ export class Renderer {
   stamp(mark: GroundMark) {
     const b = this.stamps;
     if (b.n >= b.max) return;
+    includeTrack(this.tracks, mark, this.W, this.H);
     b.a.set(mark, b.n++ * b.f);
   }
   /** 0煙 1光 2筋 3輪 4破片 5一様な線 */
@@ -709,7 +713,8 @@ export class Renderer {
     this.fade += dt;
     const wipe = this.fade > 0.8;
     if (wipe) this.fade = 0;
-    if (!stamps.n && (!wipe || !this.decal)) return;
+    const fade = wipe && this.tracks.size > 0;
+    if (!stamps.n && !fade) return;
     this.decal ??= this.target(
       Math.min(1600, (W / 1.5) | 0),
       Math.min(4000, (H / 1.5) | 0),
@@ -727,12 +732,18 @@ export class Renderer {
       this.go(stamps, false);
       stamps.n = 0;
     }
-    if (wipe) {
-      this.stamp([W / 2, H / 2, W, H, 0, 0, 1.6 / 255]);
+    if (fade) {
+      for (const tile of this.tracks) {
+        const offset = stamps.n++ * stamps.f;
+        stamps.a[offset] = tile % TRACK_GRID;
+        stamps.a[offset + 1] = Math.floor(tile / TRACK_GRID);
+      }
+      gl.uniform1f(u.uFade, 1.6 / 255);
       this.up(stamps);
       gl.blendEquation(gl.FUNC_REVERSE_SUBTRACT);
       this.go(stamps, false);
       gl.blendEquation(gl.FUNC_ADD);
+      gl.uniform1f(u.uFade, 0);
       stamps.n = 0;
     }
     gl.disable(gl.BLEND);
