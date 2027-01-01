@@ -5,9 +5,13 @@ export class Scar {
   nx: number;
   ny: number;
   a: Uint8Array;
-  wallsDamaged = false;
   lo = 0;
   hi: number;
+  private left = Infinity;
+  private right = -Infinity;
+  private top = Infinity;
+  private bottom = -Infinity;
+
   constructor(
     public W: number,
     public H: number,
@@ -17,6 +21,15 @@ export class Scar {
     this.a = new Uint8Array(this.nx * this.ny * 2);
     this.hi = this.ny - 1;
   }
+
+  get wallsDamaged() {
+    return this.left <= this.right;
+  }
+
+  touchesWallDamage(left: number, top: number, right: number, bottom: number) {
+    return left <= this.right && top <= this.bottom && right >= this.left && bottom >= this.top;
+  }
+
   /** ch 0: 壁や建物を削る / 1: 床に跡を残す */
   stamp(x: number, y: number, r: number, amt: number, ch: 0 | 1) {
     const { nx, ny, a } = this,
@@ -25,7 +38,13 @@ export class Scar {
       y0 = Math.max(1, Math.floor((y - r) / CS)),
       y1 = Math.min(ny - 2, Math.ceil((y + r) / CS));
     if (x1 < x0 || y1 < y0) return;
-    if (ch === 0 && amt > 0) this.wallsDamaged = true;
+    if (ch === 0 && amt > 0) {
+      // 傷のテクスチャは線形補間される。更新行の転送後も隣の画素まで含めた範囲を残す。
+      this.left = Math.min(this.left, ((x0 - 1) * this.W) / nx);
+      this.top = Math.min(this.top, ((y0 - 1) * this.H) / ny);
+      this.right = Math.max(this.right, ((x1 + 2) * this.W) / nx);
+      this.bottom = Math.max(this.bottom, ((y1 + 2) * this.H) / ny);
+    }
     for (let j = y0; j <= y1; j++)
       for (let i = x0; i <= x1; i++) {
         const d = Math.hypot((i + 0.5) * CS - x, (j + 0.5) * CS - y);
