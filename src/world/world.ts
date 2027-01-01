@@ -934,6 +934,7 @@ export class World {
       f0 = Math.floor(this.rise / H);
     for (let k = -9; k <= 1; k++) {
       const z = k * H - o + H,
+        band = z > -H ? r.mid : r.far,
         f = f0 + k + 1,
         dim = Math.max(0.2, 1 + Math.min(0, z) / 1500),
         h = Math.abs(Math.sin(f * 91.7) * 4375) % 1;
@@ -946,7 +947,7 @@ export class World {
           y = ns ? 1200 + sg * d : 1200;
         if (e > 1 && z > 90) continue;
         r.box(
-          r.far,
+          band,
           x,
           y,
           z,
@@ -963,7 +964,7 @@ export class World {
           h,
         );
         r.box(
-          r.far,
+          band,
           ns ? x : x + sg * 40,
           ns ? y + sg * 40 : y,
           z - H + 26,
@@ -986,7 +987,7 @@ export class World {
           const X = ns ? x + u : x + sg * 24,
             Y = ns ? y + sg * 24 : y + u;
           r.box(
-            r.far,
+            band,
             X,
             Y,
             z - 74,
@@ -1004,7 +1005,7 @@ export class World {
           );
           if (q > 0.95) {
             r.box(
-              r.far,
+              band,
               X,
               Y,
               z - 70,
@@ -1028,7 +1029,7 @@ export class World {
       for (const q of [-1, 1]) {
         const x = 1200 + s * 356,
           y = 1200 + q * 356;
-        r.box(r.far, x, y, -1500, 22, 22, q > 0 ? 1480 : 1700, 0, 0, 0.3, 0.3, 0.31, 1, 0, 0.4);
+        r.box(r.mid, x, y, -1500, 22, 22, q > 0 ? 1480 : 1700, 0, 0, 0.3, 0.3, 0.31, 1, 0, 0.4);
         r.addBox(x - s * 24, y - q * 24, 0, 26, 26, 16, 0, 0.1, 0.42, 0.38, 0.27, 0);
       }
     r.farCasters = r.far.n;
