@@ -76,6 +76,28 @@ describe("任務", () => {
 });
 
 describe("射線と画面の境界", () => {
+  it("砲台は索敵できる時だけ壁を調べ、射程を外れた相手を見失う", () => {
+    const g = game();
+    g.w.b = [];
+    const turret = spawnEnemy(g, "turret", g.p.x - 160, g.p.y, { awake: false, aim: 0 });
+    const tick = () => role(g, turret, 1 / 60, { w: 800, h: 450, toScreen: () => [400, 225] });
+    const los = vi.spyOn(g.w, "los");
+    tick();
+    turret.awake = true;
+    tick();
+    expect(los).not.toHaveBeenCalled();
+    g.t = 6;
+    los.mockReturnValueOnce(false);
+    tick();
+    expect(turret.st).toBe(0);
+    tick();
+    expect(turret.st).toBe(1);
+    turret.x = g.p.x - 450;
+    tick();
+    expect(turret.look).toBeGreaterThan(0);
+    expect(los).toHaveBeenCalledTimes(2);
+  });
+
   it("狙撃手が画面の外から狙い始めず、内側に入ると予告する", () => {
     const g = game();
     g.w.b = [];
@@ -240,23 +262,46 @@ describe("地形と経路", () => {
     w.flow(0, 0, b);
     expect(b).toEqual(a);
   });
+  const building: Building = {
+    x: 1220,
+    y: 1220,
+    w: 40,
+    d: 40,
+    h: 80,
+    hp: 100,
+    max: 100,
+    ruin: false,
+    seed: 0,
+    tone: 1,
+    sink: 0,
+    dead: false,
+    prop: 0,
+  };
+  it("視界は一つの壁で遮られ、射撃は並び順にかかわらず手前の壁に当たる", () => {
+    const w = new World(1, "lift"),
+      near = { ...building },
+      far = { ...building, x: 1320, prop: 8 };
+    w.b = [far, near];
+    expect(w.los(1120, 1220, 1440, 1220)).toBe(false);
+    expect(w.ray(1120, 1220, 1440, 1220)).toEqual([0.25, near]);
+    expect(w.ray(1440, 1220, 1120, 1220)).toEqual([0.3125, far]);
+  });
+  it("壁の角と内部は射線を遮るが、終点だけが壁に触れる場合は遮らない", () => {
+    const w = new World(1, "lift");
+    w.b = [building];
+    for (const [x, y, tx, ty, distance] of [
+      [1120, 1280, 1280, 1120, 0.5],
+      [1120, 1279, 1280, 1119, 1],
+      [1220, 1220, 1220, 1120, 0],
+      [1220, 1120, 1220, 1200, 1],
+    ] as const) {
+      expect(w.ray(x, y, tx, ty)).toEqual([distance, distance < 1 ? building : null]);
+      expect(w.los(x, y, tx, ty)).toBe(distance === 1);
+    }
+  });
   it("建物が射線と経路を遮り、破壊後に更新される", () => {
     const w = new World(1, "lift");
-    const wall: Building = {
-      x: 1220,
-      y: 1220,
-      w: 40,
-      d: 40,
-      h: 80,
-      hp: 100,
-      max: 100,
-      ruin: false,
-      seed: 0,
-      tone: 1,
-      sink: 0,
-      dead: false,
-      prop: 0,
-    };
+    const wall = { ...building };
     w.b.push(wall);
     w.navDirty = true;
     const field = w.field();
