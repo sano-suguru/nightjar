@@ -106,3 +106,15 @@ it("動く壁と崩れた壁は傷の元の座標だけでは省かない", () =
     damaged: true,
   });
 });
+
+it("天面が手前のクリップ面にかかる壁からは裏面も残し、配置換えで判定を更新する", () => {
+  const boxes = new Float32Array(BOX_FLOATS * 4);
+  for (let i = 0; i < 4; i++) boxes.set([0, 0, -60, 0, 80, 60, 760, 0.25], i * BOX_FLOATS);
+  const low = bakeMaterials(boxes, 4);
+  expect(low.cullEnd).toBe(4);
+  boxes[2 * BOX_FLOATS + 6] = 960;
+  expect(bakeMaterials(boxes, 4, low.pixels).cullEnd).toBe(2);
+  boxes[7] = 1.1;
+  expect(bakeMaterials(boxes, 4, low.pixels).cullEnd).toBe(0);
+  expect(bakeMaterials(boxes.subarray(BOX_FLOATS), 1, low.pixels).cullEnd).toBe(1);
+});
