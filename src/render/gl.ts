@@ -2,6 +2,7 @@ import type { Cut } from "../core/geometry";
 import type { GroundMark } from "../game/entities";
 import type { District } from "../world/roads";
 import type { Scar } from "../world/scar";
+import { bakeMaterials, BOX_FLOATS } from "./far";
 import { groundMask, MASK_SIZE } from "./ground";
 import { noiseTexture } from "./noise";
 import { createPrograms, type Uniforms } from "./program";
@@ -11,8 +12,7 @@ import { MESH } from "./whale";
 type Vec3 = [number, number, number];
 type Axle = [number, number, number, number, number, number];
 export type UV = [number, number, number, number];
-const BF = 16,
-  SF = 12,
+const SF = 12,
   LF = 8,
   GF = 16;
 
@@ -22,6 +22,12 @@ interface Tgt {
   w: number;
   h: number;
 }
+interface MainTarget extends Tgt {
+  emission: WebGLTexture;
+  depth: WebGLTexture;
+  visible?: { faces: Tgt; paint: WebGLFramebuffer };
+}
+
 export class Batch {
   a: Float32Array;
   n = 0;
@@ -56,12 +62,12 @@ export interface Hull {
 export class Renderer {
   gl: WebGL2RenderingContext;
   private readonly P;
-  far = new Batch(6000, BF);
-  mid = new Batch(2400, BF);
-  fort = new Batch(3600, BF);
-  fort2 = new Batch(700, BF);
-  deck = new Batch(400, BF);
-  act = new Batch(4200, BF);
+  far = new Batch(6000, BOX_FLOATS);
+  mid = new Batch(2400, BOX_FLOATS);
+  fort = new Batch(3600, BOX_FLOATS);
+  fort2 = new Batch(700, BOX_FLOATS);
+  deck = new Batch(400, BOX_FLOATS);
+  act = new Batch(4200, BOX_FLOATS);
   spr = new Batch(3000, SF);
   lit = new Batch(240, LF);
   private readonly stamps = new Batch(400, 8);
@@ -78,7 +84,9 @@ export class Renderer {
   W = 2400;
   H = 2400;
   scar: Scar | null = null;
-  private main?: Tgt & { emission: WebGLTexture; depth: WebGLTexture };
+  private main?: MainTarget;
+  private materials!: WebGLTexture;
+  private readonly noFace = new Uint32Array(4);
   private light!: Tgt;
   private bl?: [Tgt, Tgt, Tgt, Tgt];
   private nil!: WebGLVertexArrayObject;
@@ -173,6 +181,7 @@ export class Renderer {
       set(b, cube, true);
     for (const b of [this.spr, this.lit, this.g0, this.g1, this.stamps]) set(b, quad, false);
     this.noise = noiseTexture(gl);
+    this.materials = this.texture(gl.NEAREST);
     this.atlas = this.texture();
     this.blank = this.surface(1, 1, gl.RG8);
     this.mask = this.texture();
@@ -209,18 +218,22 @@ export class Renderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.generateMipmap(gl.TEXTURE_2D);
   }
-  private texture() {
+  private texture(filter: GLenum = this.gl.LINEAR) {
     const gl = this.gl,
       t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return t;
   }
   private surface(w: number, h: number, format: GLenum = this.gl.RGBA8) {
-    const texture = this.texture();
-    this.gl.texStorage2D(this.gl.TEXTURE_2D, 1, format, w, h);
+    const gl = this.gl;
+    const texture = this.texture(
+      format === gl.R16UI || format === gl.DEPTH_COMPONENT24 ? gl.NEAREST : gl.LINEAR,
+    );
+    gl.texStorage2D(gl.TEXTURE_2D, 1, format, w, h);
     return texture;
   }
   private target(w: number, h: number, format: GLenum = this.gl.RGBA8): Tgt {
@@ -253,6 +266,10 @@ export class Renderer {
     if (this.main) {
       gl.deleteTexture(this.main.emission);
       gl.deleteTexture(this.main.depth);
+      if (this.main.visible) {
+        this.free(this.main.visible.faces);
+        gl.deleteFramebuffer(this.main.visible.paint);
+      }
     }
     const base = this.target(w, h);
     const emission = this.surface(w, h);
@@ -260,8 +277,6 @@ export class Renderer {
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
     const depth = this.surface(w, h, gl.DEPTH_COMPONENT24);
     this.main = { ...base, emission, depth };
-    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
-      gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
     const d = (q: number) =>
       [Math.max(2, Math.ceil(w / q)), Math.max(2, Math.ceil(h / q))] as const;
@@ -321,7 +336,7 @@ export class Renderer {
       gl.drawArrays(gl.TRIANGLES, 0, m.n);
     }
   }
-  /** 影だけを落とす物。頭上の橋や、雲の上を行く物 */ cast = new Batch(160, BF);
+  /** 影だけを落とす物。頭上の橋や、雲の上を行く物 */ cast = new Batch(160, BOX_FLOATS);
   /** 影を粗くし、飾りを省く */ lite = false;
   private shT: WebGLTexture | null = null;
   private shF: WebGLFramebuffer | null = null;
@@ -431,7 +446,7 @@ export class Renderer {
   ) {
     if (b.n >= b.max) return;
     const a = b.a;
-    let i = b.n++ * BF;
+    let i = b.n++ * BOX_FLOATS;
     a[i++] = x;
     a[i++] = y;
     a[i++] = z;
@@ -699,9 +714,26 @@ export class Renderer {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }
-  private drawFar(veilRadius: number, front: number, title: boolean) {
+  private visibilityTargets(main: MainTarget) {
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE6);
+    const faces = this.target(main.w, main.h, gl.R16UI);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, main.depth, 0);
+
+    const paint = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, paint);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, main.color, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, main.emission, 0);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    return { faces, paint };
+  }
+
+  private drawFar(main: MainTarget, veilRadius: number, front: number) {
     if (!this.far.n) return;
     const gl = this.gl;
+    const { faces, paint } = (main.visible ??= this.visibilityTargets(main));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, faces.fb);
+    gl.clearBufferuiv(gl.COLOR, 0, this.noFace);
     const damaged = this.cuts.length > 0 || this.scar?.wallsDamaged;
     const depth = this.use(damaged ? "farDepth" : "intactDepth");
     gl.uniform4f(depth.uP, this.pv[0], this.pv[1], veilRadius, front);
@@ -710,15 +742,17 @@ export class Renderer {
       gl.uniform1i(depth.uScar, 2);
       gl.uniform2f(depth.uWorld, this.W, this.H);
     }
-    gl.colorMask(false, false, false, false);
     this.go(this.far, true);
-    gl.colorMask(true, true, true, true);
-    gl.depthFunc(gl.EQUAL);
-    const far = this.use(title ? "wall" : "far");
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, paint);
+    const far = this.use("far");
     this.shadeIn(far);
     gl.uniform1i(far.uNoise, 0);
-    this.go(this.far, true);
-    gl.depthFunc(gl.LEQUAL);
+    this.bind(far.uDep, 1, main.depth);
+    this.bind(far.uMaterials, 5, this.materials);
+    this.bind(far.uFaces, 6, faces.color);
+    this.full();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, main.fb);
     gl.useProgram(this.P.box.p);
   }
   readyForFrame(title: boolean) {
@@ -744,8 +778,11 @@ export class Renderer {
       this.cutData[cut * 4 + 3] = q.dy;
       cut++;
     }
-    if (this.far.dirty) {
+    if (this.far.dirty && this.far.n) {
       this.up(this.far);
+      const { width, height, pixels } = bakeMaterials(this.far.a, this.far.n);
+      gl.bindTexture(gl.TEXTURE_2D, this.materials);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, width, height, 0, gl.RGBA, gl.FLOAT, pixels);
       this.far.dirty = false;
     }
     for (const b of [
@@ -811,7 +848,7 @@ export class Renderer {
     gl.uniform4f(box.uP, this.pv[0], this.pv[1], veilRadius, py + 6);
     this.forts(box);
     this.go(this.deck, true);
-    this.drawFar(veilRadius, py + 6, title);
+    this.drawFar(this.main, veilRadius, py + 6);
     this.go(this.mid, true);
     this.drawHulls("hull", t);
     this.drawGlyphs(this.g0);

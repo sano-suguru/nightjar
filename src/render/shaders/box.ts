@@ -1,5 +1,15 @@
 import { CUT_R } from "../../core/geometry";
-import { HEAD, SUN, SHADOW_HEIGHT, AXLE, PROJECTION, LIGHTING, CUTS } from "./common";
+import {
+  CAMERA_HEIGHT,
+  HEAD,
+  SUN,
+  SHADOW_HEIGHT,
+  AXLE,
+  PROJECTION,
+  LIGHTING,
+  CUTS,
+} from "./common";
+import { faceOutput, roofBand, visibleSurface } from "./far";
 
 export const shadowVertex =
   `#version 300 es
@@ -39,7 +49,7 @@ layout(location = 2) in vec4 i0;
 layout(location = 3) in vec4 i1;
 layout(location = 4) in vec4 i2;
 layout(location = 5) in vec4 i3;
-invariant gl_Position;
+flat out uint vFace;
 out vec3 vW, vL;
 flat out vec3 vN, vC, vSz, vNl;
 flat out float vM, vE, vSeed, vMk;
@@ -57,6 +67,7 @@ void main() {
     vN = vec3(vN.xy + P * (j - q), q * m + vN.z * k);
     w = axle(w);
   }
+  vFace = (uint(gl_InstanceID) << 3) | uint(gl_VertexID / 6);
   vNl = aN;
   vL = l;
   vW = w;
@@ -69,34 +80,55 @@ void main() {
   gl_Position = proj(w);
 }
 `;
-const surface =
-  HEAD +
-  CUTS +
-  `
+const boxInputs = `
 in vec3 vW, vL;
 flat in vec3 vN, vC, vSz, vNl;
 flat in float vM, vE, vSeed, vMk;
+`;
+
+const surface =
+  CUTS +
+  `
 uniform sampler2D uNoise, uScar;
 uniform vec2 uWorld;
 uniform vec4 uP;
 float n(vec2 p) {
   return texture(uNoise, p / 256.).r;
 }
+#ifdef FAR_COLOR
+float noiseGrad(vec2 p, vec2 dx, vec2 dy) {
+  return textureGrad(uNoise, p / 256., dx / 256., dy / 256.).r;
+}
+#endif
+vec2 cutUV(vec3 p) {
+  return p.xy * 3. + p.z * 2.;
+}
 bool isWall() {
   return (vM > .5 && vM < 1.5) || (vM > 3.5 && vM < 4.5);
 }
+const float glowWidth = 18., cutNoise = 9., cutRadius = ${CUT_R}.;
 vec2 cutEdge() {
-  if (uCutT[0].x < 0.)
+  const float reach = cutRadius + .5 * cutNoise + glowWidth;
+  if (uCutT[0].x < 0. || vW.z < cutHeight - reach)
     return vec2(1e5, 0.);
   float best = 1e5, tt = 9.;
   for (int i = 0; i < 4; i++) {
+    if (uCutT[i].x < 0.)
+      break;
     float c = cutD(vW, i);
     if (c < best) {
       best = c;
       tt = uCutT[i].x;
     }
   }
-  float radius = ${CUT_R}. * min(1., tt * 9.) + (n(vW.xy * 3. + vW.z * 2.) - .5) * 9.;
+  if (best > reach)
+    return vec2(1e5, 0.);
+#ifdef FAR_COLOR
+  float jitter = noiseGrad(cutUV(vW), cutUV(worldDx), cutUV(worldDy));
+#else
+  float jitter = n(cutUV(vW));
+#endif
+  float radius = cutRadius * min(1., tt * 9.) + (jitter - .5) * cutNoise;
   return vec2(best - radius, tt);
 }
 `;
@@ -116,14 +148,16 @@ void clipVeil() {
 
 export const intactDepth =
   HEAD +
+  boxInputs +
+  faceOutput +
   `
-in vec3 vW;
 uniform vec4 uP;
 ` +
   veil +
   `
 void main() {
   clipVeil();
+  writeFace();
 }
 `;
 
@@ -159,11 +193,15 @@ void clipBox(bool wall, float edge) {
 `;
 
 export const farDepth =
+  HEAD +
+  boxInputs +
+  faceOutput +
   surface +
   clipping +
   `
 void main() {
   clipBox(isWall(), cutEdge().x);
+  writeFace();
 }
 `;
 
@@ -171,6 +209,9 @@ const material = `
 layout(location = 0) out vec4 o;
 layout(location = 1) out vec4 e;
 uniform sampler2D uMask, uDecal;
+vec2 wallUV(vec3 p) {
+  return vNl.z > .5 ? p.xy * .45 : (abs(vNl.x) > .5 ? p.yz : p.xz) * .8;
+}
 float hs(vec2 p) {
   p = fract(p * vec2(.1031, .1030) + vSeed * .37);
   p += dot(p, p.yx + 33.33);
@@ -202,64 +243,77 @@ vec2 skin(vec2 p, float fw) {
   }
   return vec2(v, ln);
 }
-void main() {
+void shadeBox(float localZ, float wallHeight) {
   vec3 col = vC, em = vec3(0.);
-  vec3 N = vN, SL = normalize(vec3(-.45, -.25, .86)),
-       VV = normalize(vec3(uCam.x, uCam.y + 1100. * uTilt, 1100.) - vW);
+  vec3 view = vec3(uCam.x, uCam.y + ${CAMERA_HEIGHT}. * uTilt, ${CAMERA_HEIGHT}.) - vW;
+  vec3 N = vN, SL = normalize(vec3(-.45, -.25, .86)), VV = normalize(view);
   float shi = 0., shp = 24., flat0 = 0.;
   float dif = 0.;
-#ifdef INTACT_WALL
-  const bool wall = true;
-#else
   bool wall = isWall();
   vec2 edge = (wall || vM > 2.5) ? cutEdge() : vec2(1e5, 0.);
 #ifndef FAR_COLOR
   clipBox(wall, edge.x);
 #endif
-  if (edge.x < 18.) {
-    float k = 1. - edge.x / 18.;
+  if (edge.x < glowWidth) {
+    float k = 1. - edge.x / glowWidth;
     float hot = exp(-edge.y * .32);
     col *= 1. - .7 * k;
     em += mix(vec3(1., .36, .10), vec3(1., .9, .75), k * k * hot) * k * k * (hot * 1.5 + .10);
   }
-#endif
-  if (vM > .5 && dot(vN, vec3(uCam.x, uCam.y + 1100. * uTilt, 1100.) - vW) < 0.) {
+  if (vM > .5 && dot(vN, view) < 0.) {
     col = vC * .35;
     flat0 = 1.;
   } else if (wall) {
-    vec2 p = vNl.z > .5 ? vW.xy : abs(vNl.x) > .5 ? vec2(vW.y, vW.z) : vec2(vW.x, vW.z);
-    p *= vNl.z > .5 ? .45 : .8;
+    vec2 p = wallUV(vW);
+#ifdef FAR_COLOR
+    p += finish.y;
+    vec2 dx = wallUV(worldDx), dy = wallUV(worldDy);
+    vec2 width = abs(dx) + abs(dy);
+    float bt = finish.x;
+#else
     p += vSeed * 731.;
-    vec2 w2 = fwidth(p);
-    float fw = max(w2.x, w2.y);
+    vec2 width = fwidth(p);
+    float bt = fract(vSeed * 7.31);
+#endif
+    float fw = max(width.x, width.y);
     vec2 k = skin(p, fw);
     col = vC * (1. + k.x * 1.25) * k.y;
-    col *= .72 + .55 * n(p * .32) * (.7 + .6 * n(p * vec2(1.7, .22)));
-    float bt = fract(vSeed * 7.31);
-    float big = n(p * .09 + vSeed * 17.);
+    float grain = n(p * .32);
+    col *= .72 + .55 * grain * (.7 + .6 * n(p * vec2(1.7, .22)));
     if (bt > .66) {
       float rb = abs(fract(p.x / 7.) - .5);
       col *= vec3(.80, .85, .92) * (.80 + .36 * smoothstep(.08, .24, rb));
       shi = .30 + .35 * k.x;
       shp = 18.;
-      float ru = smoothstep(.58, .80, n(vec2(p.x * 1.1, p.y * .13) + vSeed * 9.));
+      vec2 scale = vec2(1.1, .13), uv = p * scale + vSeed * 9.;
+#ifdef FAR_COLOR
+      float rust = noiseGrad(uv, dx * scale, dy * scale);
+#else
+      float rust = n(uv);
+#endif
+      float ru = smoothstep(.58, .80, rust);
       col = mix(col, vec3(.27, .17, .12) * (.6 + .7 * n(p * 2.)), ru * .55);
     } else if (bt < .34) {
       col *= vec3(1.06, 1.03, .98);
       if (vNl.z < .5) {
         float st = n(vec2(p.x * 2.3, p.y * .10) + vSeed * 21.);
-        col *= 1. - .42 * smoothstep(.52, .78, st) * smoothstep(0., .5, vL.z / max(vSz.z, 1.));
+        col *= 1. - .42 * smoothstep(.52, .78, st) * smoothstep(0., .5, localZ / max(wallHeight, 1.));
       }
       vec2 hp = abs(fract(p / vec2(26., 17.)) - .5) * vec2(26., 17.);
       col *= 1. - .35 * smoothstep(1.5, .8, length(hp - vec2(9., 5.))) * step(fw, .9);
     } else {
-      col *= .94 + .16 * big;
+      col *= .94 + .16 * n(p * .09 + vSeed * 17.);
       shi = .10;
     }
-    N = rough(N, vW, n(p * .32) * 3. + n(p * 1.4) * .7, smoothstep(3., .4, fw) * .9);
-    if (vNl.z < .5 && vL.z > vSz.z - 4.) {
-      float ic = n(vec2(p.x * 3.2, vSeed * 40.));
-      if (vL.z > vSz.z - 1.2 - 3. * ic)
+    N = rough(N, vW, grain * 3. + n(p * 1.4) * .7, smoothstep(3., .4, fw) * .9);
+    if (vNl.z < .5 && localZ > wallHeight - 4.) {
+      vec2 ice = vec2(p.x * 3.2, vSeed * 40.);
+#ifdef FAR_COLOR
+      float ic = noiseGrad(ice, vec2(dx.x * 3.2, 0.), vec2(dy.x * 3.2, 0.));
+#else
+      float ic = n(ice);
+#endif
+      if (localZ > wallHeight - 1.2 - 3. * ic)
         col = mix(col, vec3(.72, .74, .77), .75);
     }
     if (vNl.z < .5) {
@@ -272,11 +326,8 @@ void main() {
       vec3 lc = h > .90 ? vec3(1., .20, .10) : vec3(.62, .60, .55);
       em += lc * on * mix(.14, a, fade) * (h > .90 ? 1.1 : .55);
     } else {
-      float ed = min(vSz.x * .5 - abs(vL.x), vSz.y * .5 - abs(vL.y));
-      if (ed < 5.)
-        col *= 1.35;
-      else if (ed < 11.)
-        col *= .6;
+      uint band = roofBand();
+      col *= band == 5u ? 1.35 : band == 6u ? .6 : 1.;
       float sn = smoothstep(.10, .95, n(vW.xy * .10 + vSeed * 50.) * .8 + n(vW.xy * .7) * .2);
       col = mix(col, vec3(.70, .71, .73), sn * .55 * smoothstep(-2600., 0., vW.z));
     }
@@ -395,7 +446,7 @@ void main() {
   }
 #endif
   else {
-    col *= .75 + .5 * n(vW.xy * 5. + vL.z * 3.);
+    col *= .75 + .5 * n(vW.xy * 5. + localZ * 3.);
   }
   {
     float sh = flat0 > .5 ? 0. : sunlit(vW + vN * 2.4), nl = max(0., dot(N, SL));
@@ -416,9 +467,18 @@ void main() {
 }
 `;
 
-export const boxFragment = surface + clipping + LIGHTING + material;
-// 遠景は欠損と透過を深度の段階で処理し、色を付ける段階では discard を使わない。
-export const farFragment = surface + "#define FAR_COLOR\n" + LIGHTING + material;
-
-export const wallFragment =
-  surface + "#define FAR_COLOR\n#define INTACT_WALL\n" + LIGHTING + material;
+export const boxFragment =
+  HEAD +
+  boxInputs +
+  roofBand +
+  surface +
+  clipping +
+  LIGHTING +
+  material +
+  `
+void main() {
+  shadeBox(vL.z, vSz.z);
+}
+`;
+export const farFragment =
+  HEAD + "#define FAR_COLOR\n" + visibleSurface + surface + LIGHTING + material;

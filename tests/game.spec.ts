@@ -32,6 +32,16 @@ async function continueGame(page: Page, key: "nightjar" | "nightjar-demo" = "nig
   await page.getByRole("button", { name: "続きから" }).press("Enter");
 }
 
+async function expectDrawingReady(page: Page) {
+  const error = await page.locator("#gl").evaluate((node) => {
+    if (!(node instanceof HTMLCanvasElement)) throw new Error("描画領域がありません");
+    const gl = node.getContext("webgl2");
+    if (!gl || gl.isContextLost()) throw new Error("WebGL2 が使えません");
+    return gl.getError();
+  });
+  expect(error).toBe(0);
+}
+
 async function startBattle(page: Page) {
   await page.getByRole("button", { name: "はじめる" }).press("Enter");
   await page.getByRole("button", { name: "飛ばす" }).press("Enter");
@@ -57,6 +67,7 @@ test.describe("WebGL2 の戦闘描画", () => {
     const music = page.waitForResponse((response) => response.url().endsWith("/snd/m_field.mp3"));
     await startBattle(page);
     await expect(page.locator("#hud")).toHaveAttribute("width", "800");
+    await expectDrawingReady(page);
     await expect(page.locator("#pause")).toBeVisible();
     await expect(page.locator("#pad")).toBeHidden();
     await expect(page.locator("#hint")).toBeVisible();
@@ -103,6 +114,7 @@ test.describe("WebGL2 の戦闘描画", () => {
     await page.getByRole("checkbox", { name: "描画を軽くする" }).press("Space");
     await page.clock.runFor(17);
     await expect(canvas).toHaveAttribute("width", "312");
+    await expectDrawingReady(page);
     await resume.press("Enter");
     await expect(resume).toHaveCount(0);
   });
