@@ -8,6 +8,18 @@ export const BOX_FLOATS = 16;
 export const BOXES_PER_ROW = 64;
 export const MATERIAL_TEXELS = BOX_FLOATS / 4;
 
+// 天面が手前のクリップ面で切れると、外からでも裏側が見える。
+export function canCullBackFaces(boxes: Float32Array, offset: number, near: number) {
+  const height = itemAt(boxes, offset + 6);
+  return (
+    itemAt(boxes, offset + 4) > 0 &&
+    itemAt(boxes, offset + 5) > 0 &&
+    height > 0 &&
+    itemAt(boxes, offset + 7) < 1 &&
+    Math.fround(itemAt(boxes, offset + 2) + height) < Math.floor(near)
+  );
+}
+
 export interface Occluder {
   index: number;
   checkDamage: boolean;
@@ -80,9 +92,7 @@ export function bakeMaterials(boxes: Float32Array, count: number, buffer?: Float
     const cos = Math.cos(yaw),
       sin = Math.sin(yaw);
     const topZ = Math.fround(itemAt(boxes, offset + 2) + h);
-    // 手前のクリップ面で天面が切れると、外からでも裏側が見える。
-    if (topZ >= Math.floor(NEAR_HEIGHT) || Math.min(sx, sy, h) <= 0 || taper >= 0.5)
-      cullEnd = Math.min(cullEnd, i);
+    if (cullEnd === count && !canCullBackFaces(boxes, offset, NEAR_HEIGHT)) cullEnd = i;
     const material = itemAt(boxes, offset + 11);
     const broken = material > 3.5 && material < 4.5;
     if (topZ >= SCAR_HEIGHT || broken) {

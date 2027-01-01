@@ -5,8 +5,10 @@ import {
   BOX_FLOATS,
   BOXES_PER_ROW,
   MATERIAL_TEXELS,
+  canCullBackFaces,
   clipRange,
 } from "../src/render/far";
+import { NEAR_HEIGHT, SHADOW_HEIGHT } from "../src/render/shaders/common";
 import { Scar } from "../src/world/scar";
 
 it("遠景の回転と傾斜を次の行にも焼き込み、元の描画データを維持する", () => {
@@ -117,4 +119,22 @@ it("天面が手前のクリップ面にかかる壁からは裏面も残し、�
   boxes[7] = 1.1;
   expect(bakeMaterials(boxes, 4, low.pixels).cullEnd).toBe(0);
   expect(bakeMaterials(boxes.subarray(BOX_FLOATS), 1, low.pixels).cullEnd).toBe(1);
+});
+
+it("視点と影のクリップ面を別々に判定し、影の境界に届く箱は両面を残す", () => {
+  const boxes = new Float32Array(BOX_FLOATS * 2);
+  boxes.set([0, 0, -100, 0, 80, 60, SHADOW_HEIGHT + 99, 0.25], BOX_FLOATS);
+  expect(canCullBackFaces(boxes, BOX_FLOATS, NEAR_HEIGHT)).toBe(false);
+  expect(canCullBackFaces(boxes, BOX_FLOATS, SHADOW_HEIGHT)).toBe(true);
+  boxes[BOX_FLOATS + 2] = -99;
+  expect(canCullBackFaces(boxes, BOX_FLOATS, SHADOW_HEIGHT)).toBe(false);
+});
+
+it("厚みのない箱や天面が反転する箱は影の裏面を省かない", () => {
+  const box = new Float32Array(BOX_FLOATS);
+  box.set([0, 0, 0, 0, 60, 40, 0, 0]);
+  expect(canCullBackFaces(box, 0, SHADOW_HEIGHT)).toBe(false);
+  box[6] = 10;
+  box[7] = 1.1;
+  expect(canCullBackFaces(box, 0, SHADOW_HEIGHT)).toBe(false);
 });

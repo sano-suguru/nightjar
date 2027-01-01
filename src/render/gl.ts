@@ -3,13 +3,13 @@ import type { GroundMark } from "../game/entities";
 import type { District } from "../world/roads";
 import type { Scar } from "../world/scar";
 import { type Beam, OutlineBounds, packBeams } from "./composite";
-import { bakeMaterials, BOX_FLOATS, type Occluder, clipRange } from "./far";
+import { bakeMaterials, BOX_FLOATS, canCullBackFaces, type Occluder, clipRange } from "./far";
 import { FrameQueue } from "./frame-queue";
 import { groundMask, MASK_SIZE } from "./ground";
 import { noiseTexture } from "./noise";
 import { createPrograms, type Uniforms } from "./program";
 import { RoadPattern } from "./road-pattern";
-import { CAMERA_HEIGHT } from "./shaders/common";
+import { CAMERA_HEIGHT, SHADOW_HEIGHT } from "./shaders/common";
 import { includeTrack, TRACK_GRID } from "./tracks";
 import { MESH } from "./whale";
 
@@ -45,6 +45,7 @@ export class Batch {
   vao!: WebGLVertexArrayObject;
   buf!: WebGLBuffer;
   dirty = true;
+  cullShadowBackFaces = false;
   constructor(
     public max: number,
     public f: number,
@@ -425,11 +426,18 @@ export class Renderer {
     gl.uniform2f(u.uRo, 0, 0);
     gl.uniform3f(u.uSh, this.shV[0], this.shV[1], this.shV[2]);
     this.forts(u);
-    this.go(this.act, true);
-    this.go(this.mid, true);
-    this.go(this.far, true, this.farCasters);
-    this.go(this.cast, true);
+    this.drawBoxShadows(this.act);
+    this.drawBoxShadows(this.mid);
+    this.drawBoxShadows(this.far, this.farCasters);
+    this.drawBoxShadows(this.cast);
     this.drawHulls("hsh", 0);
+  }
+  private drawBoxShadows(b: Batch, count = b.n) {
+    if (!count) return;
+    const gl = this.gl;
+    if (b.cullShadowBackFaces) gl.enable(gl.CULL_FACE);
+    this.go(b, true, count);
+    if (b.cullShadowBackFaces) gl.disable(gl.CULL_FACE);
   }
   private shadeIn(u: Uniforms) {
     const gl = this.gl;
@@ -484,7 +492,8 @@ export class Renderer {
   ) {
     if (b.n >= b.max) return;
     const a = b.a;
-    let i = b.n++ * BOX_FLOATS;
+    const offset = b.n++ * BOX_FLOATS;
+    let i = offset;
     a[i++] = x;
     a[i++] = y;
     a[i++] = z;
@@ -501,6 +510,8 @@ export class Renderer {
     a[i++] = seed;
     a[i++] = lean;
     a[i] = this.mark;
+    b.cullShadowBackFaces =
+      (offset === 0 || b.cullShadowBackFaces) && canCullBackFaces(a, offset, SHADOW_HEIGHT);
     if (this.mark > 0.5) this.outline.include(x, y, z, sx, sy, sz, tp, lean);
   }
   /** 影を落とす箱。old: 0機体 1建物 2廃墟 3瓦礫 */
