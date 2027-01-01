@@ -5,6 +5,7 @@ export class Scar {
   nx: number;
   ny: number;
   a: Uint8Array;
+  wallsDamaged = false;
   lo = 0;
   hi: number;
   constructor(
@@ -24,6 +25,7 @@ export class Scar {
       y0 = Math.max(1, Math.floor((y - r) / CS)),
       y1 = Math.min(ny - 2, Math.ceil((y + r) / CS));
     if (x1 < x0 || y1 < y0) return;
+    if (ch === 0 && amt > 0) this.wallsDamaged = true;
     for (let j = y0; j <= y1; j++)
       for (let i = x0; i <= x1; i++) {
         const d = Math.hypot((i + 0.5) * CS - x, (j + 0.5) * CS - y);

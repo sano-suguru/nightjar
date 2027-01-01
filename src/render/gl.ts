@@ -99,7 +99,6 @@ export class Renderer {
   snow = 1;
   haze = 0;
   veil = true;
-  open: [number, number] = [0, 0];
   mark = 0;
   beams: readonly (readonly [number, number, number, number])[] = [];
   private readonly beamData = new Float32Array(12);
@@ -259,25 +258,11 @@ export class Renderer {
     const emission = this.surface(w, h);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, emission, 0);
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
-    const depth = gl.createTexture();
+    const depth = this.surface(w, h, gl.DEPTH_COMPONENT24);
     this.main = { ...base, emission, depth };
-    gl.bindTexture(gl.TEXTURE_2D, depth);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.DEPTH24_STENCIL8,
-      w,
-      h,
-      0,
-      gl.DEPTH_STENCIL,
-      gl.UNSIGNED_INT_24_8,
-      null,
-    );
     for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
       gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
-    for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
-      gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
     const d = (q: number) =>
       [Math.max(2, Math.ceil(w / q)), Math.max(2, Math.ceil(h / q))] as const;
     this.light = this.target(...d(4));
@@ -384,7 +369,6 @@ export class Renderer {
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.disable(gl.BLEND);
-    gl.disable(gl.STENCIL_TEST);
     const u = this.use("shd");
     gl.uniform2f(u.uRo, 0, 0);
     gl.uniform3f(u.uSh, this.shV[0], this.shV[1], this.shV[2]);
@@ -702,6 +686,41 @@ export class Renderer {
     }
     gl.disable(gl.BLEND);
   }
+  private drawGlyphs(b: Batch) {
+    const gl = this.gl;
+    if (!b.n) return;
+    const u = this.use("gly");
+    this.bind(u.uAtl, 1, this.atlas);
+    this.bind(u.uNoise, 0, this.noise);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    this.go(b, false);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
+  private drawFar(veilRadius: number, front: number, title: boolean) {
+    if (!this.far.n) return;
+    const gl = this.gl;
+    const damaged = this.cuts.length > 0 || this.scar?.wallsDamaged;
+    const depth = this.use(damaged ? "farDepth" : "intactDepth");
+    gl.uniform4f(depth.uP, this.pv[0], this.pv[1], veilRadius, front);
+    if (damaged) {
+      gl.uniform1i(depth.uNoise, 0);
+      gl.uniform1i(depth.uScar, 2);
+      gl.uniform2f(depth.uWorld, this.W, this.H);
+    }
+    gl.colorMask(false, false, false, false);
+    this.go(this.far, true);
+    gl.colorMask(true, true, true, true);
+    gl.depthFunc(gl.EQUAL);
+    const far = this.use(title ? "wall" : "far");
+    this.shadeIn(far);
+    gl.uniform1i(far.uNoise, 0);
+    this.go(this.far, true);
+    gl.depthFunc(gl.LEQUAL);
+    gl.useProgram(this.P.box.p);
+  }
   readyForFrame(title: boolean) {
     const { gl, titleFrame } = this;
     if (!titleFrame) return true;
@@ -771,70 +790,37 @@ export class Renderer {
     this.shadeMap();
     this.to(this.main);
     gl.depthMask(true);
-    gl.stencilMask(255);
     gl.clearColor(0, 0, 0, 1);
     gl.clearDepth(1);
-    gl.clearStencil(0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.disable(gl.BLEND);
     gl.disable(gl.CULL_FACE);
-    const k = this.cv.width / this.w,
-      sp = this.toScreen(px, py, 16),
-      P: [number, number, number, number] = [sp[0] * k, this.cv.height - sp[1] * k, 0, py + 6];
-    this.pv = [P[0], P[1], 230 * this.zoom * k];
+    const k = this.cv.width / this.w;
+    const [sx, sy] = this.toScreen(px, py, 16);
+    this.pv = [sx * k, this.cv.height - sy * k, 230 * this.zoom * k];
     const veilRadius = (this.veil ? 104 : 0.01) * this.zoom * k;
-    const boxes = (program: "box" | "wall" = "box") => {
-      const u = this.use(program);
-      gl.uniform2f(u.uRo, 0, 0);
-      this.shadeIn(u);
-      this.bind(u.uNoise, 0, this.noise);
-      if (program === "wall") return;
-      this.bind(u.uScar, 2, this.scarT);
-      this.bind(u.uMask, 3, this.mask);
-      this.bind(u.uDecal, 4, this.decal?.color ?? this.blank);
-      gl.uniform2f(u.uWorld, this.W, this.H);
-      gl.uniform1f(u.uT, t);
-      gl.uniform2f(u.uOpen, this.open[0], this.open[1]);
-      gl.uniform4f(u.uP, P[0], P[1], veilRadius, P[3]);
-    };
-    const glyphs = (b: Batch) => {
-      if (!b.n) return;
-      const u = this.use("gly");
-      this.bind(u.uAtl, 1, this.atlas);
-      this.bind(u.uNoise, 0, this.noise);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.depthMask(false);
-      this.go(b, false);
-      gl.depthMask(true);
-      gl.disable(gl.BLEND);
-    };
-    boxes();
-    this.forts(this.P.box.u);
+    const box = this.use("box");
+    this.shadeIn(box);
+    this.bind(box.uNoise, 0, this.noise);
+    this.bind(box.uScar, 2, this.scarT);
+    this.bind(box.uMask, 3, this.mask);
+    this.bind(box.uDecal, 4, this.decal?.color ?? this.blank);
+    gl.uniform2f(box.uWorld, this.W, this.H);
+    gl.uniform4f(box.uP, this.pv[0], this.pv[1], veilRadius, py + 6);
+    this.forts(box);
     this.go(this.deck, true);
-    if (title) {
-      const depth = this.use("depth");
-      gl.uniform4f(depth.uP, P[0], P[1], veilRadius, P[3]);
-      gl.colorMask(false, false, false, false);
-      this.go(this.far, true);
-      gl.colorMask(true, true, true, true);
-      gl.depthFunc(gl.EQUAL);
-      boxes("wall");
-      this.go(this.far, true);
-      gl.depthFunc(gl.LEQUAL);
-      boxes();
-    } else this.go(this.far, true);
+    this.drawFar(veilRadius, py + 6, title);
     this.go(this.mid, true);
     this.drawHulls("hull", t);
-    glyphs(this.g0);
-    boxes();
+    this.drawGlyphs(this.g0);
+    gl.useProgram(this.P.box.p);
     this.go(this.act, true);
-    glyphs(this.g1);
+    this.drawGlyphs(this.g1);
     let u = this.use("spr");
     this.bind(u.uNoise, 0, this.noise);
-    gl.uniform4f(u.uP, P[0], P[1], 50 * this.zoom * k, 0);
+    gl.uniform4f(u.uP, this.pv[0], this.pv[1], 50 * this.zoom * k, 0);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);

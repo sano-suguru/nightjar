@@ -69,40 +69,108 @@ void main() {
   gl_Position = proj(w);
 }
 `;
-const veil = `
-    if (vW.z > 30.) {
-      float dd = length((gl_FragCoord.xy - uP.xy) / uP.z);
-      if (dd < 1. && vW.y > uP.w) {
-        vec2 b = mod(floor(gl_FragCoord.xy / 2.), 2.);
-        if ((b.x * 2. + b.y * 3. - b.x * b.y * 4.) * .25 + .12 > dd * dd)
-          discard;
-      }
+const surface =
+  HEAD +
+  CUTS +
+  `
+in vec3 vW, vL;
+flat in vec3 vN, vC, vSz, vNl;
+flat in float vM, vE, vSeed, vMk;
+uniform sampler2D uNoise, uScar;
+uniform vec2 uWorld;
+uniform vec4 uP;
+float n(vec2 p) {
+  return texture(uNoise, p / 256.).r;
+}
+bool isWall() {
+  return (vM > .5 && vM < 1.5) || (vM > 3.5 && vM < 4.5);
+}
+vec2 cutEdge() {
+  if (uCutT[0].x < 0.)
+    return vec2(1e5, 0.);
+  float best = 1e5, tt = 9.;
+  for (int i = 0; i < 4; i++) {
+    float c = cutD(vW, i);
+    if (c < best) {
+      best = c;
+      tt = uCutT[i].x;
     }
+  }
+  float radius = ${CUT_R}. * min(1., tt * 9.) + (n(vW.xy * 3. + vW.z * 2.) - .5) * 9.;
+  return vec2(best - radius, tt);
+}
 `;
-export const wallDepth =
+
+const veil = `
+void clipVeil() {
+  if (vW.z > 30.) {
+    float dd = length((gl_FragCoord.xy - uP.xy) / uP.z);
+    if (dd < 1. && vW.y > uP.w) {
+      vec2 b = mod(floor(gl_FragCoord.xy / 2.), 2.);
+      if ((b.x * 2. + b.y * 3. - b.x * b.y * 4.) * .25 + .12 > dd * dd)
+        discard;
+    }
+  }
+}
+`;
+
+export const intactDepth =
   HEAD +
   `
 in vec3 vW;
 uniform vec4 uP;
+` +
+  veil +
+  `
 void main() {
-${veil}
+  clipVeil();
+}
+`;
+
+const clipping =
+  veil +
+  `
+vec2 scars() {
+  vec2 mv = vec2(0.);
+  if (vMk < -.5) {
+    float q = -vMk - 1.;
+    mv = vec2(mod(q, 1024.) - 512., floor(q / 1024.) - 512.);
+  }
+  return texture(uScar, (vW.xy - mv) / uWorld).rg;
+}
+void clipBox(bool wall, float edge) {
+  if (wall && vW.z > .6) {
+    float scar = scars().r;
+    float j = scar + (n(vW.xy * 4. + vW.z * 1.3) - .5) * .34 * step(.02, scar);
+    if (j > .5)
+      discard;
+  }
+  if (vM > 3.5 && vM < 4.5) {
+    float cut = vSz.z * (.45 + .9 * n(vW.xy * 1.3 + vSeed * 90.));
+    if (vL.z > cut || vNl.z > .5)
+      discard;
+  }
+  if (wall || vM > 2.5) {
+    if (edge < 0. && (wall || vW.z > .5))
+      discard;
+    clipVeil();
+  }
+}
+`;
+
+export const farDepth =
+  surface +
+  clipping +
+  `
+void main() {
+  clipBox(isWall(), cutEdge().x);
 }
 `;
 
 const material = `
-in vec3 vW, vL;
-flat in vec3 vN, vC, vSz, vNl;
-flat in float vM, vE, vSeed, vMk;
 layout(location = 0) out vec4 o;
 layout(location = 1) out vec4 e;
-uniform sampler2D uNoise, uScar, uMask, uDecal;
-uniform vec2 uWorld;
-uniform float uT;
-uniform vec4 uP;
-uniform vec2 uOpen;
-float n(vec2 p) {
-  return texture(uNoise, p / 256.).r;
-}
+uniform sampler2D uMask, uDecal;
 float hs(vec2 p) {
   p = fract(p * vec2(.1031, .1030) + vSeed * .37);
   p += dot(p, p.yx + 33.33);
@@ -143,47 +211,16 @@ void main() {
 #ifdef INTACT_WALL
   const bool wall = true;
 #else
-  vec2 mv = vec2(0.);
-  if (vMk < -.5) {
-    float q = -vMk - 1.;
-    mv = vec2(mod(q, 1024.) - 512., floor(q / 1024.) - 512.);
-  }
-  vec2 sc = texture(uScar, (vW.xy - mv) / uWorld).rg;
-  bool wall = (vM > .5 && vM < 1.5) || (vM > 3.5 && vM < 4.5);
-  if (wall && vW.z > .6) {
-    float j = sc.r + (n(vW.xy * 4. + vW.z * 1.3) - .5) * .34 * step(.02, sc.r);
-    if (j > .5)
-      discard;
-    col *= 1. - .55 * smoothstep(.06, .5, j) * step(.02, sc.r);
-  }
-  if (wall && uOpen.y > 0. && vW.z > 1. && vW.y > uOpen.x) {
-    if (fract(sin(dot(floor(gl_FragCoord.xy / 2.), vec2(12.9898, 78.233))) * 43758.5453) < uOpen.y)
-      discard;
-  }
-  if (vM > 3.5 && vM < 4.5) {
-    float cut = vSz.z * (.45 + .9 * n(vW.xy * 1.3 + vSeed * 90.));
-    if (vL.z > cut || vNl.z > .5)
-      discard;
-  }
-  if (wall || vM > 2.5) {
-    float best = 1e5, tt = 9.;
-    for (int i = 0; i < 4; i++) {
-      float c = cutD(vW, i);
-      if (c < best) {
-        best = c;
-        tt = uCutT[i].x;
-      }
-    }
-    float R = ${CUT_R}. * min(1., tt * 9.) + (n(vW.xy * 3. + vW.z * 2.) - .5) * 9.;
-    if (best < R && (wall || vW.z > .5))
-      discard;
-    if (best < R + 18. && best < 900.) {
-      float k = 1. - (best - R) / 18.;
-      float hot = exp(-tt * .32);
-      col *= 1. - .7 * k;
-      em += mix(vec3(1., .36, .10), vec3(1., .9, .75), k * k * hot) * k * k * (hot * 1.5 + .10);
-    }
-${veil}
+  bool wall = isWall();
+  vec2 edge = (wall || vM > 2.5) ? cutEdge() : vec2(1e5, 0.);
+#ifndef FAR_COLOR
+  clipBox(wall, edge.x);
+#endif
+  if (edge.x < 18.) {
+    float k = 1. - edge.x / 18.;
+    float hot = exp(-edge.y * .32);
+    col *= 1. - .7 * k;
+    em += mix(vec3(1., .36, .10), vec3(1., .9, .75), k * k * hot) * k * k * (hot * 1.5 + .10);
   }
 #endif
   if (vM > .5 && dot(vN, vec3(uCam.x, uCam.y + 1100. * uTilt, 1100.) - vW) < 0.) {
@@ -244,7 +281,7 @@ ${veil}
       col = mix(col, vec3(.70, .71, .73), sn * .55 * smoothstep(-2600., 0., vW.z));
     }
   }
-#ifndef INTACT_WALL
+#ifndef FAR_COLOR
   else if (vM > 1.5 && vM < 2.5) {
     if (vNl.z > .5) {
       vec2 p = vW.xy, m = p / uWorld;
@@ -299,8 +336,9 @@ ${veil}
       shi = .05 + .10 * cover + .5 * smoothstep(.05, .3, dc.r) * (1. - smoothstep(.35, .6, dc.r));
       shp = mix(60., 14., cover);
       col += vec3(.30) * cover * step(.992, hs(floor(p * 1.6))) * smoothstep(1.2, .3, fwidth(p.x));
+      float stain = scars().g;
       float gs =
-          sc.g + ((n(p * 2.6) - .5) * .75 + (n(p * 9.) - .5) * .35) * smoothstep(.02, .25, sc.g);
+          stain + ((n(p * 2.6) - .5) * .75 + (n(p * 9.) - .5) * .35) * smoothstep(.02, .25, stain);
       col *= 1. - .56 * smoothstep(.2, 1., gs);
       col += vec3(.10) * smoothstep(.10, .2, gs) * (1. - smoothstep(.2, .34, gs));
     } else {
@@ -354,10 +392,11 @@ ${veil}
       col = col * 1.35 + .05;
     else if (ed < 1.1)
       col *= .72;
-  } else {
-    col *= .75 + .5 * n(vW.xy * 5. + vL.z * 3.);
   }
 #endif
+  else {
+    col *= .75 + .5 * n(vW.xy * 5. + vL.z * 3.);
+  }
   {
     float sh = flat0 > .5 ? 0. : sunlit(vW + vN * 2.4), nl = max(0., dot(N, SL));
     dif = flat0 > .5
@@ -377,6 +416,9 @@ ${veil}
 }
 `;
 
-export const boxFragment = HEAD + CUTS + LIGHTING + material;
-// タイトルの遠景は壊れない。discard を含めず、隠れた面を深度テストで先に落とす。
-export const wallFragment = HEAD + "#define INTACT_WALL\n" + LIGHTING + material;
+export const boxFragment = surface + clipping + LIGHTING + material;
+// 遠景は欠損と透過を深度の段階で処理し、色を付ける段階では discard を使わない。
+export const farFragment = surface + "#define FAR_COLOR\n" + LIGHTING + material;
+
+export const wallFragment =
+  surface + "#define FAR_COLOR\n#define INTACT_WALL\n" + LIGHTING + material;

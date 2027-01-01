@@ -1,8 +1,10 @@
 import {
   boxVertex,
   boxFragment,
+  farFragment,
+  farDepth,
+  intactDepth,
   wallFragment,
-  wallDepth,
   shadowVertex,
   shadowFragment,
 } from "./shaders/box";
@@ -42,7 +44,6 @@ const empty = {
   uMask: null,
   uMode: null,
   uNoise: null,
-  uOpen: null,
   uP: null,
   uPiv: null,
   uPos: null,
@@ -118,8 +119,10 @@ export function createPrograms(gl: WebGL2RenderingContext) {
   try {
     const pipeline = {
       box: link(boxVertex, boxFragment),
+      far: link(boxVertex, farFragment),
+      farDepth: link(boxVertex, farDepth),
       wall: link(boxVertex, wallFragment),
-      depth: link(boxVertex, wallDepth),
+      intactDepth: link(boxVertex, intactDepth),
       shd: link(shadowVertex, shadowFragment),
       hull: link(hullVertex, hullFragment),
       hsh: link(hullShadowVertex, shadowFragment),
