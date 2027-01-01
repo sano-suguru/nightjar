@@ -32,73 +32,80 @@ async function continueGame(page: Page, key: "nightjar" | "nightjar-demo" = "nig
   await page.getByRole("button", { name: "続きから" }).press("Enter");
 }
 
-test("初回起動から戦闘を開始し、一時停止して再開できる", async ({ page, baseURL }) => {
-  const errors: string[] = [];
-  page.on("request", (request) => {
-    const url = new URL(request.url());
-    if (url.protocol.startsWith("http") && url.origin !== baseURL) errors.push(url.href);
-  });
-  page.on("response", (response) => {
-    if (response.status() >= 400) errors.push(response.url());
-  });
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: "ナイトジャー" })).toBeVisible();
-  const music = page.waitForResponse((response) => response.url().endsWith("/snd/m_field.mp3"));
+async function startBattle(page: Page) {
   await page.getByRole("button", { name: "はじめる" }).press("Enter");
   await page.getByRole("button", { name: "飛ばす" }).press("Enter");
   await expect(page.locator("body")).toHaveAttribute("data-s", "play");
   await page.clock.runFor(34);
-  await expect(page.locator("#hud")).toHaveAttribute("width", "800");
-  await expect(page.locator("#pause")).toBeVisible();
-  await expect(page.locator("#pad")).toBeHidden();
-  await expect(page.locator("#hint")).toBeVisible();
-  expect((await music).headers()["content-type"]).toContain("audio/mpeg");
-  await page.keyboard.press("Escape");
-  await expect(page.locator("#hint")).toBeHidden();
-  await page.getByRole("button", { name: "戦闘に戻る" }).press("Enter");
-  await expect(page.locator("body")).not.toHaveClass(/paused/);
-  expect(errors).toEqual([]);
-});
+}
 
-test("描画が途切れたら復帰を待ち、プレイヤーが再開するまで一時停止する", async ({ page }) => {
-  await page.setViewportSize({ width: 480, height: 270 });
-  await page.goto("/");
-  await page.getByRole("button", { name: "はじめる" }).press("Enter");
-  await page.getByRole("button", { name: "飛ばす" }).press("Enter");
-  await page.clock.runFor(34);
-  const canvas = page.locator("#gl");
-  await expect(canvas).toHaveAttribute("width", "480");
-  const loss = await canvas.evaluateHandle((node) => {
-    if (!(node instanceof HTMLCanvasElement)) throw new Error("描画領域がありません");
-    const extension = node.getContext("webgl2")?.getExtension("WEBGL_lose_context");
-    if (!extension) throw new Error("WebGL の中断を再現できません");
-    return extension;
+test.describe("WebGL2 の戦闘描画", () => {
+  // SwiftShader の描画が競合しないよう、もう一方のワーカーには操作テストを任せる。
+  test.describe.configure({ mode: "default" });
+
+  test("初回起動から戦闘を開始し、一時停止して再開できる", async ({ page, baseURL }) => {
+    const errors: string[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.protocol.startsWith("http") && url.origin !== baseURL) errors.push(url.href);
+    });
+    page.on("response", (response) => {
+      if (response.status() >= 400) errors.push(response.url());
+    });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "ナイトジャー" })).toBeVisible();
+    const music = page.waitForResponse((response) => response.url().endsWith("/snd/m_field.mp3"));
+    await startBattle(page);
+    await expect(page.locator("#hud")).toHaveAttribute("width", "800");
+    await expect(page.locator("#pause")).toBeVisible();
+    await expect(page.locator("#pad")).toBeHidden();
+    await expect(page.locator("#hint")).toBeVisible();
+    expect((await music).headers()["content-type"]).toContain("audio/mpeg");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#hint")).toBeHidden();
+    await page.getByRole("button", { name: "戦闘に戻る" }).press("Enter");
+    await expect(page.locator("body")).not.toHaveClass(/paused/);
+    expect(errors).toEqual([]);
   });
-  const resume = page.getByRole("button", { name: "戦闘に戻る" });
-  const retry = page.getByRole("button", { name: "最初からやり直す" });
-  const warning = page.getByText(/描画が途切れました/);
-  await loss.evaluate((extension) => extension.loseContext());
-  await expect(resume).toBeDisabled();
-  await expect(retry).toBeDisabled();
-  await page.keyboard.press("Escape");
-  await expect(resume).toBeVisible();
-  await expect(warning).toHaveCount(0);
-  await page.clock.fastForward(1500);
-  await expect(warning).toBeVisible();
-  await page.keyboard.press("p");
-  await expect(resume).toBeVisible();
-  await page.setViewportSize({ width: 520, height: 300 });
-  await loss.evaluate((extension) => extension.restoreContext());
-  await expect(resume).toBeEnabled();
-  await expect(retry).toBeEnabled();
-  await expect(warning).toHaveCount(0);
-  await page.clock.runFor(17);
-  await expect(canvas).toHaveAttribute("width", "520");
-  await page.getByRole("checkbox", { name: "描画を軽くする" }).press("Space");
-  await page.clock.runFor(17);
-  await expect(canvas).toHaveAttribute("width", "312");
-  await resume.press("Enter");
-  await expect(resume).toHaveCount(0);
+
+  test("描画が途切れたら復帰を待ち、プレイヤーが再開するまで一時停止する", async ({ page }) => {
+    await page.setViewportSize({ width: 480, height: 270 });
+    await page.goto("/");
+    await startBattle(page);
+    const canvas = page.locator("#gl");
+    await expect(canvas).toHaveAttribute("width", "480");
+    const loss = await canvas.evaluateHandle((node) => {
+      if (!(node instanceof HTMLCanvasElement)) throw new Error("描画領域がありません");
+      const extension = node.getContext("webgl2")?.getExtension("WEBGL_lose_context");
+      if (!extension) throw new Error("WebGL の中断を再現できません");
+      return extension;
+    });
+    const resume = page.getByRole("button", { name: "戦闘に戻る" });
+    const retry = page.getByRole("button", { name: "最初からやり直す" });
+    const warning = page.getByText(/描画が途切れました/);
+    await loss.evaluate((extension) => extension.loseContext());
+    await expect(resume).toBeDisabled();
+    await expect(retry).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(resume).toBeVisible();
+    await expect(warning).toHaveCount(0);
+    await page.clock.fastForward(1500);
+    await expect(warning).toBeVisible();
+    await page.keyboard.press("p");
+    await expect(resume).toBeVisible();
+    await page.setViewportSize({ width: 520, height: 300 });
+    await loss.evaluate((extension) => extension.restoreContext());
+    await expect(resume).toBeEnabled();
+    await expect(retry).toBeEnabled();
+    await expect(warning).toHaveCount(0);
+    await page.clock.runFor(17);
+    await expect(canvas).toHaveAttribute("width", "520");
+    await page.getByRole("checkbox", { name: "描画を軽くする" }).press("Space");
+    await page.clock.runFor(17);
+    await expect(canvas).toHaveAttribute("width", "312");
+    await resume.press("Enter");
+    await expect(resume).toHaveCount(0);
+  });
 });
 
 test.describe("タッチ操作", () => {
