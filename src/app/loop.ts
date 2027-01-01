@@ -65,7 +65,8 @@ export function start(app: Session) {
     if (!display) return;
     const { renderer: R, signs } = display;
     requestAnimationFrame(frame);
-    const raw = Math.min(0.1, (now - prev) / 1000 || 0);
+    const intervalMs = now - prev;
+    const raw = Math.min(0.1, intervalMs / 1000);
     inp.poll(raw);
     prev = now;
     if (app.drawing !== "ready" || R.gl.isContextLost()) return;
@@ -76,8 +77,10 @@ export function start(app: Session) {
       return;
     }
     app.needsFrame = false;
+    const current = level(display);
+    if (app.screen === "play" && !app.paused && R.scar === current.scar) display.adapt(intervalMs);
     display.fit(hud, inp.touch);
-    const changed = display.load(level(display));
+    const changed = display.load(current);
     if (changed && app.screen !== "play") R.zoom = 0;
     R.begin();
     if (app.game && app.screen === "play") {
@@ -86,7 +89,6 @@ export function start(app: Session) {
         R.camX = g.p.x;
         R.camY = g.p.y;
       }
-      if (!app.paused) display.adapt(raw);
       R.zoom = Math.max(0.8, Math.sqrt(R.w * R.h) / (inp.touch ? 590 : 660));
       const m = MOOD[app.mission.id];
       if (!m) throw new Error(`照明が未設定です: ${app.mission.id}`);
