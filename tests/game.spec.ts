@@ -12,10 +12,14 @@ test.afterEach(async ({ page }) => {
   expect(await page.pageErrors()).toEqual([]);
 });
 
-async function continueGame(page: Page, key: "nightjar" | "nightjar-demo" = "nightjar") {
+async function continueGame(
+  page: Page,
+  key: "nightjar" | "nightjar-demo" = "nightjar",
+  done = ["m1"],
+) {
   const profile = fresh("ja", false);
   profile.set.mute = true;
-  profile.done.push("m1");
+  profile.done.push(...done);
   profile.money = 60000;
   const { baseURL } = test.info().project.use;
   if (!baseURL) throw new Error("テストの実行先が未設定です");
@@ -77,6 +81,20 @@ test.describe("WebGL2 の戦闘描画", () => {
     await page.getByRole("button", { name: "戦闘に戻る" }).press("Enter");
     await expect(page.locator("body")).not.toHaveClass(/paused/);
     expect(errors).toEqual([]);
+  });
+
+  test("街の床板から昇降機に切り替えても床と動く壁を描画できる", async ({ page }) => {
+    await page.setViewportSize({ width: 480, height: 270 });
+    await continueGame(page, "nightjar", ["m1", "m2", "m3", "m4"]);
+    await page.clock.runFor(34);
+    await expectDrawingReady(page);
+    await page.getByRole("button", { name: "依頼", exact: true }).press("Enter");
+    await page.getByRole("button", { name: /十一万の名前/ }).press("Enter");
+    await page.getByRole("button", { name: "出撃する" }).press("Enter");
+    await page.getByRole("button", { name: "飛ばす" }).press("Enter");
+    await expect(page.locator("body")).toHaveAttribute("data-s", "play");
+    await page.clock.runFor(50);
+    await expectDrawingReady(page);
   });
 
   test("描画が途切れたら復帰を待ち、プレイヤーが再開するまで一時停止する", async ({ page }) => {

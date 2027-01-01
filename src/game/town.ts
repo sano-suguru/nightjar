@@ -990,7 +990,7 @@ export class Town {
       const w = f[2] - f[0],
         d = f[3] - f[1];
       R.box(
-        R.deck,
+        R.plates,
         f[0] + w / 2,
         f[1] + d / 2,
         -14,

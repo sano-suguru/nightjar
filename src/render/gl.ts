@@ -2,6 +2,7 @@ import type { Cut } from "../core/geometry";
 import type { GroundMark } from "../game/entities";
 import type { District } from "../world/roads";
 import type { Scar } from "../world/scar";
+import { type Beam, OutlineBounds, packBeams } from "./composite";
 import { bakeMaterials, BOX_FLOATS } from "./far";
 import { groundMask, MASK_SIZE } from "./ground";
 import { noiseTexture } from "./noise";
@@ -62,17 +63,33 @@ export interface Hull {
 export class Renderer {
   gl: WebGL2RenderingContext;
   private readonly P;
-  far = new Batch(6000, BOX_FLOATS);
-  mid = new Batch(2400, BOX_FLOATS);
-  fort = new Batch(3600, BOX_FLOATS);
-  fort2 = new Batch(700, BOX_FLOATS);
-  deck = new Batch(400, BOX_FLOATS);
-  act = new Batch(4200, BOX_FLOATS);
-  spr = new Batch(3000, SF);
-  lit = new Batch(240, LF);
+  readonly far = new Batch(6000, BOX_FLOATS);
+  farCasters = 0;
+  readonly mid = new Batch(2400, BOX_FLOATS);
+  readonly fort = new Batch(3600, BOX_FLOATS);
+  readonly fort2 = new Batch(700, BOX_FLOATS);
+  readonly deck = new Batch(400, BOX_FLOATS);
+  readonly plates = new Batch(80, BOX_FLOATS);
+  readonly exterior = new Batch(16, BOX_FLOATS);
+  /** 影だけを落とす物。頭上の橋や、雲の上を行く物 */ readonly cast = new Batch(160, BOX_FLOATS);
+  readonly act = new Batch(4200, BOX_FLOATS);
+  readonly spr = new Batch(3000, SF);
+  readonly lit = new Batch(240, LF);
   private readonly stamps = new Batch(400, 8);
-  g0 = new Batch(200, GF);
-  g1 = new Batch(200, GF);
+  readonly g0 = new Batch(200, GF);
+  readonly g1 = new Batch(200, GF);
+  private readonly boxes = [
+    this.fort,
+    this.fort2,
+    this.cast,
+    this.mid,
+    this.deck,
+    this.plates,
+    this.exterior,
+    this.act,
+  ];
+  private readonly quads = [this.spr, this.lit, this.g0, this.g1];
+  private readonly dynamic = [...this.boxes, ...this.quads];
   private noise!: WebGLTexture;
   atlas!: WebGLTexture;
   private scarT!: WebGLTexture;
@@ -86,6 +103,7 @@ export class Renderer {
   scar: Scar | null = null;
   private main?: MainTarget;
   private materials!: WebGLTexture;
+  private materialPixels?: Float32Array;
   private readonly noFace = new Uint32Array(4);
   private light!: Tgt;
   private bl?: [Tgt, Tgt, Tgt, Tgt];
@@ -108,7 +126,8 @@ export class Renderer {
   haze = 0;
   veil = true;
   mark = 0;
-  beams: readonly (readonly [number, number, number, number])[] = [];
+  private readonly outline = new OutlineBounds();
+  beams: readonly Beam[] = [];
   private readonly beamData = new Float32Array(12);
   private readonly cutData = new Float32Array(16);
   private readonly cutTimes = new Float32Array(8);
@@ -177,9 +196,10 @@ export class Renderer {
       }
       b.dirty = true;
     };
-    for (const b of [this.far, this.mid, this.deck, this.act, this.cast, this.fort, this.fort2])
-      set(b, cube, true);
-    for (const b of [this.spr, this.lit, this.g0, this.g1, this.stamps]) set(b, quad, false);
+    set(this.far, cube, true);
+    for (const b of this.boxes) set(b, cube, true);
+    set(this.stamps, quad, false);
+    for (const b of this.quads) set(b, quad, false);
     this.noise = noiseTexture(gl);
     this.materials = this.texture(gl.NEAREST);
     this.atlas = this.texture();
@@ -336,7 +356,6 @@ export class Renderer {
       gl.drawArrays(gl.TRIANGLES, 0, m.n);
     }
   }
-  /** 影だけを落とす物。頭上の橋や、雲の上を行く物 */ cast = new Batch(160, BOX_FLOATS);
   /** 影を粗くし、飾りを省く */ lite = false;
   private shT: WebGLTexture | null = null;
   private shF: WebGLFramebuffer | null = null;
@@ -390,6 +409,7 @@ export class Renderer {
     this.forts(u);
     this.go(this.act, true);
     this.go(this.mid, true);
+    this.go(this.far, true, this.farCasters);
     this.go(this.cast, true);
     this.drawHulls("hsh", 0);
   }
@@ -422,9 +442,9 @@ export class Renderer {
   }
   begin() {
     this.hulls.length = 0;
-    this.fort.n = this.fort2.n = 0;
-    this.cast.n = 0;
-    this.mid.n = this.deck.n = this.act.n = this.spr.n = this.lit.n = this.g0.n = this.g1.n = 0;
+    this.outline.clear();
+    this.farCasters = 0;
+    for (const batch of this.dynamic) batch.n = 0;
   }
   box(
     b: Batch,
@@ -463,6 +483,7 @@ export class Renderer {
     a[i++] = seed;
     a[i++] = lean;
     a[i] = this.mark;
+    if (this.mark > 0.5) this.outline.include(x, y, z, sx, sy, sz, tp, lean);
   }
   /** 影を落とす箱。old: 0機体 1建物 2廃墟 3瓦礫 */
   addBox(
@@ -660,12 +681,12 @@ export class Renderer {
       this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, b.a, 0, b.n * b.f);
     }
   }
-  private go(b: Batch, box: boolean) {
-    if (!b.n) return;
+  private go(b: Batch, box: boolean, count = b.n) {
+    if (!count) return;
     const gl = this.gl;
     gl.bindVertexArray(b.vao);
-    if (box) gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, b.n);
-    else gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b.n);
+    if (box) gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, count);
+    else gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
   }
 
   private drawStamps(dt: number) {
@@ -728,6 +749,21 @@ export class Renderer {
     return { faces, paint };
   }
 
+  private useBoxes(name: "box" | "road" | "plate", veilRadius: number, front: number) {
+    const gl = this.gl;
+    const box = this.use(name);
+    this.shadeIn(box);
+    gl.uniform1i(box.uNoise, 0);
+    gl.uniform1i(box.uScar, 2);
+    if (name === "road") {
+      this.bind(box.uMask, 3, this.mask);
+      this.bind(box.uDecal, 4, this.decal?.color ?? this.blank);
+    }
+    gl.uniform2f(box.uWorld, this.W, this.H);
+    gl.uniform4f(box.uP, this.pv[0], this.pv[1], veilRadius, front);
+    return box;
+  }
+
   private drawFar(main: MainTarget, veilRadius: number, front: number) {
     if (!this.far.n) return;
     const gl = this.gl;
@@ -780,24 +816,17 @@ export class Renderer {
     }
     if (this.far.dirty && this.far.n) {
       this.up(this.far);
-      const { width, height, pixels } = bakeMaterials(this.far.a, this.far.n);
+      const { width, height, pixels } = bakeMaterials(this.far.a, this.far.n, this.materialPixels);
       gl.bindTexture(gl.TEXTURE_2D, this.materials);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, width, height, 0, gl.RGBA, gl.FLOAT, pixels);
+      if (pixels === this.materialPixels) {
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, height, gl.RGBA, gl.FLOAT, pixels);
+      } else {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, width, height, 0, gl.RGBA, gl.FLOAT, pixels);
+        this.materialPixels = pixels;
+      }
       this.far.dirty = false;
     }
-    for (const b of [
-      this.fort,
-      this.fort2,
-      this.cast,
-      this.mid,
-      this.deck,
-      this.act,
-      this.spr,
-      this.lit,
-      this.g0,
-      this.g1,
-    ])
-      this.up(b);
+    for (const batch of this.dynamic) this.up(batch);
     for (let i = 0; i < 8; i++) {
       gl.activeTexture(gl.TEXTURE0 + i);
       gl.bindTexture(gl.TEXTURE_2D, null);
@@ -838,16 +867,21 @@ export class Renderer {
     const [sx, sy] = this.toScreen(px, py, 16);
     this.pv = [sx * k, this.cv.height - sy * k, 230 * this.zoom * k];
     const veilRadius = (this.veil ? 104 : 0.01) * this.zoom * k;
-    const box = this.use("box");
-    this.shadeIn(box);
-    this.bind(box.uNoise, 0, this.noise);
-    this.bind(box.uScar, 2, this.scarT);
-    this.bind(box.uMask, 3, this.mask);
-    this.bind(box.uDecal, 4, this.decal?.color ?? this.blank);
-    gl.uniform2f(box.uWorld, this.W, this.H);
-    gl.uniform4f(box.uP, this.pv[0], this.pv[1], veilRadius, py + 6);
-    this.forts(box);
-    this.go(this.deck, true);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.noise);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.scarT);
+    this.forts(this.useBoxes("box", veilRadius, py + 6));
+    if (this.deck.n) {
+      this.useBoxes("road", veilRadius, py + 6);
+      this.go(this.deck, true);
+    }
+    if (this.plates.n) {
+      this.useBoxes("plate", veilRadius, py + 6);
+      this.go(this.plates, true);
+    }
+    gl.useProgram(this.P.box.p);
+    this.go(this.exterior, true);
     this.drawFar(this.main, veilRadius, py + 6);
     this.go(this.mid, true);
     this.drawHulls("hull", t);
@@ -902,13 +936,8 @@ export class Renderer {
     gl.uniform1f(u.uSnow, this.snow);
     gl.uniform1f(u.uHaze, this.haze);
     gl.uniform2f(u.uRes, this.cv.width, this.cv.height);
-    this.beamData.fill(0);
-    let offset = 0;
-    for (const beam of this.beams) {
-      this.beamData.set(beam, offset);
-      offset += 4;
-      if (offset === this.beamData.length) break;
-    }
+    gl.uniform4f(u.uOutline, ...this.outline.project(this));
+    gl.uniform1f(u.uBeamNear, packBeams(this.beamData, this.beams, this));
     gl.uniform4fv(u.uBeam, this.beamData);
     this.full();
     gl.depthMask(true);

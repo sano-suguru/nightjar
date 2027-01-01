@@ -10,6 +10,7 @@ import {
   CUTS,
 } from "./common";
 import { faceOutput, roofBand, visibleSurface } from "./far";
+import { road } from "./road";
 
 export const shadowVertex =
   `#version 300 es
@@ -83,23 +84,30 @@ void main() {
 const boxInputs = `
 in vec3 vW, vL;
 flat in vec3 vN, vC, vSz, vNl;
-flat in float vM, vE, vSeed, vMk;
+flat in float vE, vSeed, vMk;
+#ifdef PLATE
+const float vM = 5.;
+#else
+flat in float vM;
+#endif
+`;
+
+const noise = `
+uniform sampler2D uNoise, uScar;
+uniform vec2 uWorld;
+float n(vec2 p) {
+  return texture(uNoise, p / 256.).r;
+}
+float noiseGrad(vec2 p, vec2 dx, vec2 dy) {
+  return textureGrad(uNoise, p / 256., dx / 256., dy / 256.).r;
+}
 `;
 
 const surface =
   CUTS +
+  noise +
   `
-uniform sampler2D uNoise, uScar;
-uniform vec2 uWorld;
 uniform vec4 uP;
-float n(vec2 p) {
-  return texture(uNoise, p / 256.).r;
-}
-#ifdef FAR_COLOR
-float noiseGrad(vec2 p, vec2 dx, vec2 dy) {
-  return textureGrad(uNoise, p / 256., dx / 256., dy / 256.).r;
-}
-#endif
 vec2 cutUV(vec3 p) {
   return p.xy * 3. + p.z * 2.;
 }
@@ -161,9 +169,7 @@ void main() {
 }
 `;
 
-const clipping =
-  veil +
-  `
+const scars = `
 vec2 scars() {
   vec2 mv = vec2(0.);
   if (vMk < -.5) {
@@ -172,6 +178,12 @@ vec2 scars() {
   }
   return texture(uScar, (vW.xy - mv) / uWorld).rg;
 }
+`;
+
+const clipping =
+  veil +
+  scars +
+  `
 void clipBox(bool wall, float edge) {
   if (wall && vW.z > .6) {
     float scar = scars().r;
@@ -205,13 +217,9 @@ void main() {
 }
 `;
 
-const material = `
+const shading = `
 layout(location = 0) out vec4 o;
 layout(location = 1) out vec4 e;
-uniform sampler2D uMask, uDecal;
-vec2 wallUV(vec3 p) {
-  return vNl.z > .5 ? p.xy * .45 : (abs(vNl.x) > .5 ? p.yz : p.xz) * .8;
-}
 float hs(vec2 p) {
   p = fract(p * vec2(.1031, .1030) + vSeed * .37);
   p += dot(p, p.yx + 33.33);
@@ -243,12 +251,36 @@ vec2 skin(vec2 p, float fw) {
   }
   return vec2(v, ln);
 }
+void outputColor(vec3 col, vec3 em, float dif) {
+  em += vC * max(vE, 0.);
+  if (vE < 0.) {
+    col = mix(col, vec3(1.), -vE);
+    dif = mix(dif, 1.5, -vE);
+  }
+  o = vec4(col * dif, vMk > .5 ? .5 : 1.);
+  e = vec4(em, 1.);
+}
+vec3 toEye() {
+  return vec3(uCam.x, uCam.y + ${CAMERA_HEIGHT}. * uTilt, ${CAMERA_HEIGHT}.) - vW;
+}
+void lightBox(vec3 col, vec3 em, vec3 N, vec3 view, float shi, float shp) {
+  vec3 SL = normalize(vec3(-.45, -.25, .86)), VV = normalize(view);
+  float sh = sunlit(vW + vN * 2.4), nl = max(0., dot(N, SL));
+  float dif = .36 + .12 * max(0., N.y) + .06 * max(0., -N.x) + .72 * nl * mix(.13, 1., sh);
+  vec3 H = normalize(SL + VV);
+  col += vec3(.92, .96, 1.) * shi * pow(max(0., dot(N, H)), shp) * mix(.12, 1., sh) * (.35 + col);
+  outputColor(col, em, dif);
+}
+`;
+
+const material = `
+vec2 wallUV(vec3 p) {
+  return vNl.z > .5 ? p.xy * .45 : (abs(vNl.x) > .5 ? p.yz : p.xz) * .8;
+}
 void shadeBox(float localZ, float wallHeight) {
   vec3 col = vC, em = vec3(0.);
-  vec3 view = vec3(uCam.x, uCam.y + ${CAMERA_HEIGHT}. * uTilt, ${CAMERA_HEIGHT}.) - vW;
-  vec3 N = vN, SL = normalize(vec3(-.45, -.25, .86)), VV = normalize(view);
-  float shi = 0., shp = 24., flat0 = 0.;
-  float dif = 0.;
+  vec3 view = toEye(), N = vN;
+  float shi = 0., shp = 24.;
   bool wall = isWall();
   vec2 edge = (wall || vM > 2.5) ? cutEdge() : vec2(1e5, 0.);
 #ifndef FAR_COLOR
@@ -261,9 +293,10 @@ void shadeBox(float localZ, float wallHeight) {
     em += mix(vec3(1., .36, .10), vec3(1., .9, .75), k * k * hot) * k * k * (hot * 1.5 + .10);
   }
   if (vM > .5 && dot(vN, view) < 0.) {
-    col = vC * .35;
-    flat0 = 1.;
-  } else if (wall) {
+    outputColor(vC * .35, em, .5);
+    return;
+  }
+  if (wall) {
     vec2 p = wallUV(vW);
 #ifdef FAR_COLOR
     p += finish.y;
@@ -333,71 +366,7 @@ void shadeBox(float localZ, float wallHeight) {
     }
   }
 #ifndef FAR_COLOR
-  else if (vM > 1.5 && vM < 2.5) {
-    if (vNl.z > .5) {
-      vec2 p = vW.xy, m = p / uWorld;
-      vec4 k = texture(uMask, m);
-      vec4 dc = texture(uDecal, m), d2 = texture(uDecal, (p + 3.) / uWorld);
-      float g = n(p * .9) * .6 + n(p * 4.) * .4;
-      float a = n(p * .22) * .62 + n(p * .8 + 31.) * .26 + n(p * 3.1 + 77.) * .12,
-            b = n((p + 5.) * .22) * .62 + n((p + 5.) * .8 + 31.) * .26 +
-                n((p + 5.) * 3.1 + 77.) * .12;
-      vec3 snow = mix(vec3(.60, .61, .64), vec3(.84, .85, .87), smoothstep(.25, .75, a)) +
-                  clamp((a - b) * 1.4, -.12, .12);
-      vec3 road = vec3(.30, .305, .32) + g * .08;
-      road = mix(road, vec3(.66, .67, .68), k.g * .7 * step(.42, g));
-      vec2 S = vec2(196., 148.);
-      vec2 c = p / S;
-      float h0 = hs(floor(c));
-      if (h0 > .62)
-        S.y *= .5;
-      else if (h0 < .2)
-        S.x *= .5;
-      c = p / S;
-      vec2 f = fract(c);
-      vec2 q = min(f, 1. - f) * S;
-      float s = min(q.x, q.y);
-      vec3 pl = vec3(.43, .435, .45) * (.88 + .24 * g) * (.92 + .16 * hs(floor(c) + S));
-      pl *= .70 + .30 * smoothstep(.5, 1.6, s);
-      if (h0 > .62 && h0 < .70)
-        pl *= .80 + .20 * step(.4, fract(p.x / 9.));
-      pl *= .8 + .2 * smoothstep(1., 2., length(q - 7.));
-      float cover = smoothstep(.50, .76, a + (1. - k.r) * .9) * .9;
-      col = mix(road, snow, cover);
-      float dust = smoothstep(.36, .80, n(p * .13 + 9.) * .62 + n(p * .8) * .38);
-      col = mix(col, mix(pl, snow, dust * .5), k.b);
-      col = mix(col, col * .62, clamp(dc.g * 1.3, 0., .85));
-      col += (dc.g - d2.g) * .3;
-      float ml = smoothstep(.03, .24, dc.r + (n(p * 2.2) - .5) * .22 * step(.008, dc.r));
-      vec3 wetc = mix(road, pl, .5) * (.52 + .2 * g);
-      col = mix(col, wetc, ml * .9);
-      col += vec3(.07) * smoothstep(.0, .04, dc.r) * (1. - smoothstep(.04, .12, dc.r)) * cover;
-      col = mix(col, vec3(.13, .125, .12) + g * .05,
-                clamp((dc.r - .30) * 1.7 + (n(p * 3.) - .5) * .5 * step(.3, dc.r), 0., .85));
-      float ed = min(vSz.x * .5 - abs(vL.x), vSz.y * .5 - abs(vL.y));
-      if (vSeed > .5) {
-        if (ed < 3.)
-          col = col * 1.3 + .05;
-        else if (ed < 9.)
-          col *= .62;
-        else if (ed < 11.)
-          col *= 1.15;
-      }
-      N = rough(N, vW, (a * 7. + n(p * 2.4) * .8) * cover, .85);
-      shi = .05 + .10 * cover + .5 * smoothstep(.05, .3, dc.r) * (1. - smoothstep(.35, .6, dc.r));
-      shp = mix(60., 14., cover);
-      col += vec3(.30) * cover * step(.992, hs(floor(p * 1.6))) * smoothstep(1.2, .3, fwidth(p.x));
-      float stain = scars().g;
-      float gs =
-          stain + ((n(p * 2.6) - .5) * .75 + (n(p * 9.) - .5) * .35) * smoothstep(.02, .25, stain);
-      col *= 1. - .56 * smoothstep(.2, 1., gs);
-      col += vec3(.10) * smoothstep(.10, .2, gs) * (1. - smoothstep(.2, .34, gs));
-    } else {
-      vec2 p = abs(vNl.x) > .5 ? vec2(vW.y, vW.z) : vec2(vW.x, vW.z);
-      vec2 k = skin(p * 2.4, fwidth(p.x) * 2.4 + .5);
-      col = vC * .7 * (1. + k.x) * k.y;
-    }
-  } else if (vM > 4.5) {
+  else if (vM > 4.5) {
     // 近くで見る床と壁。人の背丈の板、錆の筋、踏まれて光る所
     bool top = vNl.z > .5;
     vec2 p = top ? vW.xy : abs(vNl.x) > .5 ? vec2(vW.y, vW.z) : vec2(vW.x, vW.z);
@@ -448,37 +417,25 @@ void shadeBox(float localZ, float wallHeight) {
   else {
     col *= .75 + .5 * n(vW.xy * 5. + localZ * 3.);
   }
-  {
-    float sh = flat0 > .5 ? 0. : sunlit(vW + vN * 2.4), nl = max(0., dot(N, SL));
-    dif = flat0 > .5
-              ? .5
-              : .36 + .12 * max(0., N.y) + .06 * max(0., -N.x) + .72 * nl * mix(.13, 1., sh);
-    vec3 H = normalize(SL + VV);
-    col +=
-        vec3(.92, .96, 1.) * shi * pow(max(0., dot(N, H)), shp) * mix(.12, 1., sh) * (.35 + col);
-  }
-  em += vC * max(vE, 0.);
-  if (vE < 0.) {
-    col = mix(col, vec3(1.), -vE);
-    dif = mix(dif, 1.5, -vE);
-  }
-  o = vec4(col * dif, vMk > .5 ? .5 : 1.);
-  e = vec4(em, 1.);
+  lightBox(col, em, N, view, shi, shp);
 }
 `;
 
-export const boxFragment =
-  HEAD +
+const boxSource =
   boxInputs +
   roofBand +
   surface +
   clipping +
   LIGHTING +
+  shading +
   material +
   `
 void main() {
   shadeBox(vL.z, vSz.z);
 }
 `;
+export const boxFragment = HEAD + boxSource;
+export const roadFragment = HEAD + boxInputs + noise + scars + LIGHTING + shading + road;
+export const plateFragment = HEAD + "#define PLATE\n" + boxSource;
 export const farFragment =
-  HEAD + "#define FAR_COLOR\n" + visibleSurface + surface + LIGHTING + material;
+  HEAD + "#define FAR_COLOR\n" + visibleSurface + surface + LIGHTING + shading + material;

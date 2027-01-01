@@ -685,7 +685,7 @@ export class World {
         const y = j * 120 + 60;
         if (y > 240 && y < 2340)
           r.box(
-            r.deck,
+            r.plates,
             x,
             y,
             -26,
@@ -927,6 +927,8 @@ export class World {
   /** 昇降機。壁のほうが下がっていく */
   rise = 0;
   private liftway(r: Renderer) {
+    r.far.n = 0;
+    r.far.dirty = true;
     const H = 150,
       o = this.rise % H,
       f0 = Math.floor(this.rise / H);
@@ -944,7 +946,7 @@ export class World {
           y = ns ? 1200 + sg * d : 1200;
         if (e > 1 && z > 90) continue;
         r.box(
-          r.mid,
+          r.far,
           x,
           y,
           z,
@@ -961,7 +963,7 @@ export class World {
           h,
         );
         r.box(
-          r.mid,
+          r.far,
           ns ? x : x + sg * 40,
           ns ? y + sg * 40 : y,
           z - H + 26,
@@ -984,7 +986,7 @@ export class World {
           const X = ns ? x + u : x + sg * 24,
             Y = ns ? y + sg * 24 : y + u;
           r.box(
-            r.mid,
+            r.far,
             X,
             Y,
             z - 74,
@@ -1002,7 +1004,7 @@ export class World {
           );
           if (q > 0.95) {
             r.box(
-              r.mid,
+              r.far,
               X,
               Y,
               z - 70,
@@ -1026,9 +1028,17 @@ export class World {
       for (const q of [-1, 1]) {
         const x = 1200 + s * 356,
           y = 1200 + q * 356;
-        r.box(r.mid, x, y, -1500, 22, 22, q > 0 ? 1480 : 1700, 0, 0, 0.3, 0.3, 0.31, 1, 0, 0.4);
+        r.box(r.far, x, y, -1500, 22, 22, q > 0 ? 1480 : 1700, 0, 0, 0.3, 0.3, 0.31, 1, 0, 0.4);
         r.addBox(x - s * 24, y - q * 24, 0, 26, 26, 16, 0, 0.1, 0.42, 0.38, 0.27, 0);
       }
+    r.farCasters = r.far.n;
+    for (const [x, y, w, d, h] of [
+      [1200, 220, 3200, 1100, 420],
+      [1200, 2180, 3200, 1100, -26],
+      [240, 1200, 1000, 1000, 260],
+      [2160, 1200, 1000, 1000, 260],
+    ] as const)
+      r.box(r.far, x, y, -7600, w, d, 7600 + h, 0, 0, 0.12, 0.12, 0.13, 1, 0, 0.4);
     for (const s of [-1, 1]) r.addLight(1200 + s * 250, 1200 - s * 120, 60, 330, 0.3, 0.32, 0.36);
     r.addLight(1200, 1200, 70, 420, 0.28, 0.29, 0.32);
   }
@@ -1254,17 +1264,7 @@ export class World {
     const b = r.far;
     b.n = 0;
     b.dirty = true;
-    if (this.kind === "mill" || this.kind === "belly") return;
-    if (this.kind === "lift") {
-      for (const [x, y, w, d, h] of [
-        [1200, 220, 3200, 1100, 420],
-        [1200, 2180, 3200, 1100, -26],
-        [240, 1200, 1000, 1000, 260],
-        [2160, 1200, 1000, 1000, 260],
-      ] as const)
-        r.box(b, x, y, -7600, w, d, 7600 + h, 0, 0, 0.12, 0.12, 0.13, 1, 0, 0.4);
-      return;
-    }
+    if (this.kind === "mill" || this.kind === "belly" || this.kind === "lift") return;
     if (this.kind === "shaft") {
       S.far(S.shifted(r));
       return;
@@ -1718,7 +1718,7 @@ export class World {
     }
     if (this.kind === "mill") {
       for (const [x, y, w, d] of MILL_WALLS)
-        r.box(r.deck, x, y, -400, w, d, 456, 0, 0, 0.2, 0.2, 0.21, 1, 0, 0.3);
+        r.box(r.exterior, x, y, -400, w, d, 456, 0, 0, 0.2, 0.2, 0.21, 1, 0, 0.3);
     }
     for (const [x, y, w, d] of this.curb)
       if (r.vis(x, y, Math.max(w, d) * 0.6))
