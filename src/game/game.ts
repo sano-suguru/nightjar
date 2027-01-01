@@ -18,7 +18,7 @@ import { areaDamage, damageUnit } from "./combat/damage";
 import { updateMech, updateTraits } from "./combat/mech";
 import { updateProjectiles } from "./combat/projectiles";
 import { dust, explosion, particle, sparks, volumeAt } from "./effects";
-import type { Flash, Folk, Part, Result, Shot, Unit } from "./entities";
+import type { Flash, Folk, GroundMark, Part, Result, Shot, Unit } from "./entities";
 import { updateCivilians } from "./missions/civilians";
 import { updateMachinery, updatePillars } from "./missions/hazards";
 import type { Hunt } from "./missions/hunt";
@@ -135,7 +135,7 @@ export class Game {
   supT = 0;
   /** 膝から崩れて、動かなくなった機械 */ husks: { u: Unit; t: number; a: number }[] = [];
   /** くすぶり続ける跡 */ smol: { x: number; y: number; t: number; s: number }[] = [];
-  pend: [number, number, number, number, number, number, number][] = [];
+  readonly groundMarks: GroundMark[] = [];
   down: { u: Unit; z: number; v: number }[] = [];
   calmT = 0;
   killer = "";

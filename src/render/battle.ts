@@ -98,8 +98,8 @@ export function trackPlayer(game: Game, r: Renderer, dt: number) {
 }
 
 export function renderBattle(game: Game, r: Renderer, dt: number, uv: AtlasUV) {
-  for (const s of game.pend) r.stamp(s[0], s[1], s[2], s[3], s[4], s[5], s[6]);
-  game.pend.length = 0;
+  for (const mark of game.groundMarks) r.stamp(mark);
+  game.groundMarks.length = 0;
   r.cuts = game.cuts;
   r.beams = game.w.beams;
   game.w.render(r, game.t, dt);

@@ -205,7 +205,15 @@ export function fireBeam(
     }
   }
   for (let d = 0; d < L; d += big ? 14 : 22)
-    game.pend.push([x + c * d, y + s * d, big ? 30 : 12, big ? 26 : 9, a, big ? 0.3 : 0.1, 0]);
+    game.groundMarks.push([
+      x + c * d,
+      y + s * d,
+      big ? 30 : 12,
+      big ? 26 : 9,
+      a,
+      big ? 0.3 : 0.1,
+      0,
+    ]);
   const g = red ? 0.3 : 0.88,
     bl = red ? 0.16 : 1,
     r = red ? 1 : 0.8;

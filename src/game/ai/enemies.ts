@@ -40,7 +40,7 @@ export function updateEnemy(game: Game, u: Unit, dt: number, view: BattleView) {
     if (u.walk > 7) {
       u.walk = 0;
       for (const k of [-9, 9])
-        game.pend.push([u.x - Math.sin(q) * k, u.y + Math.cos(q) * k, 4.5, 3, q, 0, 0.4]);
+        game.groundMarks.push([u.x - Math.sin(q) * k, u.y + Math.cos(q) * k, 4.5, 3, q, 0, 0.4]);
     }
     if (Math.hypot(w[0] - u.x, w[1] - u.y) < 8 && ++u.way >= game.route.length) {
       u.dead = true;
@@ -176,10 +176,10 @@ export function updateEnemy(game: Game, u: Unit, dt: number, view: BattleView) {
       u.stepN++;
       const q = u.leg,
         s = u.kind === "tank" ? 0 : u.stepN % 2 ? 7 : -7;
-      if (s) game.pend.push([u.x - Math.sin(q) * s, u.y + Math.cos(q) * s, 5, 3, q, 0, 0.5]);
+      if (s) game.groundMarks.push([u.x - Math.sin(q) * s, u.y + Math.cos(q) * s, 5, 3, q, 0, 0.5]);
       else
         for (const g of [-14, 14])
-          game.pend.push([u.x - Math.sin(q) * g, u.y + Math.cos(q) * g, 9, 4.5, q, 0, 0.4]);
+          game.groundMarks.push([u.x - Math.sin(q) * g, u.y + Math.cos(q) * g, 9, 4.5, q, 0, 0.4]);
     }
   }
   if (!fight || game.t < (game.m.id === "m1" ? 9 : 4)) return;
@@ -347,7 +347,8 @@ function updatePlow(game: Game, u: Unit, dt: number, d: number, a: number) {
     u.walk += 560 * dt;
     if (u.walk > 20) {
       u.walk = 0;
-      for (const k of [-25, 25]) game.pend.push([u.x - s * k, u.y + c * k, 12, 7, u.leg, 0, 0.6]);
+      for (const k of [-25, 25])
+        game.groundMarks.push([u.x - s * k, u.y + c * k, 12, 7, u.leg, 0, 0.6]);
     }
     return;
   }

@@ -39,7 +39,7 @@ export function descend(game: Game, dt: number) {
   game.snd.play("step", 3);
   dust(game, p.x, p.y, 16, 26, 0.6);
   shockRing(game, p.x, p.y, 90, 0.8, 0.82, 0.85);
-  game.pend.push(
+  game.groundMarks.push(
     [p.x, p.y, 46, 42, 0, 0.16, 0],
     [p.x - 8, p.y, 8, 6, 1.57, 0, 1],
     [p.x + 8, p.y, 8, 6, 1.57, 0, 1],
