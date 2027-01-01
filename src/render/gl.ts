@@ -13,6 +13,11 @@ import { CAMERA_HEIGHT } from "./shaders/common";
 import { MESH } from "./whale";
 
 const BOX_VERTICES = 30;
+const SNOW_LAYERS = [
+  { size: 0.05, speed: 1.6, radius: 0.1, strength: 0.45, parallax: 1, offset: 0 },
+  { size: 0.085, speed: 1.5, radius: 0.075, strength: 0.65, parallax: 1.25, offset: 3 },
+  { size: 0.17, speed: 1.4, radius: 0.06, strength: 0.8, parallax: 1.7, offset: 9 },
+];
 type Vec3 = [number, number, number];
 type Axle = [number, number, number, number, number, number];
 export type UV = [number, number, number, number];
@@ -731,6 +736,25 @@ export class Renderer {
     }
     gl.disable(gl.BLEND);
   }
+  private drawSnow(t: number, { w, h }: MainTarget) {
+    const { gl } = this;
+    const u = this.use("snow");
+    gl.uniform2f(u.uRes, w, h);
+    gl.uniform1f(u.uT, t);
+    gl.uniform1f(u.uStorm, this.storm);
+    gl.bindVertexArray(this.nil);
+    // 発光バッファのαはここまで1。3層の合計が最大1.9になるので、半分の強さで引く。
+    gl.blendEquation(gl.FUNC_REVERSE_SUBTRACT);
+    for (const { size, speed, radius, strength, parallax, offset } of SNOW_LAYERS) {
+      const columns = Math.ceil(w / h / size) + 1;
+      const rows = Math.ceil(1 / size) + 1;
+      gl.uniform4f(u.uFlake, size, speed, radius, strength);
+      gl.uniform3f(u.uGrid, columns, parallax, offset);
+      gl.drawArrays(gl.TRIANGLES, 0, columns * rows * 3);
+    }
+    gl.blendEquation(gl.FUNC_ADD);
+  }
+
   private drawGlyphs(b: Batch) {
     const gl = this.gl;
     if (!b.n) return;
@@ -989,11 +1013,13 @@ export class Renderer {
     gl.depthMask(false);
     this.go(this.spr, false);
     gl.disable(gl.DEPTH_TEST);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    const weatherTime = t % 2000;
+    if (this.snow > 0) this.drawSnow(weatherTime, this.main);
     this.to(this.light);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     this.use("lit");
-    gl.blendFunc(gl.ONE, gl.ONE);
     this.go(this.lit, false);
     gl.disable(gl.BLEND);
     const [b0, b1, b2, b3] = this.bl;
@@ -1019,7 +1045,7 @@ export class Renderer {
     this.bind(u.uBloom, 4, b0.color);
     this.bind(u.uBloom2, 5, b2.color);
     this.bind(u.uNoise, 6, this.noise);
-    gl.uniform1f(u.uT, t % 2000);
+    gl.uniform1f(u.uT, weatherTime);
     gl.uniform1f(u.uHurt, this.hurt);
     gl.uniform1f(u.uDim, this.dim);
     gl.uniform1f(u.uSpeed, this.speed);
