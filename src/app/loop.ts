@@ -190,6 +190,7 @@ export function start(app: Session) {
     try {
       if (app.display) app.display.restore(level(app.display));
       app.drawing = "ready";
+      app.needsFrame = true;
     } catch (error) {
       app.drawing = "stalled";
       console.error(error);

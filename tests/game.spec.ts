@@ -51,8 +51,10 @@ test("初回起動から戦闘を開始し、一時停止して再開できる",
   await expect(page.locator("#hud")).toHaveAttribute("width", "800");
   await expect(page.locator("#pause")).toBeVisible();
   await expect(page.locator("#pad")).toBeHidden();
+  await expect(page.locator("#hint")).toBeVisible();
   expect((await music).headers()["content-type"]).toContain("audio/mpeg");
   await page.keyboard.press("Escape");
+  await expect(page.locator("#hint")).toBeHidden();
   await page.getByRole("button", { name: "戦闘に戻る" }).press("Enter");
   await expect(page.locator("body")).not.toHaveClass(/paused/);
   expect(errors).toEqual([]);
@@ -92,6 +94,9 @@ test("描画が途切れたら復帰を待ち、プレイヤーが再開する�
   await expect(warning).toHaveCount(0);
   await page.clock.runFor(17);
   await expect(canvas).toHaveAttribute("width", "520");
+  await page.getByRole("checkbox", { name: "描画を軽くする" }).press("Space");
+  await page.clock.runFor(17);
+  await expect(canvas).toHaveAttribute("width", "312");
   await resume.press("Enter");
   await expect(resume).toHaveCount(0);
 });
