@@ -111,6 +111,25 @@ const shaftRect = (q: Rect): Rect => ({
   y1: q.y1 + S.OY,
 });
 const rect = (x0: number, y0: number, x1: number, y1: number) => ({ x0, y0, x1, y1 });
+
+/** 始点が壁の中なら負の値。終点まで遮られなければ 1 以上。 */
+function wallEntry(b: Building, x: number, y: number, dx: number, dy: number) {
+  const left = b.x - b.w / 2 - x,
+    right = b.x + b.w / 2 - x;
+  if (left > Math.max(0, dx) || right < Math.min(0, dx)) return 1;
+  const top = b.y - b.d / 2 - y,
+    bottom = b.y + b.d / 2 - y;
+  if (top > Math.max(0, dy) || bottom < Math.min(0, dy)) return 1;
+
+  const x0 = left / dx,
+    x1 = right / dx,
+    y0 = top / dy,
+    y1 = bottom / dy,
+    enter = Math.max(Math.min(x0, x1), Math.min(y0, y1)),
+    exit = Math.min(Math.max(x0, x1), Math.max(y0, y1));
+  return exit >= enter && exit > 0 ? enter : 1;
+}
+
 export class World {
   b: Building[] = [];
   vents: Vent[] = [];
@@ -1222,21 +1241,19 @@ export class World {
       dy = y1 - y0 || 1e-6;
     for (const b of this.b) {
       if (!this.solid(b)) continue;
-      const a = (b.x - b.w / 2 - x0) / dx,
-        c = (b.x + b.w / 2 - x0) / dx,
-        d = (b.y - b.d / 2 - y0) / dy,
-        e = (b.y + b.d / 2 - y0) / dy;
-      const t0 = Math.max(Math.min(a, c), Math.min(d, e)),
-        t1 = Math.min(Math.max(a, c), Math.max(d, e));
-      if (t1 >= Math.max(0, t0) && t0 < best && t1 > 0) {
-        best = Math.max(0, t0);
+      const entry = wallEntry(b, x0, y0, dx, dy);
+      if (entry < best) {
+        best = Math.max(0, entry);
         hb = b;
       }
     }
     return [best, hb];
   }
   los(x0: number, y0: number, x1: number, y1: number) {
-    return this.ray(x0, y0, x1, y1)[0] >= 1;
+    const dx = x1 - x0 || 1e-6,
+      dy = y1 - y0 || 1e-6;
+    for (const b of this.b) if (this.solid(b) && wallEntry(b, x0, y0, dx, dy) < 1) return false;
+    return true;
   }
   free(x: number, y: number, r = 26) {
     return (

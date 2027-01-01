@@ -115,9 +115,6 @@ export function role(g: Game, u: Unit, dt: number, view: EnemyView): boolean {
     if (u.kind !== "turret") moveUnit(g, u, dt);
     return true;
   }
-  const see = g.w.los(u.x, u.y, p.x, p.y),
-    lit = g.lit > 0 && p === g.p,
-    ready = g.t > (g.m.id === "m1" ? 9 : 4);
   if (u.kind === "turret" && !u.wd) {
     u.wd = 1;
     if (!u.guard) u.guard = a;
@@ -138,6 +135,8 @@ export function role(g: Game, u: Unit, dt: number, view: EnemyView): boolean {
     }
     return true;
   }
+  const lit = g.lit > 0 && p === g.p,
+    ready = g.t > (g.m.id === "m1" ? 9 : 4);
   switch (u.kind) {
     case "drone": {
       // まわりを巡りながら照らす。照らし切ると、ほかの敵の狙いが正確になる
@@ -173,7 +172,8 @@ export function role(g: Game, u: Unit, dt: number, view: EnemyView): boolean {
       return true;
     }
     case "walker": {
-      const b = u.buddy && !u.buddy.dead && u.buddy.stun <= 0 && u.buddy.awake ? u.buddy : null,
+      const see = g.w.los(u.x, u.y, p.x, p.y),
+        b = u.buddy && !u.buddy.dead && u.buddy.stun <= 0 && u.buddy.awake ? u.buddy : null,
         flank = !!b && u.sd > 0 === ((g.t / 3.8) | 0) % 2 > 0;
       let m = a,
         v = 0,
@@ -249,6 +249,7 @@ export function role(g: Game, u: Unit, dt: number, view: EnemyView): boolean {
             }
           }
       }
+      const see = g.w.los(u.x, u.y, p.x, p.y);
       let m = way(g, u, see, a, p),
         v = d > 78 + (p === g.core ? p.r : 0) ? 88 : 0;
       const w = u.ward;
@@ -291,7 +292,8 @@ export function role(g: Game, u: Unit, dt: number, view: EnemyView): boolean {
       return true;
     }
     case "tank": {
-      const near = d < 185,
+      const see = g.w.los(u.x, u.y, p.x, p.y),
+        near = d < 185,
         m = near ? a + Math.PI : way(g, u, see, a, p),
         v = u.st ? 0 : near ? 46 : d > 520 || (!see && !lit) ? 52 : 0;
       drive(u, m, v, dt);
@@ -340,11 +342,14 @@ export function role(g: Game, u: Unit, dt: number, view: EnemyView): boolean {
       return true;
     }
     case "turret": {
-      const on = see && live && ready;
       if (!u.st) {
         const goal = u.guard + sin(g.t * 0.55 + u.ox) * 0.5;
         u.aim = turn(u.aim, goal, dt * 1.1);
-        if (on && ((d < EYE.r && abs(angleDelta(u.aim, a)) < EYE.h) || (lit && d < 460))) {
+        if (
+          ready &&
+          ((d < EYE.r && abs(angleDelta(u.aim, a)) < EYE.h) || (lit && d < 460)) &&
+          g.w.los(u.x, u.y, p.x, p.y)
+        ) {
           u.st = 1;
           u.t = 0.55;
           u.way = 0;
@@ -355,12 +360,13 @@ export function role(g: Game, u: Unit, dt: number, view: EnemyView): boolean {
         return true;
       }
       u.aim = turn(u.aim, a, dt * TURN.turret);
-      u.look = on && d < 450 ? 0 : u.look + dt;
+      const on = ready && d < 450 && g.w.los(u.x, u.y, p.x, p.y);
+      u.look = on ? 0 : u.look + dt;
       if (u.look > 1.6) {
         u.st = 0;
         return true;
       }
-      if (u.t <= 0 && on && abs(angleDelta(u.aim, a)) < 0.22 && d < 450) {
+      if (u.t <= 0 && on && abs(angleDelta(u.aim, a)) < 0.22) {
         fireShot(g, u, u.aim + (random() - 0.5) * (lit ? 0.03 : 0.1), 430, 78, 24, {
           side: u.way % 2 ? 4 : -4,
           off: 32,

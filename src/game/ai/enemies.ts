@@ -369,10 +369,9 @@ function updatePlow(game: Game, u: Unit, dt: number, d: number, a: number) {
   const G = u.obj && game.core && !game.core.dead ? game.core : game.p;
   a = Math.atan2(G.y - u.y, G.x - u.x);
   d = Math.hypot(G.x - u.x, G.y - u.y);
-  const see = G !== game.p || game.w.los(u.x, u.y, G.x, G.y),
-    ma = game.w.los(u.x, u.y, G.x, G.y)
-      ? a
-      : game.w.dir(G === game.p ? game.fP : game.fC, u.x, u.y, G.x, G.y);
+  const clear = game.w.los(u.x, u.y, G.x, G.y),
+    see = G !== game.p || clear,
+    ma = clear ? a : game.w.dir(G === game.p ? game.fP : game.fC, u.x, u.y, G.x, G.y);
   u.leg = turn(u.leg, ma, dt * 1.5);
   u.aim = u.leg;
   const v = d > 210 || !see ? f.spd * 1.5 : 20;
