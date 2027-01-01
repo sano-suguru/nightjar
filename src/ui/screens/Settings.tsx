@@ -201,7 +201,8 @@ export function Help(props: HelpProps & { back: () => void }) {
 }
 
 interface PauseProps extends HelpProps {
-  lost: boolean;
+  interrupted: boolean;
+  showWarning: boolean;
   objective: string;
   resume: () => void;
   retry: () => void;
@@ -222,7 +223,7 @@ export function Pause(props: PauseProps) {
   return (
     <div class="sheet mid">
       <h2>{tr("一時停止")}</h2>
-      {props.lost && (
+      {props.showWarning && (
         <p class="warn">
           {tr(
             "描画が途切れました。戻らないときは、ページを開き直してください。任務の達成状況と機体は保存されています。",
@@ -231,11 +232,13 @@ export function Pause(props: PauseProps) {
       )}
       <p>{tr(props.objective)}</p>
       <Options {...props} />
-      <button class="go" onClick={props.resume}>
+      <button class="go" disabled={props.interrupted} onClick={props.resume}>
         {tr("戦闘に戻る")}
       </button>
       <button onClick={() => setHelp(true)}>{tr("操作を見る")}</button>
-      <button onClick={props.retry}>{tr("最初からやり直す")}</button>
+      <button disabled={props.interrupted} onClick={props.retry}>
+        {tr("最初からやり直す")}
+      </button>
       <button onClick={props.abort}>{tr("依頼を破棄して戻る")}</button>
     </div>
   );

@@ -33,7 +33,8 @@ export function Screens({
         <Pause
           {...prefs}
           objective={app.game?.objText ?? ""}
-          lost={app.lost}
+          interrupted={app.drawing !== "ready"}
+          showWarning={app.drawing === "stalled"}
           resume={actions.resume}
           retry={actions.retry}
           abort={actions.abort}
