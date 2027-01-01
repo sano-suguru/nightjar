@@ -4,10 +4,11 @@ export const BOX_FLOATS = 16;
 export const BOXES_PER_ROW = 64;
 export const MATERIAL_TEXELS = BOX_FLOATS / 4;
 
-export function bakeMaterials(boxes: Float32Array, count: number) {
+export function bakeMaterials(boxes: Float32Array, count: number, buffer?: Float32Array) {
   const width = BOXES_PER_ROW * MATERIAL_TEXELS;
   const height = Math.ceil(count / BOXES_PER_ROW);
-  const pixels = new Float32Array(width * height * 4);
+  const size = width * height * 4;
+  const pixels = buffer && buffer.length >= size ? buffer : new Float32Array(size);
   pixels.set(boxes.subarray(0, count * BOX_FLOATS));
   for (let i = 0; i < count; i++) {
     const offset = i * BOX_FLOATS;

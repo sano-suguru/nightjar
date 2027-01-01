@@ -1,6 +1,8 @@
 import {
   boxVertex,
   boxFragment,
+  roadFragment,
+  plateFragment,
   farFragment,
   farDepth,
   intactDepth,
@@ -25,6 +27,7 @@ const empty = {
   uAtl: null,
   uAx: null,
   uBeam: null,
+  uBeamNear: null,
   uBend: null,
   uBloom: null,
   uBloom2: null,
@@ -45,6 +48,7 @@ const empty = {
   uMaterials: null,
   uMode: null,
   uNoise: null,
+  uOutline: null,
   uP: null,
   uPiv: null,
   uPos: null,
@@ -120,6 +124,8 @@ export function createPrograms(gl: WebGL2RenderingContext) {
   try {
     const pipeline = {
       box: link(boxVertex, boxFragment),
+      road: link(boxVertex, roadFragment),
+      plate: link(boxVertex, plateFragment),
       far: link(screenVertex, farFragment),
       farDepth: link(boxVertex, farDepth),
       intactDepth: link(boxVertex, intactDepth),

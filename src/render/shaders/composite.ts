@@ -30,7 +30,8 @@ out vec4 o;
 uniform sampler2D uCol, uEm, uDep, uLight, uBloom, uBloom2, uNoise;
 uniform float uT, uHurt, uDim, uSpeed, uStorm, uSnow, uHaze;
 uniform vec3 uAmb;
-uniform vec4 uBeam[3];
+uniform vec4 uBeam[3], uOutline;
+uniform float uBeamNear;
 uniform vec2 uRes;
 float hs(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -70,11 +71,31 @@ void main() {
   em *= 1. - .35 * me;
   vec3 amb = uAmb * mix(1., .62, smoothstep(0., 900., -z));
   float bs = 0.;
-  for (int i = 0; i < 3; i++) {
-    vec4 b = uBeam[i];
-    if (b.w <= 0.)
-      continue;
-    bs += b.w * (1. - smoothstep(b.z * .72, b.z, length(W.xy - b.xy))) * step(-7000., z);
+  vec3 beams = vec3(0.);
+  if (w >= uBeamNear) {
+    // 光の柱(視線と円柱の交わりの長さ)
+    vec2 p0 = uCam + vec2(0., ${CAMERA_HEIGHT}. * uTilt), dd = q - vec2(0., ${CAMERA_HEIGHT}. * uTilt);
+    float A = dot(dd, dd) + 1e-3;
+    for (int i = 0; i < 3; i++) {
+      vec4 b = uBeam[i];
+      if (b.w <= 0.)
+        break;
+      bs += b.w * (1. - smoothstep(b.z * .72, b.z, length(W.xy - b.xy))) * step(-7000., z);
+      vec2 r = p0 - b.xy;
+      float B = dot(r, dd), C = dot(r, r) - b.z * b.z, h = B * B - A * C;
+      if (h <= 0.)
+        continue;
+      h = sqrt(h);
+      float w0 = max((-B - h) / A, .3), w1 = min((-B + h) / A, min(w, 8.));
+      if (w1 <= w0)
+        continue;
+      float L = (w1 - w0) * ${CAMERA_HEIGHT}., mc = dot(r, r) - B * B / A,
+            ed = 1. - clamp(mc / (b.z * b.z), 0., 1.);
+      float wm = (w0 + w1) * .5;
+      vec2 pm = p0 + dd * wm - b.xy;
+      float st = .62 + .55 * texture(uNoise, vec2(atan(pm.y, pm.x) * .32, uT * .004)).r;
+      beams += vec3(.90, .92, .94) * b.w * (1. - exp(-L / 1000.)) * ed * st * .95;
+    }
   }
   vec3 x = a * (1. + .35 * me) * (amb + l + vec3(1., .99, .97) * bs * .46);
   // 墨の線: 平面では0になる奥行きの2階差分
@@ -82,49 +103,36 @@ void main() {
         dr = texture(uDep, uv + vec2(px.x, 0.)).r, du = texture(uDep, uv + vec2(0., px.y)).r,
         dn = texture(uDep, uv - vec2(0., px.y)).r;
   float lap = abs(dl + dr - 2. * dz) + abs(du + dn - 2. * dz), th = .00022 * u * w;
-  float ink = smoothstep(th, th * 4., lap) * exp(min(z, 0.) / 2600.);
+  float glowFade = exp(min(z, 0.) / 5200.), fade = glowFade * glowFade;
+  float ink = smoothstep(th, th * 4., lap) * fade;
   x *= 1. - .62 * ink;
-  x += em * exp(min(z, 0.) / 5200.);
-  // 奥行きの霞と、層ごとに流れる靄
-  float f = 1. - exp(-max(0., -z - 60.) * (1. + uHaze * 1.6) / 2100.);
-  x = mix(x,
-          fogc(z * (1. + uHaze * 1.3)) * mix(vec3(1.), vec3(1.16, 1.06, .95), uHaze) +
-              em * uHaze * exp(z / 2600.) * .9,
-          f);
-  for (int i = 0; i < 4; i++) {
-    float zi = i == 0 ? -230. : i == 1 ? -760. : i == 2 ? -1700. : -3400.;
-    if (z > zi)
-      continue;
-    float wi = 1. - zi / ${CAMERA_HEIGHT}.;
-    vec2 p = uCam + q * wi + vec2(0., zi * uTilt);
-    float s = 700. + float(i) * 900.;
-    float m = texture(uNoise, p / s + vec2(uT * .006, float(i) * .37)).g * .62 +
-              texture(uNoise, p / s * 2.7 - vec2(uT * .009, 0.)).r * .38;
-    m = smoothstep(.46, .86, m) * (.30 + .07 * float(i));
-    x = mix(x, fogc(zi * 1.7) * 1.25 + vec3(.022, .024, .027), m);
+  x += em * glowFade;
+  if (z < -60.) {
+    float f = 1. - exp((z + 60.) * (1. + uHaze * 1.6) / 2100.);
+    x = mix(x,
+            fogc(z * (1. + uHaze * 1.3)) * mix(vec3(1.), vec3(1.16, 1.06, .95), uHaze) +
+                em * uHaze * fade * .9,
+            f);
+    // 霧は層ごとに縮尺が一定。遮蔽物の境界でも隣の画素に依存せずに縮小率を求める。
+    vec2 footprint = 2. * vec2(textureSize(uNoise, 0)) / (uS * uRes);
+    float texels = max(footprint.x, footprint.y);
+    const float detail = 2.7;
+    for (int i = 0; i < 4; i++) {
+      float zi = i == 0 ? -230. : i == 1 ? -760. : i == 2 ? -1700. : -3400.;
+      if (z > zi)
+        break;
+      float wi = 1. - zi / ${CAMERA_HEIGHT}.;
+      vec2 p = uCam + q * wi + vec2(0., zi * uTilt);
+      float s = 700. + float(i) * 900.;
+      float level = log2(texels * wi / s);
+      vec2 cloud = p / s + vec2(uT * .006, float(i) * .37), edge = p / s * detail - vec2(uT * .009, 0.);
+      float m = textureLod(uNoise, cloud, level).g * .62 +
+                textureLod(uNoise, edge, level + log2(detail)).r * .38;
+      m = smoothstep(.46, .86, m) * (.30 + .07 * float(i));
+      x = mix(x, fogc(zi * 1.7) * 1.25 + vec3(.022, .024, .027), m);
+    }
   }
-  // 光の柱(視線と円柱の交わりの長さ)
-  vec2 p0 = uCam + vec2(0., ${CAMERA_HEIGHT}. * uTilt), dd = q - vec2(0., ${CAMERA_HEIGHT}. * uTilt);
-  float A = dot(dd, dd) + 1e-3;
-  for (int i = 0; i < 3; i++) {
-    vec4 b = uBeam[i];
-    if (b.w <= 0.)
-      continue;
-    vec2 r = p0 - b.xy;
-    float B = dot(r, dd), C = dot(r, r) - b.z * b.z, h = B * B - A * C;
-    if (h <= 0.)
-      continue;
-    h = sqrt(h);
-    float w0 = max((-B - h) / A, .3), w1 = min((-B + h) / A, min(w, 8.));
-    if (w1 <= w0)
-      continue;
-    float L = (w1 - w0) * ${CAMERA_HEIGHT}., mc = dot(r, r) - B * B / A,
-          ed = 1. - clamp(mc / (b.z * b.z), 0., 1.);
-    float wm = (w0 + w1) * .5;
-    vec2 pm = p0 + dd * wm - b.xy;
-    float st = .62 + .55 * texture(uNoise, vec2(atan(pm.y, pm.x) * .32, uT * .004)).r;
-    x += vec3(.90, .92, .94) * b.w * (1. - exp(-L / 1000.)) * ed * st * .95;
-  }
+  x += beams;
   x += bl * .8;
   if (z > -3. && z < 3.) {
     vec2 p = W.xy;
@@ -133,21 +141,25 @@ void main() {
               texture(uEm, uv + vec2((texture(uNoise, p / 40.).g - .5) * .010, .022)).rgb * .8;
     x += rf * wet * .9;
   }
-  float nb = min(
-      min(texture(uCol, uv + vec2(px.x * 1.5, 0.)).a, texture(uCol, uv - vec2(px.x * 1.5, 0.)).a),
-      min(texture(uCol, uv + vec2(0., px.y * 1.5)).a, texture(uCol, uv - vec2(0., px.y * 1.5)).a));
-  x = mix(x, vec3(.02, .03, .04), (1. - smoothstep(.62, .93, nb)) * (1. - me) * .85);
-  if (z > -60.) {
-    vec2 fw = uCam + q;
-    float fg = texture(uNoise, (fw * .55 + vec2(uT * 26., -uT * 9.)) / 900.).g * .6 +
-               texture(uNoise, (fw + vec2(uT * 60., -uT * 18.)) / 520.).r * .4;
-    fg = smoothstep(.38, .9, fg) * (.08 + .36 * uStorm);
-    x = mix(x, uAmb * .86, fg * uSnow);
+  if (all(lessThanEqual(abs(uv - uOutline.xy), uOutline.zw + 2. * px))) {
+    float nb = min(
+        min(texture(uCol, uv + vec2(px.x * 1.5, 0.)).a, texture(uCol, uv - vec2(px.x * 1.5, 0.)).a),
+        min(texture(uCol, uv + vec2(0., px.y * 1.5)).a, texture(uCol, uv - vec2(0., px.y * 1.5)).a));
+    x = mix(x, vec3(.02, .03, .04), (1. - smoothstep(.62, .93, nb)) * (1. - me) * .85);
   }
-  vec2 sf = vec2(uv.x * uRes.x / uRes.y, uv.y), cm = vec2(uCam.x, -uCam.y) * .0011;
-  x += (flakes(sf + cm, .05, 1.6, .10) * .45 + flakes(sf + cm * 1.25 + 3., .085, 1.5, .075) * .65 +
-        flakes(sf + cm * 1.7 + 9., .17, 1.4, .06) * .8) *
-       (uAmb * .62 + l * .25) * uSnow;
+  if (uSnow > 0.) {
+    if (z > -60.) {
+      vec2 fw = uCam + q;
+      float fg = texture(uNoise, (fw * .55 + vec2(uT * 26., -uT * 9.)) / 900.).g * .6 +
+                 texture(uNoise, (fw + vec2(uT * 60., -uT * 18.)) / 520.).r * .4;
+      fg = smoothstep(.38, .9, fg) * (.08 + .36 * uStorm);
+      x = mix(x, uAmb * .86, fg * uSnow);
+    }
+    vec2 sf = vec2(uv.x * uRes.x / uRes.y, uv.y), cm = vec2(uCam.x, -uCam.y) * .0011;
+    x += (flakes(sf + cm, .05, 1.6, .10) * .45 + flakes(sf + cm * 1.25 + 3., .085, 1.5, .075) * .65 +
+          flakes(sf + cm * 1.7 + 9., .17, 1.4, .06) * .8) *
+         (uAmb * .62 + l * .25) * uSnow;
+  }
   x *= 1. - dot(cc, cc) * .95;
   x += vec3(.55, .03, .02) * uHurt * .42 * smoothstep(.34, .7, dot(cc, cc) * 1.6);
   x = max(x, 0.);

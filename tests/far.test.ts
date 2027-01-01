@@ -28,3 +28,18 @@ it("遠景の回転と傾斜を次の行にも焼き込み、元の描画デー�
   );
   expect(pixels[offset + BOX_FLOATS]).toBe(0);
 });
+
+it("昇降機の壁が動くときは必要な行だけ更新し、足りなくなったら領域を広げる", () => {
+  const boxes = new Float32Array(BOX_FLOATS * (BOXES_PER_ROW + 1));
+  const first = bakeMaterials(boxes, BOXES_PER_ROW);
+  boxes[2] = -150;
+  const moved = bakeMaterials(boxes, 1, first.pixels);
+  expect(moved.pixels).toBe(first.pixels);
+  expect(moved.pixels[2]).toBe(-150);
+  const more = bakeMaterials(boxes, BOXES_PER_ROW + 1, moved.pixels);
+  expect(more.pixels).not.toBe(first.pixels);
+  expect(more.height).toBe(2);
+  const less = bakeMaterials(boxes, 1, more.pixels);
+  expect(less.pixels).toBe(more.pixels);
+  expect(less.height).toBe(1);
+});
