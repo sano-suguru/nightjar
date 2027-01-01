@@ -61,9 +61,10 @@ function tread(g: Game, u: Unit, dt: number) {
   const q = u.leg,
     s = u.stepN % 2 ? 7 : -7;
   if (u.kind === "tank")
-    for (const k of [-15, 15]) g.pend.push([u.x - sin(q) * k, u.y + cos(q) * k, 9, 4.5, q, 0, 0.4]);
+    for (const k of [-15, 15])
+      g.groundMarks.push([u.x - sin(q) * k, u.y + cos(q) * k, 9, 4.5, q, 0, 0.4]);
   else
-    g.pend.push([
+    g.groundMarks.push([
       u.x - sin(q) * s,
       u.y + cos(q) * s,
       u.kind === "shield" ? 8 : 5,

@@ -179,7 +179,7 @@ export function updateMech(game: Game, u: Unit, c: MechControl, dt: number) {
         fy = Math.sin(d);
       if (s.legs.vis !== "tank")
         for (const offset of [-8, 8]) {
-          game.pend.push([u.x - fy * offset, u.y + fx * offset, 9, 2.2, d, 0, 0.5]);
+          game.groundMarks.push([u.x - fy * offset, u.y + fx * offset, 9, 2.2, d, 0, 0.5]);
           if (Math.random() < dt * 40)
             sparks(game, u.x - fy * offset, u.y + fx * offset, 2, 2, d, 0.7, false);
         }
@@ -200,7 +200,15 @@ export function updateMech(game: Game, u: Unit, c: MechControl, dt: number) {
         });
     }
     if (u === game.p && u.boost > 0.75 && Math.random() < dt * 26)
-      game.pend.push([u.x - Math.cos(u.aim) * 20, u.y - Math.sin(u.aim) * 20, 15, 12, 0, 0.055, 0]);
+      game.groundMarks.push([
+        u.x - Math.cos(u.aim) * 20,
+        u.y - Math.sin(u.aim) * 20,
+        15,
+        12,
+        0,
+        0.055,
+        0,
+      ]);
   }
   const v = Math.hypot(u.vx, u.vy);
   u.lag = turn(
@@ -226,10 +234,11 @@ export function updateMech(game: Game, u: Unit, c: MechControl, dt: number) {
       sx = -Math.sin(q),
       sy = Math.cos(q);
     if (s.legs.vis === "tank")
-      for (const k of [-12, 12]) game.pend.push([u.x + sx * k, u.y + sy * k, 4, 4.5, q, 0, 0.45]);
+      for (const k of [-12, 12])
+        game.groundMarks.push([u.x + sx * k, u.y + sy * k, 4, 4.5, q, 0, 0.45]);
     else {
       const k = u.stepN % 2 ? 8 : -8;
-      game.pend.push([u.x + sx * k, u.y + sy * k, 6, 3.4, q, 0, 0.6]);
+      game.groundMarks.push([u.x + sx * k, u.y + sy * k, 6, 3.4, q, 0, 0.6]);
       if (u === game.p && u.boost < 0.8) game.snd.play("step", 0.8);
     }
   }

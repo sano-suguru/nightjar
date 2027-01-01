@@ -210,9 +210,9 @@ out vec2 vG;
 void main() {
   vG = i0.xy;
   vP = aP;
-  vA = i1.xy;
+  vA = i1.yz;
   vec2 q = aP * i0.zw;
-  float a = i1.z;
+  float a = i1.x;
   vec2 r = vec2(q.x * cos(a) - q.y * sin(a), q.x * sin(a) + q.y * cos(a));
   gl_Position = vec4((i0.xy + r) / uWorld * 2. - 1., 0., 1.);
 }
@@ -225,7 +225,12 @@ out vec4 o;
 uniform sampler2D uNoise;
 in vec2 vG;
 void main() {
+  float t = step(max(abs(vP.x), abs(vP.y)), .95);
   float d = length(vP);
+  if (vA.x < .2) {
+    o = vec4(vA.x * smoothstep(1., .25, d), vA.y * t, 0., 0.);
+    return;
+  }
   float an = atan(vP.y, vP.x);
   vec2 c = vec2(cos(an), sin(an));
   float ray = texture(uNoise, c * .23 + vG * .0137).r,
@@ -233,9 +238,6 @@ void main() {
         blot = texture(uNoise, vP * .21 + vG * .011).r;
   float rr = .34 + .95 * pow(ray, 1.6) + .30 * (fine - .5);
   float s = smoothstep(rr, rr * .22, d + (blot - .5) * .42) * smoothstep(1., .86, d);
-  if (vA.x < .2)
-    s = smoothstep(1., .25, d);
-  float t = step(max(abs(vP.x), abs(vP.y)), .95);
   o = vec4(vA.x * s, vA.y * t, 0., 0.);
 }
 `;

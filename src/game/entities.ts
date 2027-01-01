@@ -1,6 +1,16 @@
 import type { Spec, Weapon } from "../content/equipment";
 import type { Building } from "../world/world";
 
+export type GroundMark = readonly [
+  x: number,
+  y: number,
+  halfWidth: number,
+  halfHeight: number,
+  rotation: number,
+  scorch: number,
+  track: number,
+];
+
 export type FoeKind = keyof typeof FOE;
 
 export type Kind = FoeKind | "ace" | "player";

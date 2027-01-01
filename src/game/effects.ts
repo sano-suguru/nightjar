@@ -201,7 +201,15 @@ function smallExplosion(game: Game, x: number, y: number, z: number, s: number, 
   }
   sparks(game, x, y, z, lv ? 9 : 6, th, TAU, true);
   if (game.w.onDeck(x, y) && low)
-    game.pend.push([x, y, s * (lv ? 0.95 : 0.55), s * (lv ? 0.85 : 0.5), th, lv ? 0.55 : 0.3, 0]);
+    game.groundMarks.push([
+      x,
+      y,
+      s * (lv ? 0.95 : 0.55),
+      s * (lv ? 0.85 : 0.5),
+      th,
+      lv ? 0.55 : 0.3,
+      0,
+    ]);
 }
 
 /** 爆発。白い閃光、火の塊、黒煙、残り火の順。k: tank 熱槽の火柱 / air 空中の小さな破裂 / dust 火より粉塵 */
@@ -375,12 +383,12 @@ export function explosion(
     if (s > 34 && game.w.onDeck(x, y)) game.smol.push({ x, y, t: 5 + s * 0.05, s });
     if (game.smol.length > 14) game.smol.shift();
     if (game.w.onDeck(x, y)) {
-      game.pend.push([x, y, s * 1.55, s * 1.45, th, 0.8, 0]);
+      game.groundMarks.push([x, y, s * 1.55, s * 1.45, th, 0.8, 0]);
       for (let i = 0; i < 3 + s * 0.05; i++) {
         const a = th + rnd() * TAU,
           q = s * (0.7 + rnd() * 0.9),
           l = s * (0.12 + rnd() * 0.3);
-        game.pend.push([
+        game.groundMarks.push([
           x + Math.cos(a) * q,
           y + Math.sin(a) * q,
           l * 1.6,

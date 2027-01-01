@@ -1,4 +1,5 @@
 import type { Cut } from "../core/geometry";
+import type { GroundMark } from "../game/entities";
 import type { District } from "../world/roads";
 import type { Scar } from "../world/scar";
 import { groundMask, MASK_SIZE } from "./ground";
@@ -63,7 +64,7 @@ export class Renderer {
   act = new Batch(4200, BF);
   spr = new Batch(3000, SF);
   lit = new Batch(240, LF);
-  decb = new Batch(400, 8);
+  private readonly stamps = new Batch(400, 8);
   g0 = new Batch(200, GF);
   g1 = new Batch(200, GF);
   private noise!: WebGLTexture;
@@ -71,8 +72,8 @@ export class Renderer {
   private scarT!: WebGLTexture;
   private mask!: WebGLTexture;
   private district: District | null = null;
-  private decal!: Tgt;
-  private dec: number[] = [];
+  private blank!: WebGLTexture;
+  private decal: Tgt | undefined;
   private fade = 0;
   W = 2400;
   H = 2400;
@@ -171,12 +172,20 @@ export class Renderer {
     };
     for (const b of [this.far, this.mid, this.deck, this.act, this.cast, this.fort, this.fort2])
       set(b, cube, true);
-    for (const b of [this.spr, this.lit, this.g0, this.g1, this.decb]) set(b, quad, false);
+    for (const b of [this.spr, this.lit, this.g0, this.g1, this.stamps]) set(b, quad, false);
     this.noise = noiseTexture(gl);
-    this.atlas = this.tex(1, 1, new Uint8Array(4));
-    this.scarT = this.tex(1, 1, new Uint8Array(4));
-    this.mask = this.tex(1, 1, new Uint8Array([0, 0, 255, 255]));
-    this.decal = this.target(1, 1);
+    this.atlas = this.texture();
+    this.blank = this.surface(1, 1, gl.RG8);
+    this.mask = this.texture();
+    this.setMask(null);
+  }
+  private setMask(district: District | null) {
+    const gl = this.gl;
+    const data = district ? groundMask(district) : new Uint8Array([0, 0, 255, 255]);
+    const size = district ? MASK_SIZE : 1;
+    gl.bindTexture(gl.TEXTURE_2D, this.mask);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    this.district = district;
   }
   /** 新しい戦場を受け取る */
   setGround(district: District | null, W: number, H: number, scar: Scar) {
@@ -186,27 +195,13 @@ export class Renderer {
     this.scar = scar;
     scar.lo = 0;
     scar.hi = scar.ny - 1;
-    this.dec.length = 0;
+    this.stamps.n = 0;
     this.cuts = [];
-    if (this.district !== district) {
-      const data = district ? groundMask(district) : new Uint8Array([0, 0, 255, 255]);
-      const size = district ? MASK_SIZE : 1;
-      gl.bindTexture(gl.TEXTURE_2D, this.mask);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
-      this.district = district;
-    }
-    gl.deleteTexture(this.scarT);
-    this.scarT = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.scarT);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG8, scar.nx, scar.ny);
-    for (const q of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
-      gl.texParameteri(gl.TEXTURE_2D, q, gl.LINEAR);
-    for (const q of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
-      gl.texParameteri(gl.TEXTURE_2D, q, gl.CLAMP_TO_EDGE);
+    if (this.district !== district) this.setMask(district);
+    if (this.scarT) gl.deleteTexture(this.scarT);
+    this.scarT = this.surface(scar.nx, scar.ny, gl.RG8);
     this.free(this.decal);
-    this.decal = this.target(Math.min(1600, (W / 1.5) | 0), Math.min(4000, (H / 1.5) | 0));
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    this.decal = undefined;
   }
   setAtlas(c: HTMLCanvasElement) {
     const gl = this.gl;
@@ -215,20 +210,24 @@ export class Renderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.generateMipmap(gl.TEXTURE_2D);
   }
-  private tex(w: number, h: number, d: Uint8Array | null) {
+  private texture() {
     const gl = this.gl,
       t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, d);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return t;
   }
-  private target(w: number, h: number): Tgt {
+  private surface(w: number, h: number, format: GLenum = this.gl.RGBA8) {
+    const texture = this.texture();
+    this.gl.texStorage2D(this.gl.TEXTURE_2D, 1, format, w, h);
+    return texture;
+  }
+  private target(w: number, h: number, format: GLenum = this.gl.RGBA8): Tgt {
     const gl = this.gl,
       fb = gl.createFramebuffer(),
-      color = this.tex(w, h, null);
+      color = this.surface(w, h, format);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, color, 0);
     return { fb, color, w, h };
@@ -257,7 +256,7 @@ export class Renderer {
       gl.deleteTexture(this.main.depth);
     }
     const base = this.target(w, h);
-    const emission = this.tex(w, h, null);
+    const emission = this.surface(w, h);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, emission, 0);
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
     const depth = gl.createTexture();
@@ -522,8 +521,10 @@ export class Renderer {
   addLight(x: number, y: number, z: number, rad: number, r: number, g: number, b: number) {
     this.l(x, y, z, rad, r, g, b);
   }
-  stamp(x: number, y: number, sx: number, sy: number, rot: number, scorch: number, track: number) {
-    if (this.dec.length < 3200) this.dec.push(x, y, sx, sy, scorch, track, rot, 0);
+  stamp(mark: GroundMark) {
+    const b = this.stamps;
+    if (b.n >= b.max) return;
+    b.a.set(mark, b.n++ * b.f);
   }
   /** 0煙 1光 2筋 3輪 4破片 5一様な線 */
   s(
@@ -668,6 +669,39 @@ export class Renderer {
     else gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b.n);
   }
 
+  private drawStamps(dt: number) {
+    const { gl, stamps, W, H } = this;
+    this.fade += dt;
+    const wipe = this.fade > 0.8;
+    if (wipe) this.fade = 0;
+    if (!stamps.n && (!wipe || !this.decal)) return;
+    this.decal ??= this.target(
+      Math.min(1600, (W / 1.5) | 0),
+      Math.min(4000, (H / 1.5) | 0),
+      gl.RG8,
+    );
+    this.to(this.decal);
+    gl.disable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    const u = this.use("dec");
+    this.bind(u.uNoise, 0, this.noise);
+    gl.uniform2f(u.uWorld, W, H);
+    if (stamps.n) {
+      this.up(stamps);
+      this.go(stamps, false);
+      stamps.n = 0;
+    }
+    if (wipe) {
+      this.stamp([W / 2, H / 2, W, H, 0, 0, 1.6 / 255]);
+      this.up(stamps);
+      gl.blendEquation(gl.FUNC_REVERSE_SUBTRACT);
+      this.go(stamps, false);
+      gl.blendEquation(gl.FUNC_ADD);
+      stamps.n = 0;
+    }
+    gl.disable(gl.BLEND);
+  }
   readyForFrame(title: boolean) {
     const { gl, titleFrame } = this;
     if (!titleFrame) return true;
@@ -733,36 +767,7 @@ export class Renderer {
       sc.lo = sc.ny;
       sc.hi = -1;
     }
-    this.fade += dt;
-    const wipe = this.fade > 0.8;
-    if (this.dec.length || wipe) {
-      gl.disable(gl.DEPTH_TEST);
-      gl.disable(gl.STENCIL_TEST);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE);
-      this.to(this.decal);
-      const u = this.use("dec");
-      this.bind(u.uNoise, 0, this.noise);
-      gl.uniform2f(u.uWorld, this.W, this.H);
-      const B = this.decb;
-      if (this.dec.length) {
-        const n = Math.min(this.dec.length / 8, 400);
-        B.a.set(this.dec.splice(0, n * 8));
-        B.n = n;
-        this.up(B);
-        this.go(B, false);
-      }
-      if (wipe) {
-        this.fade = 0;
-        B.a.set([this.W / 2, this.H / 2, this.W, this.H, 0, 1.6 / 255, 0, 0]);
-        B.n = 1;
-        this.up(B);
-        gl.blendEquation(gl.FUNC_REVERSE_SUBTRACT);
-        this.go(B, false);
-        gl.blendEquation(gl.FUNC_ADD);
-      }
-      gl.disable(gl.BLEND);
-    }
+    this.drawStamps(dt);
     this.shadeMap();
     this.to(this.main);
     gl.depthMask(true);
@@ -788,7 +793,7 @@ export class Renderer {
       if (program === "wall") return;
       this.bind(u.uScar, 2, this.scarT);
       this.bind(u.uMask, 3, this.mask);
-      this.bind(u.uDecal, 4, this.decal.color);
+      this.bind(u.uDecal, 4, this.decal?.color ?? this.blank);
       gl.uniform2f(u.uWorld, this.W, this.H);
       gl.uniform1f(u.uT, t);
       gl.uniform2f(u.uOpen, this.open[0], this.open[1]);
