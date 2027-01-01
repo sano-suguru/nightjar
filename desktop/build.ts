@@ -9,16 +9,17 @@ import electron from "electron/package.json" with { type: "json" };
 import { Data, NtExecutable, NtExecutableResource, Resource } from "resedit";
 
 import game from "./app/package.json" with { type: "json" };
-import { archive } from "./archive.mjs";
+import { archive } from "./archive.ts";
 
 const app = path.join(import.meta.dirname, "app");
 const web = path.join(app, "web");
 const out = path.join(import.meta.dirname, "out");
 const { version } = game;
-const copy = (source, target) =>
+type Platform = "linux" | "win32";
+const copy = (source: string, target: string) =>
   fs.cpSync(source, target, { recursive: true, mode: fs.constants.COPYFILE_FICLONE });
 
-function windowsResources(file) {
+function windowsResources(file: string) {
   const exe = NtExecutable.from(fs.readFileSync(file), { ignoreCert: true });
   const resources = NtExecutableResource.from(exe);
   const icons = Data.IconFile.from(fs.readFileSync(new URL("./icon.ico", import.meta.url)));
@@ -29,7 +30,9 @@ function windowsResources(file) {
     icons.icons.map((icon) => icon.data),
   );
   const [info] = Resource.VersionInfo.fromEntries(resources.entries);
+  assert(info, "Windows のバージョン情報がありません");
   const [lang] = info.getAllLanguagesForStringValues();
+  assert(lang, "Windows の言語情報がありません");
   info.setStringValues(lang, {
     ProductName: "Nightjar",
     FileDescription: "Nightjar",
@@ -45,7 +48,7 @@ function windowsResources(file) {
   fs.writeFileSync(file, Buffer.from(exe.generate()));
 }
 
-function copySteam(target, platform) {
+function copySteam(target: string, platform: Platform) {
   const id = path.join(app, "steam_appid.txt");
   if (!fs.existsSync(id)) return;
   assert.match(fs.readFileSync(id, "utf8").trim(), /^[1-9]\d*$/, "Steam App ID を確認してください");
@@ -58,7 +61,7 @@ function copySteam(target, platform) {
   }
 }
 
-async function prepare(target, platform) {
+async function prepare(target: string, platform: Platform) {
   const zip = await downloadArtifact({
     version: electron.version,
     artifactName: "electron",
@@ -81,12 +84,12 @@ async function prepare(target, platform) {
   }
 
   const resources = path.join(target, "resources/app");
-  for (const file of ["main.js", "preload.js", "saves.cjs", "package.json", "web"])
+  for (const file of ["dist", "package.json", "web"])
     copy(path.join(app, file), path.join(resources, file));
   copySteam(resources, platform);
 }
 
-function markDemo(directory) {
+function markDemo(directory: string) {
   const file = path.join(directory, "index.html");
   const html = fs.readFileSync(file, "utf8");
   const demo = html.replace(/<html(?=[\s>])/, "<html data-demo");
@@ -104,15 +107,15 @@ const demoWeb = path.join(staging.path, "demo");
 copy(web, demoWeb);
 markDemo(demoWeb);
 
-const packages = [
+const packages: [directory: string, file: string, prefix?: string][] = [
   [web, `Nightjar-${version}-Web.zip`],
   [demoWeb, `NightjarDemo-${version}-Web.zip`],
 ];
-const outputs = [];
+const outputs: string[] = [];
 for (const [os, platform] of [
   ["Linux", "linux"],
   ["Windows", "win32"],
-]) {
+] as const) {
   const full = path.join(staging.path, `Nightjar-${os}`);
   await prepare(full, platform);
   const demo = path.join(staging.path, `NightjarDemo-${os}`);
@@ -125,7 +128,7 @@ for (const [os, platform] of [
   for (const [name, directory] of [
     ["Nightjar", full],
     ["NightjarDemo", demo],
-  ]) {
+  ] as const) {
     packages.push([directory, `${name}-${version}-${os}-x64.zip`, `${name}-${os}/`]);
     outputs.push(directory);
   }

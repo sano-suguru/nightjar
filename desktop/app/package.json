@@ -3,7 +3,7 @@
   "version": "0.9.0",
   "private": true,
   "description": "ナイトジャー 灰域残存",
-  "main": "main.js",
+  "main": "dist/main.cjs",
   "optionalDependencies": {
     "steamworks.js": "0.4.0"
   },

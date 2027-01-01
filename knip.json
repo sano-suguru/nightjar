@@ -3,7 +3,7 @@
   "workspaces": {
     ".": { "entry": ["src/main.ts"] },
     "desktop": {},
-    "desktop/app": { "entry": ["preload.js"] }
+    "desktop/app": { "entry": ["main.ts", "preload.ts"] }
   },
   "rules": { "cycles": "error" }
 }

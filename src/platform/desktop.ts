@@ -1,6 +1,6 @@
 import type { SaveStorage } from "../save/storage";
 
-interface Desktop extends SaveStorage {
+export interface Desktop extends SaveStorage {
   quit(): void;
   achieve(id: string): void;
   full(): void;

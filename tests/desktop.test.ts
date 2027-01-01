@@ -4,13 +4,12 @@ import { join } from "node:path";
 
 import { it, expect } from "vitest";
 
-import { saveFiles } from "../desktop/app/saves.cjs";
+import { saveFiles } from "../desktop/app/saves";
 import { fresh } from "../src/save/profile";
 import { openSave } from "../src/save/storage";
 
-it("PC 版は体験版の控えを引き継ぎ、自分のファイルだけを更新する", async ({ onTestFinished }) => {
-  const root = mkdtempDisposableSync(join(tmpdir(), "nightjar-"));
-  onTestFinished(() => root.remove());
+it("PC 版は体験版の控えを引き継ぎ、自分のファイルだけを更新する", async () => {
+  using root = mkdtempDisposableSync(join(tmpdir(), "nightjar-"));
   const demo = saveFiles(root.path, true);
   const full = saveFiles(root.path, false);
   const profile = fresh("ja", false);
@@ -27,7 +26,18 @@ it("PC 版は体験版の控えを引き継ぎ、自分のファイルだけを�
   expect(openSave(full, profile).active.done).toEqual(["m1", "m2"]);
   writeFileSync(join(dir, "profile.json"), "{}");
   expect(openSave(full, profile).active.done).toEqual(["m1"]);
-  expect(() => full.save("not json", "{}")).toThrow(SyntaxError);
-  expect(() => full.save("x".repeat(1000001), "{}")).toThrow("Invalid save");
-  expect(openSave(full, profile).active.done).toEqual(["m1"]);
+});
+
+it("PC 版はセーブ本体と控えの両方を検証してから書き換える", () => {
+  using root = mkdtempDisposableSync(join(tmpdir(), "nightjar-"));
+  const files = saveFiles(root.path, false);
+  files.save('{"id":2}', '{"id":1}');
+  const before = files.load();
+  expect(() => files.save("not json", "{}")).toThrow(SyntaxError);
+  expect(() => files.save("{}", "{")).toThrow(SyntaxError);
+  expect(() => files.save(null, "{}")).toThrow("Invalid save");
+  expect(() => files.save("{}", {})).toThrow("Invalid save");
+  expect(() => files.save("x".repeat(1000001), "{}")).toThrow("Invalid save");
+  expect(() => files.save("{}", JSON.stringify("あ".repeat(333333)))).toThrow("Invalid save");
+  expect(files.load()).toEqual(before);
 });

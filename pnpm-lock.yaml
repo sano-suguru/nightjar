@@ -246,12 +246,18 @@ importers:
       '@electron/get':
         specifier: 5.1.1
         version: 5.1.1
+      '@types/yazl':
+        specifier: 3.3.1
+        version: 3.3.1
       electron:
         specifier: 45.8.3
         version: 45.8.3
       resedit:
         specifier: 3.1.1
         version: 3.1.1
+      rolldown:
+        specifier: 1.6.0
+        version: 1.6.0
       yazl:
         specifier: 3.3.1
         version: 3.3.1
@@ -944,6 +950,9 @@ packages:
 
   '@types/node@26.6.12':
     resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
+
+  '@types/yazl@3.3.1':
+    resolution: {integrity: sha512-DIWfCKpsTp6hE5BDBHV3+fIL/bLUF9Bv13iDrWnMlmhQpH67buNvI291ZauQ1xcccxK3FqQ9honnXpq4R8NMuQ==}
 
   '@typescript/typescript-aix-ppc64@7.1.2':
     resolution: {integrity: sha512-YsNgZa+GznqU44qLeZgixR7cwSCJO9WHuI0bf7CtPV8Z1knfzy5kIU/I+P5b4BLtNNLyz6OAbDHLzCFN+jJLpg==}
@@ -2010,6 +2019,10 @@ snapshots:
   '@types/node@26.6.12':
     dependencies:
       undici-types: 8.9.0
+
+  '@types/yazl@3.3.1':
+    dependencies:
+      '@types/node': 26.6.12
 
   '@typescript/typescript-aix-ppc64@7.1.2':
     optional: true

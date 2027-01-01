@@ -1,10 +1,22 @@
-const { app, BrowserWindow, Menu, net, protocol, session } = require("electron");
-const fs = require("node:fs");
-const path = require("node:path");
-const { pathToFileURL } = require("node:url");
-const { saveFiles } = require("./saves.cjs");
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 
-const demo = fs.existsSync(path.join(__dirname, "demo"));
+import {
+  app,
+  BrowserWindow,
+  Menu,
+  net,
+  protocol,
+  session,
+  type IpcMainEvent,
+  type IpcMainInvokeEvent,
+} from "electron";
+
+import { saveFiles } from "./saves";
+
+const root = app.getAppPath();
+const demo = fs.existsSync(path.join(root, "demo"));
 const name = demo ? "NightjarDemo" : "Nightjar";
 const data = app.commandLine.getSwitchValue("user-data-dir") || app.getPath("appData");
 const profile = path.resolve(data, name);
@@ -32,12 +44,12 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 function serveGame() {
-  const root = path.join(__dirname, "web");
-  const assets = new Map();
-  for (const item of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
+  const web = path.join(root, "web");
+  const assets = new Map<string, string>();
+  for (const item of fs.readdirSync(web, { recursive: true, withFileTypes: true })) {
     if (!item.isFile()) continue;
     const file = path.join(item.parentPath, item.name);
-    const key = path.relative(root, file).split(path.sep).map(encodeURIComponent).join("/");
+    const key = path.relative(web, file).split(path.sep).map(encodeURIComponent).join("/");
     assets.set(`game://app/${key}`, pathToFileURL(file).href);
   }
 
@@ -52,35 +64,39 @@ function serveGame() {
   });
 }
 
-function connectSteam() {
-  const file = path.join(__dirname, "steam_appid.txt");
+async function connectSteam() {
+  const file = path.join(root, "steam_appid.txt");
   if (!fs.existsSync(file)) return null;
   try {
     const id = Number(fs.readFileSync(file, "utf8").trim());
-    if (Number.isSafeInteger(id) && id > 0) return require("steamworks.js").init(id);
+    if (Number.isSafeInteger(id) && id > 0) {
+      const steam = await import("steamworks.js");
+      return steam.init(id);
+    }
   } catch (error) {
-    console.error("Steam に接続できません", error.message);
+    console.error("Steam に接続できません", error);
   }
   return null;
 }
 
 function initialFullscreen() {
   try {
-    return JSON.parse(fs.readFileSync(settings, "utf8")).full !== false;
+    const saved: unknown = JSON.parse(fs.readFileSync(settings, "utf8"));
+    return !(saved && typeof saved === "object" && "full" in saved && saved.full === false);
   } catch {
     return true;
   }
 }
 
-function bindWindow(win) {
+async function bindWindow(win: BrowserWindow) {
   const files = saveFiles(data, demo);
-  const steam = connectSteam();
+  const steam = await connectSteam();
   const { webContents } = win;
   const { ipc } = webContents;
-  const trusted = ({ senderFrame }) =>
+  const trusted = ({ senderFrame }: IpcMainEvent | IpcMainInvokeEvent) =>
     senderFrame === webContents.mainFrame && senderFrame?.url === entry;
 
-  ipc.handle("save", (event, text, backup) => {
+  ipc.handle("save", (event, text: unknown, backup: unknown) => {
     if (!trusted(event)) throw new Error("保存元を確認できません");
     return files.save(text, backup);
   });
@@ -88,16 +104,16 @@ function bindWindow(win) {
     try {
       event.returnValue = trusted(event) ? files.load() : null;
     } catch (error) {
-      console.error("読み込めません", error.message);
+      console.error("読み込めません", error);
       event.returnValue = null;
     }
   });
-  ipc.on("achieve", (event, id) => {
+  ipc.on("achieve", (event, id: unknown) => {
     if (!trusted(event) || typeof id !== "string" || !/^NJ_[A-Z]{1,16}$/.test(id)) return;
     try {
       steam?.achievement.activate(id);
     } catch (error) {
-      console.error("実績を送れません", error.message);
+      console.error("実績を送れません", error);
     }
   });
   ipc.on("quit", (event) => {
@@ -107,12 +123,12 @@ function bindWindow(win) {
   ipc.on("full", (event) => {
     if (trusted(event)) win.setFullScreen(!win.isFullScreen());
   });
-  function remember(full) {
+  function remember(full: boolean) {
     try {
       fs.mkdirSync(profile, { recursive: true });
       fs.writeFileSync(settings, JSON.stringify({ full }));
     } catch (error) {
-      console.error("ウィンドウ設定を保存できません", error.message);
+      console.error("ウィンドウ設定を保存できません", error);
     }
     if (!webContents.isDestroyed()) webContents.send("fullscreen", full);
   }
@@ -150,14 +166,14 @@ async function start() {
     title: "ナイトジャー",
     autoHideMenuBar: true,
     webPreferences: {
-      preload: path.join(__dirname, "preload.js"),
+      preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
       spellcheck: false,
     },
   });
-  bindWindow(win);
+  await bindWindow(win);
   await win.loadURL(entry);
 }
 if (app.requestSingleInstanceLock()) {
