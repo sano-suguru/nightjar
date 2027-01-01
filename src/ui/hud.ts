@@ -3,6 +3,7 @@ import { nearest } from "../core/geometry";
 import type { Game } from "../game/game";
 import { tr, lang, face } from "../i18n/i18n";
 import type { Renderer } from "../render/gl";
+import { RadioLayout } from "./radio";
 
 const NUM = '"Saira Condensed","Zen Kaku Gothic New",sans-serif',
   JP0 = '"Zen Kaku Gothic New","Hiragino Sans",sans-serif';
@@ -25,6 +26,7 @@ export function scaled(r: Viewport, k: number): Viewport {
 }
 export class Hud {
   g: CanvasRenderingContext2D;
+  private readonly radio: RadioLayout;
   private apLag = 1;
   private pin = 0;
   private touch = false;
@@ -36,6 +38,8 @@ export class Hud {
     const context = cv.getContext("2d");
     if (!context) throw new Error("HUD の描画を開始できません");
     this.g = context;
+    this.radio = new RadioLayout((s) => context.measureText(s).width);
+    document.fonts.addEventListener("loadingdone", () => this.radio.clear());
   }
   clear() {
     this.g.setTransform(1, 0, 0, 1, 0, 0);
@@ -74,54 +78,6 @@ export class Hud {
     g.strokeText(s, x, y);
     g.fillStyle = c;
     g.fillText(s, x, y);
-  }
-  private seg = new Map<string, string[]>();
-  /** 語の途中で折り返さないための切り分け。短い助詞は前の語につける */
-  private words(s: string) {
-    let q = this.seg.get(s);
-    if (q) return q;
-    if (lang === "zh") {
-      q = s.match(/[，。！？；：”’…]?[^，。！？；：“”’…][，。！？；：”’…]*|./g) || [];
-      this.seg.set(s, q);
-      return q;
-    }
-    if (lang !== "ja") {
-      q = s.match(/\S+\s*/g) || [];
-      this.seg.set(s, q);
-      return q;
-    }
-    q = [];
-    const S = Intl.Segmenter;
-    if (!S) q = Array.from(s);
-    else
-      for (const { segment: c } of new S("ja", { granularity: "word" }).segment(s)) {
-        const l = q.length - 1,
-          previous = q[l];
-        if (
-          previous !== undefined &&
-          !/[。、」!?]$/.test(previous) &&
-          /^[\u3041-\u3096ー、。」』!?…]+$/.test(c) &&
-          previous.length + c.length < 11
-        )
-          q[l] = previous + c;
-        else q.push(c);
-      }
-    if (this.seg.size > 40) this.seg.clear();
-    this.seg.set(s, q);
-    return q;
-  }
-  private wrap(s: string, w: number) {
-    const g = this.g,
-      out: string[] = [];
-    let l = "";
-    for (const c of this.words(s)) {
-      if (g.measureText(l + c).width > w && !"。、」』!?…ー".includes(c)) {
-        out.push(l);
-        l = c.trimStart();
-      } else l += c;
-    }
-    if (l) out.push(l);
-    return out;
   }
   /** 大きな画面では表示ごと拡大する */ k = 1;
   draw(G: Game, r: Viewport, touch: boolean, dt: number) {
@@ -519,19 +475,10 @@ export class Hud {
     if (q && q.t > 0) {
       const fs = narrow ? 14 : 16,
         w = narrow ? free : Math.min(460, touch ? W - 510 - I.l - I.r : W * 0.42),
-        x = narrow ? L : L;
-      g.font = `500 ${fs}px ${JP}`;
-      // 長い通信は2行ずつめくる
-      let all = this.wrap(q.text, w - 30);
-      {
-        const n0 = all.length;
-        if (n0 > 1)
-          for (let k = w - 38; k > w * 0.4; k -= 8) {
-            const l = this.wrap(q.text, k);
-            if (l.length > n0) break;
-            all = l;
-          }
-      }
+        x = L,
+        font = `500 ${fs}px ${JP}`;
+      g.font = font;
+      const all = this.radio.lines(q.text, w, font, lang);
       const pages = Math.ceil(all.length / 2),
         len = q.max / pages,
         pg = Math.min(pages - 1, (q.t / len) | 0),
@@ -556,7 +503,7 @@ export class Hud {
       g.textAlign = "left";
       g.fillText(q.who, x + 10, yy + 18);
       g.fillStyle = INK;
-      g.font = `500 ${fs}px ${JP}`;
+      g.font = font;
       ls.forEach((l, i) => {
         g.fillText(l.slice(0, Math.max(0, n)), x + 10, yy + 38 + i * fs * 1.5);
         n -= l.length;
