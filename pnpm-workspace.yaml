@@ -3,7 +3,8 @@ packages:
   - desktop/app
 
 allowBuilds:
-  lefthook: true
+  # 依存パッケージの実行結果はキャッシュされるため、Git フックは各クローンの prepare で登録する。
+  lefthook: false
 
 minimumReleaseAgeExclude:
   - "@fontsource/noto-serif-tc@6.0.2"
