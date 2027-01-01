@@ -10,7 +10,13 @@ import {
   shadowVertex,
   shadowFragment,
 } from "./shaders/box";
-import { screenVertex, blurFragment, compositeFragment } from "./shaders/composite";
+import {
+  screenVertex,
+  blurFragment,
+  compositeFragment,
+  snowVertex,
+  snowFragment,
+} from "./shaders/composite";
 import {
   glyphVertex,
   glyphFragment,
@@ -44,6 +50,8 @@ const empty = {
   uEm: null,
   uFaces: null,
   uFirst: null,
+  uFlake: null,
+  uGrid: null,
   uHaze: null,
   uHurt: null,
   uLight: null,
@@ -143,6 +151,7 @@ export function createPrograms(gl: WebGL2RenderingContext) {
       lit: link(lightVertex, lightFragment),
       dec: link(decalVertex, decalFragment),
       blur: link(screenVertex, blurFragment),
+      snow: link(snowVertex, snowFragment),
       comp: link(screenVertex, compositeFragment),
     };
     // LINK_STATUS の照会で処理を待つため、全プログラムを送ってから確認する。

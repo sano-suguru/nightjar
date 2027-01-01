@@ -21,9 +21,55 @@ void main() {
   o = vec4(c, 1.);
 }
 `;
+const hash = `
+float hs(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+`;
+export const snowVertex =
+  HEAD +
+  hash +
+  `
+uniform float uStorm, uT;
+uniform vec4 uFlake;
+uniform vec3 uGrid;
+uniform vec2 uRes;
+out vec2 vCorner;
+void main() {
+  int columns = int(uGrid.x), index = gl_VertexID / 3;
+  float shift = uT * uFlake.y;
+  vec2 origin = (vec2(uCam.x, -uCam.y) * .0011 * uGrid.y + uGrid.z) / uFlake.x +
+                vec2(shift * (.35 + uStorm * 1.4), -shift);
+  vec2 cell = floor(origin) + vec2(index % columns, index / columns);
+  if (hs(cell) < 1. - .30 - .32 * uStorm) {
+    gl_Position = vec4(2., 2., 0., 1.);
+    return;
+  }
+  int j = gl_VertexID % 3;
+  vCorner = vec2(j == 1 ? 3. : -1., j == 2 ? 3. : -1.);
+  vec2 offset = (vec2(hs(cell + 7.), hs(cell + 13.)) - .5) * .7;
+  vec2 radius = uFlake.z / vec2(1., 1. - uStorm * .35);
+  vec2 p = (cell - origin + .5 + offset + radius * vCorner) * uFlake.x;
+  gl_Position = vec4(p * uRes.y / uRes * 2. - 1., 0., 1.);
+}
+`;
+export const snowFragment =
+  HEAD +
+  `
+uniform vec4 uFlake;
+in vec2 vCorner;
+layout(location = 0) out vec4 o;
+layout(location = 1) out vec4 e;
+void main() {
+  float intensity = (1. - smoothstep(.3, 1., length(vCorner))) * uFlake.w;
+  o = vec4(0.);
+  e = vec4(0., 0., 0., .5 * intensity);
+}
+`;
 export const compositeFragment =
   HEAD +
   UNPROJECT +
+  hash +
   `
 in vec2 uv;
 out vec4 o;
@@ -33,18 +79,6 @@ uniform vec3 uAmb;
 uniform vec4 uBeam[3], uOutline;
 uniform float uBeamNear;
 uniform vec2 uRes;
-float hs(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-float flakes(vec2 p, float s, float sp, float r) {
-  p = p / s;
-  p += vec2(uT * sp * (.35 + uStorm * 1.4), -uT * sp);
-  vec2 i = floor(p), f = fract(p) - .5;
-  float h = hs(i);
-  vec2 q = vec2(hs(i + 7.) - .5, hs(i + 13.) - .5) * .7;
-  return step(1. - .30 - .32 * uStorm, h) *
-         smoothstep(r, r * .3, length((f - q) * vec2(1., 1. - uStorm * .35)));
-}
 vec3 fogc(float z) {
   return (uAmb * .85 + .32) *
          mix(vec3(.15, .156, .165), vec3(.72, .74, .76), pow(smoothstep(0., 5600., -z), .72));
@@ -61,7 +95,8 @@ void main() {
   float me = 1. - smoothstep(.62, .93, a4.a);
   vec2 cc = uv - .5;
   vec2 ab = cc * (dot(cc, cc) * .006 + uSpeed * .0022);
-  vec3 em = vec3(texture(uEm, uv + ab).r, texture(uEm, uv).g, texture(uEm, uv - ab).b);
+  vec4 center = texture(uEm, uv);
+  vec3 em = vec3(texture(uEm, uv + ab).r, center.g, texture(uEm, uv - ab).b);
   vec3 l = texture(uLight, uv).rgb * 2.;
   l /= 1. + l * .9;
   l *= exp(min(z, 0.) / 300.) * (1. - .35 * me);
@@ -155,10 +190,7 @@ void main() {
       fg = smoothstep(.38, .9, fg) * (.08 + .36 * uStorm);
       x = mix(x, uAmb * .86, fg * uSnow);
     }
-    vec2 sf = vec2(uv.x * uRes.x / uRes.y, uv.y), cm = vec2(uCam.x, -uCam.y) * .0011;
-    x += (flakes(sf + cm, .05, 1.6, .10) * .45 + flakes(sf + cm * 1.25 + 3., .085, 1.5, .075) * .65 +
-          flakes(sf + cm * 1.7 + 9., .17, 1.4, .06) * .8) *
-         (uAmb * .62 + l * .25) * uSnow;
+    x += (1. - center.a) * 2. * (uAmb * .62 + l * .25) * uSnow;
   }
   x *= 1. - dot(cc, cc) * .95;
   x += vec3(.55, .03, .02) * uHurt * .42 * smoothstep(.34, .7, dot(cc, cc) * 1.6);
