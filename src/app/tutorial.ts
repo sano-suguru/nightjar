@@ -90,15 +90,30 @@ function tutorialKey(inp: Input, i: number, fallback: string) {
 
 export class Tutorial {
   private readonly hint = element("#hint", HTMLElement);
-  key = "";
+  private key = "";
   private hintTime = 0;
   private tipTime = 0;
   private tip = "";
+
+  constructor(private readonly pad: HTMLElement) {}
+
+  private highlight(key?: string) {
+    this.pad.querySelector(".call")?.classList.remove("call");
+    if (key) this.pad.querySelector(`[data-k=${key}]`)?.classList.add("call");
+  }
+
+  hide() {
+    this.key = "";
+    this.hint.hidden = true;
+    this.highlight();
+  }
+
   update(app: Session, time: number) {
-    const { inp, save, pad } = app;
+    if (app.paused) return;
+    const { inp, save } = app;
     const g = app.screen === "play" ? app.game : null;
     const device = inp.touch ? "t" : inp.pad ? "p" : "k";
-    let s = g && !app.paused && !g.result && app.mission.id === "m1" ? TUT[save.tut] : undefined;
+    let s = g && !g.result && app.mission.id === "m1" ? TUT[save.tut] : undefined;
     if (s && this.key !== s.k + save.tut + device) this.hintTime = time;
     if (s && g && s.ok(g) && time - this.hintTime > 2.2) {
       save.tut++;
@@ -132,9 +147,7 @@ export class Tutorial {
                 : keyName(inp.bind.fix) + "を押す。"
             : "") + TIPS[this.tip],
         );
-        if (this.tip === "fix" && inp.touch)
-          setTimeout(() => pad.querySelector("[data-k=repair]")?.classList.add("call"), 0);
-        pad.querySelectorAll(".call").forEach((e) => e.classList.remove("call"));
+        this.highlight(this.tip === "fix" && inp.touch ? "repair" : undefined);
       }
       return;
     }
@@ -161,10 +174,12 @@ export class Tutorial {
     }
     const key = s ? s.k + save.tut + device : "";
     if (key === this.key) return;
+    if (!s) {
+      this.hide();
+      return;
+    }
     this.key = key;
-    this.hint.hidden = !s;
-    pad.querySelectorAll(".call").forEach((e) => e.classList.remove("call"));
-    if (!s) return;
+    this.hint.hidden = false;
     let t = inp.touch
       ? s.t
       : inp.pad
@@ -179,6 +194,6 @@ export class Tutorial {
     if (s.k === "r" && inp.touch && !save.set.auto) t = "右腕:押している間、撃ち続ける";
     this.hint.textContent = tr(t);
     this.hint.dataset["k"] = s.k;
-    if (inp.touch) pad.querySelector(`[data-k=${s.k}]`)?.classList.add("call");
+    this.highlight(inp.touch ? s.k : undefined);
   }
 }

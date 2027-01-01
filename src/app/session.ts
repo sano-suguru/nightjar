@@ -93,7 +93,7 @@ export class Session {
   readonly notices = createNotifications(this);
   readonly actions = createActions(this);
   readonly overlay = new TownOverlay();
-  readonly tutorial = new Tutorial();
+  readonly tutorial = new Tutorial(this.pad);
   save = this.saves.active;
   film: Film | null = null;
   scene: Scene | null = null;
@@ -229,6 +229,10 @@ export class Session {
   }
 
   readonly updateSettings = (changes: Partial<Settings>): void => {
+    if (changes.lite !== undefined && changes.lite !== this.save.set.lite) {
+      this.display?.configure(changes.lite, this.inp.touch);
+      this.needsFrame = true;
+    }
     Object.assign(this.save.set, changes);
     this.applySettings();
     this.store();
@@ -248,18 +252,16 @@ export class Session {
       this.save.read = records.length;
       this.recordProgress();
     }
-    this.needsFrame = true;
   }
 
   applySettings() {
     if (lang !== this.save.set.lang) {
       selectLanguage(this.save.set.lang);
-      this.tutorial.key = "";
+      this.tutorial.hide();
       delete this.actEl.dataset["k"];
     }
     this.inp.bind = { ...DEFAULT_KEYS, ...this.save.set.keys };
     this.inp.vibe = this.save.set.vibe;
-    this.display?.configure(this.save.set.lite, this.inp.touch);
     this.snd.volume(this.save.set.bgm / 10, this.save.set.sfx / 10);
   }
 
@@ -342,6 +344,7 @@ export class Session {
   pause(v: boolean) {
     if (this.screen !== "play" || !this.game || this.game.result) return;
     this.paused = v;
+    if (v) this.tutorial.hide();
     this.inp.clear();
     this.inp.active = !v;
     this.snd.pause(v);
@@ -351,6 +354,7 @@ export class Session {
   }
 
   mode() {
+    this.needsFrame = true;
     document.body.classList.toggle("touch", this.inp.touch);
     if (this.game && this.inp.touch) this.touch.show(this.game);
     if (this.screen === "help" || this.screen === "menu" || (this.screen === "play" && this.paused))
