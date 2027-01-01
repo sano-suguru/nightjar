@@ -1,7 +1,24 @@
 export const road = `
-uniform sampler2D uMask, uDecal;
+uniform sampler2D uMask, uDecal, uRoad;
+uniform vec4 uRoadRegion;
+uniform bool uBakeRoad;
 float roadNoise(vec2 p, float level, float scale, float offset) {
   return textureLod(uNoise, (p * scale + offset) / 256., level + log2(scale)).r;
+}
+vec3 surfaceNoise(vec2 p, float level, bool stripe) {
+  vec2 fine = p * .9, grit = p * 4.;
+  vec2 fx = dFdx(fine), fy = dFdy(fine), gx = dFdx(grit), gy = dFdy(grit);
+  vec2 offset = (p - uRoadRegion.xy) * uRoadRegion.zw;
+  if (uRoadRegion.z > 0. && vW.z == 0. && !stripe && all(lessThan(abs(offset), vec2(.5)))) {
+    vec4 stored = textureLod(uRoad, .5 + offset * vec2(1., -1.), 0.);
+    if (stored.a == 1.)
+      return stored.rgb;
+  }
+  float g = noiseGrad(fine, fx, fy) * .6 + noiseGrad(grit, gx, gy) * .4;
+  float b = roadNoise(p + 5., level, .22, 0.) * .62 + roadNoise(p + 5., level, .8, 31.) * .26 +
+            roadNoise(p + 5., level, 3.1, 77.) * .12;
+  float dust = roadNoise(p, level, .13, 9.) * .62 + roadNoise(p, level, .8, 0.) * .38;
+  return vec3(g, b, dust);
 }
 vec3 paving(vec2 p, float g) {
   vec2 S = vec2(196., 148.);
@@ -24,8 +41,10 @@ vec3 paving(vec2 p, float g) {
 }
 void main() {
   vec3 view = toEye();
+  vec4 pattern = vec4(0.);
   if (dot(vN, view) < 0.) {
     outputColor(vC * .35, vec3(0.), .5);
+    if (uBakeRoad) e = pattern;
     return;
   }
   vec3 col, N = vN;
@@ -37,10 +56,10 @@ void main() {
     vec4 k = texture(uMask, m);
     vec2 dc = texture(uDecal, m).rg;
     float track = texture(uDecal, (p + 3.) / uWorld).g;
-    float g = n(p * .9) * .6 + n(p * 4.) * .4;
-    float a = n(p * .22) * .62 + n(p * .8 + 31.) * .26 + n(p * 3.1 + 77.) * .12,
-          b = n((p + 5.) * .22) * .62 + n((p + 5.) * .8 + 31.) * .26 +
-              n((p + 5.) * 3.1 + 77.) * .12;
+    vec3 layers = surfaceNoise(p, level, k.g > 0.);
+    pattern = vec4(layers, vW.z == 0. ? 1. : 0.);
+    float g = layers.r, b = layers.g;
+    float a = n(p * .22) * .62 + n(p * .8 + 31.) * .26 + n(p * 3.1 + 77.) * .12;
     vec3 snow = mix(vec3(.60, .61, .64), vec3(.84, .85, .87), smoothstep(.25, .75, a)) +
                 clamp((a - b) * 1.4, -.12, .12);
     vec3 road = vec3(.30, .305, .32) + g * .08;
@@ -49,8 +68,7 @@ void main() {
     col = mix(road, snow, cover);
     vec3 pl = k.b > 0. || dc.r > 0. ? paving(p, g) : vec3(0.);
     if (k.b > 0.) {
-      float dust = roadNoise(p, level, .13, 9.) * .62 + roadNoise(p, level, .8, 0.) * .38;
-      dust = smoothstep(.36, .80, dust);
+      float dust = smoothstep(.36, .80, layers.b);
       col = mix(col, mix(pl, snow, dust * .5), k.b);
     }
     col = mix(col, col * .62, clamp(dc.g * 1.3, 0., .85));
@@ -92,5 +110,6 @@ void main() {
     col = vC * .7 * (1. + k.x) * k.y;
   }
   lightBox(col, vec3(0.), N, view, shi, shp);
+  if (uBakeRoad) e = pattern;
 }
 `;

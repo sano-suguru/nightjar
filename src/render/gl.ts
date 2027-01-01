@@ -7,6 +7,7 @@ import { bakeMaterials, BOX_FLOATS } from "./far";
 import { groundMask, MASK_SIZE } from "./ground";
 import { noiseTexture } from "./noise";
 import { createPrograms, type Uniforms } from "./program";
+import { RoadPattern } from "./road-pattern";
 import { CAMERA_HEIGHT } from "./shaders/common";
 import { MESH } from "./whale";
 
@@ -24,6 +25,7 @@ interface Tgt {
   h: number;
 }
 interface MainTarget extends Tgt {
+  road?: RoadPattern;
   emission: WebGLTexture;
   depth: WebGLTexture;
   visible?: { faces: Tgt; paint: WebGLFramebuffer };
@@ -104,6 +106,7 @@ export class Renderer {
   private main?: MainTarget;
   private materials!: WebGLTexture;
   private materialPixels?: Float32Array;
+  private readonly emptyPattern = new Float32Array(4);
   private readonly noFace = new Uint32Array(4);
   private light!: Tgt;
   private bl?: [Tgt, Tgt, Tgt, Tgt];
@@ -284,6 +287,7 @@ export class Renderer {
     this.free(this.light);
     this.bl?.forEach((b) => this.free(b));
     if (this.main) {
+      if (this.main.road?.texture) gl.deleteTexture(this.main.road.texture);
       gl.deleteTexture(this.main.emission);
       gl.deleteTexture(this.main.depth);
       if (this.main.visible) {
@@ -764,6 +768,39 @@ export class Renderer {
     return box;
   }
 
+  private drawRoad(main: MainTarget, veilRadius: number, front: number) {
+    const gl = this.gl;
+    const u = this.useBoxes("road", veilRadius, front);
+    const state = (main.road ??= new RoadPattern());
+    // 床は発光しない。手前の船体をまだ描いていなければ、発光用の出力先を一時的に借りられる。
+    const mode = this.fort.n || this.fort2.n ? "live" : state.update(this);
+    const bake = mode === "bake";
+    gl.activeTexture(gl.TEXTURE5);
+    state.texture ??= this.surface(main.w, main.h);
+    if (bake) {
+      gl.framebufferTexture2D(
+        gl.FRAMEBUFFER,
+        gl.COLOR_ATTACHMENT1,
+        gl.TEXTURE_2D,
+        state.texture,
+        0,
+      );
+      gl.clearBufferfv(gl.COLOR, 1, this.emptyPattern);
+    }
+    gl.uniform1i(u.uBakeRoad, bake ? 1 : 0);
+    this.bind(u.uRoad, 5, bake ? main.emission : state.texture);
+    gl.uniform4fv(u.uRoadRegion, mode === "reuse" ? state.region : this.emptyPattern);
+    this.go(this.deck, true);
+    if (bake)
+      gl.framebufferTexture2D(
+        gl.FRAMEBUFFER,
+        gl.COLOR_ATTACHMENT1,
+        gl.TEXTURE_2D,
+        main.emission,
+        0,
+      );
+  }
+
   private drawFar(main: MainTarget, veilRadius: number, front: number) {
     if (!this.far.n) return;
     const gl = this.gl;
@@ -872,10 +909,7 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, this.scarT);
     this.forts(this.useBoxes("box", veilRadius, py + 6));
-    if (this.deck.n) {
-      this.useBoxes("road", veilRadius, py + 6);
-      this.go(this.deck, true);
-    }
+    if (this.deck.n) this.drawRoad(this.main, veilRadius, py + 6);
     if (this.plates.n) {
       this.useBoxes("plate", veilRadius, py + 6);
       this.go(this.plates, true);
