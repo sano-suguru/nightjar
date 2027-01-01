@@ -135,6 +135,10 @@ test.describe("WebGL2 の戦闘描画", () => {
     await expectDrawingReady(page);
     await resume.press("Enter");
     await expect(resume).toHaveCount(0);
+    for (let i = 0; i < 5; i++) await page.clock.fastForward(220);
+    await expect(canvas).toHaveAttribute("width", "260");
+    await expect(page.locator("#hud")).toHaveAttribute("width", "520");
+    await expectDrawingReady(page);
   });
 });
 
