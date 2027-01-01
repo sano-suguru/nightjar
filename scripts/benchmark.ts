@@ -1,6 +1,6 @@
 import { appendFile } from "node:fs/promises";
 
-import { chromium, type Page } from "@playwright/test";
+import { chromium, type Browser, type Page } from "@playwright/test";
 import { createServer } from "vite";
 
 import type { Renderer } from "../src/render/gl";
@@ -13,11 +13,12 @@ declare const kaiiki: {
 declare function nextFrame(): void;
 
 const metal = process.argv.includes("--metal");
+const trials = metal ? 32 : 11;
 const sizes = [{ width: 800, height: 500 }];
 if (metal) sizes.push({ width: 1920, height: 1080 });
 const scenes = { m1: "第三配管区", n2: "大竪坑", k2: "アズマ 居住塔" };
 
-async function measure(page: Page, url: string, scene: string) {
+async function prepare(page: Page, url: string, scene: string) {
   await page.addInitScript(() => {
     let seed = 8412,
       tick = 0;
@@ -34,7 +35,7 @@ async function measure(page: Page, url: string, scene: string) {
   await page.goto(url);
   const viewport = page.viewportSize();
   if (!viewport) throw new Error("Missing viewport");
-  return page.evaluate(
+  return page.evaluateHandle(
     async ({ id, requireMetal, width, height }) => {
       kaiiki.snd.mute(true);
       kaiiki.go(id);
@@ -86,9 +87,7 @@ async function measure(page: Page, url: string, scene: string) {
         }
       }
       await batch();
-      const samples = [];
-      for (let i = 0; i < 11; i++) samples.push(await batch());
-      return { device, samples };
+      return { device, batch };
     },
     { id: scene, requireMetal: metal, ...viewport },
   );
@@ -104,6 +103,31 @@ async function serve(root: string) {
   return server;
 }
 
+async function openScene(
+  browser: Browser,
+  url: string,
+  viewport: { width: number; height: number },
+  scene: string,
+) {
+  const page = await browser.newPage({
+    viewport,
+    deviceScaleFactor: 1,
+    locale: "ja-JP",
+    reducedMotion: "reduce",
+  });
+  const probe = await prepare(page, url, scene);
+  const device = await probe.evaluate((view) => view.device);
+  const samples: number[] = [];
+  return {
+    page,
+    device,
+    samples,
+    async run() {
+      samples.push(await probe.evaluate((view) => view.batch()));
+    },
+  };
+}
+
 const base = process.env["BENCHMARK_BASE"];
 const servers = [];
 try {
@@ -117,16 +141,16 @@ try {
     const devices = new Set<string>();
     for (const viewport of sizes) {
       for (const [id, name] of Object.entries(scenes)) {
+        const runs = [];
         for (const { label, server } of servers) {
           const url = server.resolvedUrls?.local[0];
           if (!url) throw new Error("No local benchmark server");
-          const page = await browser.newPage({
-            viewport,
-            deviceScaleFactor: 1,
-            locale: "ja-JP",
-            reducedMotion: "reduce",
-          });
-          const { device, samples } = await measure(page, url, id);
+          runs.push({ label, ...(await openScene(browser, url, viewport, id)) });
+        }
+        for (let i = 0; i < trials; i++) {
+          for (const run of i % 2 === 0 ? runs : runs.toReversed()) await run.run();
+        }
+        for (const { label, page, device, samples } of runs) {
           const [error] = await page.pageErrors();
           if (error) throw error;
           await page.close();
@@ -145,7 +169,9 @@ try {
       "",
       [...devices].join(""),
       "",
-      "ゲーム内の時間を毎回1/60秒進め、8フレームずつWebGLの描画完了まで計測します。初回を除く11組の1フレームあたりの時間で、画面表示の待ち時間は含みません。",
+      "ゲーム内の時間を毎回1/60秒進め、8フレームずつWebGLの描画完了まで計測します。初回を除く" +
+        trials +
+        "組の1フレームあたりの時間で、画面表示の待ち時間は含みません。",
       "",
       "| 解像度 | 場面 | 対象 | 中央値 (ms) | p90 (ms) |",
       "| --- | --- | --- | ---: | ---: |",
