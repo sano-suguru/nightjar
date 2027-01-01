@@ -49,6 +49,7 @@ const empty = {
   uDim: null,
   uEm: null,
   uFaces: null,
+  uFade: null,
   uFirst: null,
   uFlake: null,
   uGrid: null,
