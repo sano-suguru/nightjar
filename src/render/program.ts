@@ -6,6 +6,7 @@ import {
   farFragment,
   farDepth,
   intactDepth,
+  solidDepth,
   shadowVertex,
   shadowFragment,
 } from "./shaders/box";
@@ -42,6 +43,7 @@ const empty = {
   uDim: null,
   uEm: null,
   uFaces: null,
+  uFirst: null,
   uHaze: null,
   uHurt: null,
   uLight: null,
@@ -132,6 +134,7 @@ export function createPrograms(gl: WebGL2RenderingContext) {
       far: link(screenVertex, farFragment),
       farDepth: link(boxVertex, farDepth),
       intactDepth: link(boxVertex, intactDepth),
+      solidDepth: link(boxVertex, solidDepth),
       shd: link(shadowVertex, shadowFragment),
       hull: link(hullVertex, hullFragment),
       hsh: link(hullShadowVertex, shadowFragment),

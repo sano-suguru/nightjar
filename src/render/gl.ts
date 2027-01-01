@@ -3,7 +3,7 @@ import type { GroundMark } from "../game/entities";
 import type { District } from "../world/roads";
 import type { Scar } from "../world/scar";
 import { type Beam, OutlineBounds, packBeams } from "./composite";
-import { bakeMaterials, BOX_FLOATS } from "./far";
+import { bakeMaterials, BOX_FLOATS, type Occluder, clipRange } from "./far";
 import { groundMask, MASK_SIZE } from "./ground";
 import { noiseTexture } from "./noise";
 import { createPrograms, type Uniforms } from "./program";
@@ -11,6 +11,7 @@ import { RoadPattern } from "./road-pattern";
 import { CAMERA_HEIGHT } from "./shaders/common";
 import { MESH } from "./whale";
 
+const BOX_VERTICES = 30;
 type Vec3 = [number, number, number];
 type Axle = [number, number, number, number, number, number];
 export type UV = [number, number, number, number];
@@ -105,6 +106,7 @@ export class Renderer {
   scar: Scar | null = null;
   private main?: MainTarget;
   private materials!: WebGLTexture;
+  private occluders: Occluder[] = [];
   private materialPixels?: Float32Array;
   private readonly emptyPattern = new Float32Array(4);
   private readonly noFace = new Uint32Array(4);
@@ -194,9 +196,9 @@ export class Renderer {
       gl.bufferData(gl.ARRAY_BUFFER, b.a.byteLength, gl.DYNAMIC_DRAW);
       for (let i = 0; i < b.f / 4; i++) {
         gl.enableVertexAttribArray(2 + i);
-        gl.vertexAttribPointer(2 + i, 4, gl.FLOAT, false, b.f * 4, i * 16);
         gl.vertexAttribDivisor(2 + i, 1);
       }
+      this.instanceOffset(b, 0);
       b.dirty = true;
     };
     set(this.far, cube, true);
@@ -689,7 +691,7 @@ export class Renderer {
     if (!count) return;
     const gl = this.gl;
     gl.bindVertexArray(b.vao);
-    if (box) gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, count);
+    if (box) gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, count);
     else gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
   }
 
@@ -801,21 +803,68 @@ export class Renderer {
       );
   }
 
+  private instanceOffset(batch: Batch, first: number) {
+    const gl = this.gl;
+    const stride = batch.f * Float32Array.BYTES_PER_ELEMENT;
+    for (let i = 0; i < batch.f / 4; i++)
+      gl.vertexAttribPointer(2 + i, 4, gl.FLOAT, false, stride, first * stride + i * 16);
+  }
+
+  private drawDepth(main: MainTarget, veilRadius: number, front: number) {
+    const gl = this.gl;
+    const kx = this.w / main.w,
+      ky = this.h / main.h;
+    const [x, y] = this.toWorld(this.pv[0] * kx, (main.h - this.pv[1]) * ky, 0);
+    const batch = this.far;
+    const range = this.cuts.length
+      ? { first: 0, end: batch.n, damaged: true }
+      : clipRange(
+          this.occluders,
+          x,
+          y,
+          this.camX - this.offX,
+          this.camY - this.offY + CAMERA_HEIGHT * this.tilt,
+          (veilRadius * Math.max(kx, ky)) / this.zoom + 1,
+          front,
+          this.scar,
+        );
+    if (!range) {
+      this.use("solidDepth");
+      this.go(batch, true);
+      return;
+    }
+
+    // 同じ奥行きの面の描画順と材質番号を維持したまま、透過が必要な区間を分ける。
+    gl.bindVertexArray(batch.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, batch.buf);
+    const draw = (first: number, end: number, clip: boolean) => {
+      if (first === end) return;
+      const damaged = clip && range.damaged;
+      const u = this.use(damaged ? "farDepth" : clip ? "intactDepth" : "solidDepth");
+      if (clip) gl.uniform4f(u.uP, this.pv[0], this.pv[1], veilRadius, front);
+      if (damaged) {
+        gl.uniform1i(u.uNoise, 0);
+        gl.uniform1i(u.uScar, 2);
+        gl.uniform2f(u.uWorld, this.W, this.H);
+      }
+      gl.uniform1ui(u.uFirst, first);
+      if (first) this.instanceOffset(batch, first);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, BOX_VERTICES, end - first);
+      if (first && !clip) gl.uniform1ui(u.uFirst, 0);
+    };
+    draw(0, range.first, false);
+    draw(range.first, range.end, true);
+    draw(range.end, batch.n, false);
+    if (range.first || range.end < batch.n) this.instanceOffset(batch, 0);
+  }
+
   private drawFar(main: MainTarget, veilRadius: number, front: number) {
     if (!this.far.n) return;
     const gl = this.gl;
     const { faces, paint } = (main.visible ??= this.visibilityTargets(main));
     gl.bindFramebuffer(gl.FRAMEBUFFER, faces.fb);
     gl.clearBufferuiv(gl.COLOR, 0, this.noFace);
-    const damaged = this.cuts.length > 0 || this.scar?.wallsDamaged;
-    const depth = this.use(damaged ? "farDepth" : "intactDepth");
-    gl.uniform4f(depth.uP, this.pv[0], this.pv[1], veilRadius, front);
-    if (damaged) {
-      gl.uniform1i(depth.uNoise, 0);
-      gl.uniform1i(depth.uScar, 2);
-      gl.uniform2f(depth.uWorld, this.W, this.H);
-    }
-    this.go(this.far, true);
+    this.drawDepth(main, veilRadius, front);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, paint);
     const far = this.use("far");
@@ -853,7 +902,12 @@ export class Renderer {
     }
     if (this.far.dirty && this.far.n) {
       this.up(this.far);
-      const { width, height, pixels } = bakeMaterials(this.far.a, this.far.n, this.materialPixels);
+      const { width, height, pixels, walls } = bakeMaterials(
+        this.far.a,
+        this.far.n,
+        this.materialPixels,
+      );
+      this.occluders = walls;
       gl.bindTexture(gl.TEXTURE_2D, this.materials);
       if (pixels === this.materialPixels) {
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, height, gl.RGBA, gl.FLOAT, pixels);

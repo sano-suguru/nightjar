@@ -1,4 +1,5 @@
 import { CUT_R } from "../../core/geometry";
+import { SCAR_HEIGHT, VEIL_HEIGHT } from "../far";
 import {
   CAMERA_HEIGHT,
   HEAD,
@@ -50,6 +51,7 @@ layout(location = 2) in vec4 i0;
 layout(location = 3) in vec4 i1;
 layout(location = 4) in vec4 i2;
 layout(location = 5) in vec4 i3;
+uniform uint uFirst;
 flat out uint vFace;
 out vec3 vW, vL;
 flat out vec3 vN, vC, vSz, vNl;
@@ -68,7 +70,7 @@ void main() {
     vN = vec3(vN.xy + P * (j - q), q * m + vN.z * k);
     w = axle(w);
   }
-  vFace = (uint(gl_InstanceID) << 3) | uint(gl_VertexID / 6);
+  vFace = ((uint(gl_InstanceID) + uFirst) << 3) | uint(gl_VertexID / 6);
   vNl = aN;
   vL = l;
   vW = w;
@@ -143,7 +145,7 @@ vec2 cutEdge() {
 
 const veil = `
 void clipVeil() {
-  if (vW.z > 30.) {
+  if (vW.z > ${VEIL_HEIGHT}.) {
     float dd = length((gl_FragCoord.xy - uP.xy) / uP.z);
     if (dd < 1. && vW.y > uP.w) {
       vec2 b = mod(floor(gl_FragCoord.xy / 2.), 2.);
@@ -151,6 +153,16 @@ void clipVeil() {
         discard;
     }
   }
+}
+`;
+
+export const solidDepth =
+  HEAD +
+  boxInputs +
+  faceOutput +
+  `
+void main() {
+  writeFace();
 }
 `;
 
@@ -185,7 +197,7 @@ const clipping =
   scars +
   `
 void clipBox(bool wall, float edge) {
-  if (wall && vW.z > .6) {
+  if (wall && vW.z > ${SCAR_HEIGHT}) {
     float scar = scars().r;
     float j = scar + (n(vW.xy * 4. + vW.z * 1.3) - .5) * .34 * step(.02, scar);
     if (j > .5)
