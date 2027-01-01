@@ -40,6 +40,12 @@ export const rng =
   };
 const CELL = 40,
   EDGE = [0, ...ROADS, 2400];
+const MILL_WALLS = [
+  [1200, -500, 4400, 1000],
+  [1200, 2900, 4400, 1000],
+  [-500, 1200, 1000, 2400],
+  [2900, 1200, 1000, 2400],
+] as const;
 const lo = (i: number) => itemAt(EDGE, i) + (i ? RW / 2 : 0),
   hi = (i: number) => itemAt(EDGE, i + 1) - (i < 4 ? RW / 2 : 0);
 // 床の抜けた街区 [列, 行, 左, 上, 右, 下] (割合)
@@ -1245,23 +1251,11 @@ export class World {
   }
   /** 動かない遠景。一度だけ積む */
   far(r: Renderer) {
-    if (this.kind === "mill") {
-      const b = r.far;
-      b.n = 0;
-      b.dirty = true;
-      for (const [x, y, w, d] of [
-        [1200, -500, 4400, 1000],
-        [1200, 2900, 4400, 1000],
-        [-500, 1200, 1000, 2400],
-        [2900, 1200, 1000, 2400],
-      ] as const)
-        r.box(b, x, y, -400, w, d, 456, 0, 0, 0.2, 0.2, 0.21, 1, 0, 0.3);
-      return;
-    }
+    const b = r.far;
+    b.n = 0;
+    b.dirty = true;
+    if (this.kind === "mill" || this.kind === "belly") return;
     if (this.kind === "lift") {
-      const b = r.far;
-      b.n = 0;
-      b.dirty = true;
       for (const [x, y, w, d, h] of [
         [1200, 220, 3200, 1100, 420],
         [1200, 2180, 3200, 1100, -26],
@@ -1271,19 +1265,11 @@ export class World {
         r.box(b, x, y, -7600, w, d, 7600 + h, 0, 0, 0.12, 0.12, 0.13, 1, 0, 0.4);
       return;
     }
-    if (this.kind === "belly") {
-      r.far.n = 0;
-      r.far.dirty = true;
-      return;
-    }
     if (this.kind === "shaft") {
       S.far(S.shifted(r));
       return;
     }
-    const b = r.far,
-      q = rng(this.seed * 131 + 7);
-    b.n = 0;
-    b.dirty = true;
+    const q = rng(this.seed * 131 + 7);
     const box = (
       x: number,
       y: number,
@@ -1729,6 +1715,10 @@ export class World {
           0,
           this.kind === "shaft" ? 0.9 : 0.2,
         );
+    }
+    if (this.kind === "mill") {
+      for (const [x, y, w, d] of MILL_WALLS)
+        r.box(r.deck, x, y, -400, w, d, 456, 0, 0, 0.2, 0.2, 0.21, 1, 0, 0.3);
     }
     for (const [x, y, w, d] of this.curb)
       if (r.vis(x, y, Math.max(w, d) * 0.6))

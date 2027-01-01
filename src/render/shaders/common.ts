@@ -1,7 +1,6 @@
 export const CAMERA_HEIGHT = 1100;
-export const DEPTH_A = -0.7283,
+const DEPTH_A = -0.7283,
   DEPTH_B = 1.0809; // 奥行きの割り当て(高さ+700 から -8800 まで)
-const CUT_Z = 22;
 export const HEAD = `#version 300 es
 precision highp float;
 precision highp int;
@@ -15,6 +14,14 @@ vec4 proj(vec3 p) {
   vec2 q = p.xy - uCam;
   q.y -= p.z * uTilt;
   return vec4(q.x * uS.x, -q.y * uS.y, ${DEPTH_A} + ${DEPTH_B} * w, w);
+}
+`;
+export const UNPROJECT = `
+vec3 unproject(vec2 uv, float depth, out vec2 q, out float w) {
+  w = ${DEPTH_A} / (depth * 2. - 1. - ${DEPTH_B});
+  float z = ${CAMERA_HEIGHT}. * (1. - w);
+  q = (uv * 2. - 1.) / uS * vec2(1., -1.);
+  return vec3(uCam + q * w + vec2(0., z * uTilt), z);
 }
 `;
 /** 影の落ちる向き。高さ1につき床の上でずれる量 */
@@ -58,6 +65,7 @@ vec3 rough(vec3 N, vec3 P, float h, float k) {
 }
 `;
 export const CUTS = `
+const float cutHeight = 22.;
 uniform vec4 uCut[4];
 uniform vec2 uCutT[4];
 // 一線の軸からの距離。軸より上は溝として開く
@@ -67,6 +75,6 @@ float cutD(vec3 p, int i) {
   if (f < 0. || uCutT[i].x < 0.)
     return 1e5;
   float s = abs(r.x * d.y - r.y * d.x);
-  return p.z > ${CUT_Z}. ? s : length(vec2(s, p.z - ${CUT_Z}.));
+  return p.z > cutHeight ? s : length(vec2(s, p.z - cutHeight));
 }
 `;

@@ -1,4 +1,4 @@
-import { HEAD, CAMERA_HEIGHT, DEPTH_A, DEPTH_B } from "./common";
+import { HEAD, CAMERA_HEIGHT, UNPROJECT } from "./common";
 
 export const screenVertex = `#version 300 es
 out vec2 uv;
@@ -23,6 +23,7 @@ void main() {
 `;
 export const compositeFragment =
   HEAD +
+  UNPROJECT +
   `
 in vec2 uv;
 out vec4 o;
@@ -50,10 +51,10 @@ vec3 fogc(float z) {
 void main() {
   vec2 px = 1. / uRes;
   float dz = texture(uDep, uv).r;
-  float w = ${DEPTH_A} / (dz * 2. - 1. - ${DEPTH_B});
-  float z = ${CAMERA_HEIGHT}. * (1. - w);
-  vec2 q = (uv * 2. - 1.) / uS * vec2(1., -1.);
-  vec3 W = vec3(uCam + q * w + vec2(0., z * uTilt), z);
+  vec2 q;
+  float w;
+  vec3 W = unproject(uv, dz, q, w);
+  float z = W.z;
   vec4 a4 = texture(uCol, uv);
   vec3 a = a4.rgb;
   float me = 1. - smoothstep(.62, .93, a4.a);
