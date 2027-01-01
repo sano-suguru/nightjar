@@ -4,6 +4,7 @@ import type { District } from "../world/roads";
 import type { Scar } from "../world/scar";
 import { type Beam, OutlineBounds, packBeams } from "./composite";
 import { bakeMaterials, BOX_FLOATS, type Occluder, clipRange } from "./far";
+import { FrameQueue } from "./frame-queue";
 import { groundMask, MASK_SIZE } from "./ground";
 import { noiseTexture } from "./noise";
 import { createPrograms, type Uniforms } from "./program";
@@ -65,6 +66,7 @@ export interface Hull {
 }
 export class Renderer {
   gl: WebGL2RenderingContext;
+  readonly frames: FrameQueue;
   private readonly P;
   readonly far = new Batch(6000, BOX_FLOATS);
   farCasters = 0;
@@ -145,6 +147,7 @@ export class Renderer {
     });
     if (!gl) throw new Error("webgl2");
     this.gl = gl;
+    this.frames = new FrameQueue(gl);
     this.P = createPrograms(gl);
     this.init();
   }
@@ -366,7 +369,6 @@ export class Renderer {
   private shT: WebGLTexture | null = null;
   private shF: WebGLFramebuffer | null = null;
   private shN = 0;
-  private titleFrame: WebGLSync | null = null;
   private shV: Vec3 = [0, 0, 1];
   private shadeMap() {
     const gl = this.gl,
@@ -877,16 +879,7 @@ export class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, main.fb);
     gl.useProgram(this.P.box.p);
   }
-  readyForFrame(title: boolean) {
-    const { gl, titleFrame } = this;
-    if (!titleFrame) return true;
-    if (title && gl.clientWaitSync(titleFrame, 0, 0) === gl.TIMEOUT_EXPIRED) return false;
-    gl.deleteSync(titleFrame);
-    this.titleFrame = null;
-    return true;
-  }
-
-  draw(t: number, dt: number, px: number, py: number, title = false) {
+  draw(t: number, dt: number, px: number, py: number) {
     const gl = this.gl;
     if (!this.main || !this.bl || gl.isContextLost()) return;
     this.cutTimes.fill(-1);
@@ -1029,6 +1022,6 @@ export class Renderer {
     gl.uniform4fv(u.uBeam, this.beamData);
     this.full();
     gl.depthMask(true);
-    if (title) this.titleFrame = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    this.frames.submitted();
   }
 }
